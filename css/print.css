@@ -3582,6 +3582,13 @@ body {
     padding: 6px 10px;
 }
 
+.report-wasai-payment-statement .wps-summary-table tr.wps-summary-total th,
+.report-wasai-payment-statement .wps-summary-table tr.wps-summary-total td {
+  font-weight: 700;
+  border-top: 2px solid #222;
+  padding-top: 0.45em;
+}
+
 .report-wasai-payment-statement .wps-summary-table th {
     background: #eef2f7;
     text-align: left;

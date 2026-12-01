@@ -19,7 +19,7 @@
     window.WorkOrderTemplate = createStub('WorkOrderTemplate', '加工依頼書');
 
     /** 和裁士支払明細書（App 75）— manifest 30件制限のため本ファイルに同梱 */
-    const WASAI_PAYMENT_STATEMENT_TEMPLATE_VERSION = '1';
+    const WASAI_PAYMENT_STATEMENT_TEMPLATE_VERSION = '2';
     const WASAI_PAYMENT_DETAILS_PER_PAGE_FIRST = 16;
     const WASAI_PAYMENT_DETAILS_PER_PAGE_NEXT = 22;
 
@@ -144,7 +144,9 @@ ${rowsHtml}
 ${isLast ? `<section class="wps-summary"><table class="wps-summary-table"><tbody>
       <tr><th>明細件数</th><td>${wpsEsc(summary.line_count)} 件</td></tr>
       <tr><th>取引価格合計</th><td class="wps-num">${wpsMoney(summary.transaction_total)}</td></tr>
-      <tr><th>支払金額合計</th><td class="wps-num">${wpsMoney(summary.payment_total)}</td></tr>
+      <tr><th>支払金額合計（税抜）</th><td class="wps-num">${wpsMoney(summary.payment_total)}</td></tr>
+      <tr><th>消費税（10%）</th><td class="wps-num">${wpsMoney(summary.tax)}</td></tr>
+      <tr class="wps-summary-total"><th>支払合計（税込）</th><td class="wps-num">${wpsMoney(summary.total_with_tax)}</td></tr>
     </tbody></table></section>` : ''}
 </div>`;
             }).join('\n');

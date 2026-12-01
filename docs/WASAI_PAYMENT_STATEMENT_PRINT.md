@@ -39,8 +39,8 @@
 ## プラグイン
 
 - 帳票種別: `wasai_payment_statement`
-- テンプレート: `js/templates/estimate.js`（`WasaiPaymentStatementTemplate`）
-- App **75** 詳細 → **支払明細書 印刷**（AYANAS Print v127+）
+- テンプレート: `js/templates/estimate.js`（`WasaiPaymentStatementTemplate` v2）
+- App **75** 詳細 → **支払明細書 印刷**（AYANAS Print **v153+**、App75 にプラグイン追加済）
 - A4 **縦**、複数ページ、合計は最終ページのみ
 - 2ページ目以降ヘッダー: 和裁士氏名・対象期間・ページ番号のみ
 
@@ -48,3 +48,11 @@
 
 - 支払金額列 = **`line_payment_amount` のみ**（再計算しない）
 - ヘッダー `payment_total` ≠ 明細合計のとき **エラー**（自動補正しない）
+- 帳票フッター（最終ページ）:
+  - 支払金額合計（税抜）= `payment_total`
+  - **消費税（10%）** = `round(payment_total × 0.1)`（印刷時計算。App75フィールドは未追加）
+  - **支払合計（税込）** = 税抜 + 税
+
+### 検証例（WP-20261201-608799）
+
+- 税抜 65,000 → 消費税 6,500 → 税込 **71,500**

@@ -1283,10 +1283,16 @@
             issue_date: formatIssueDateYmd(),
         };
 
+        // 支払金額合計（税抜）に対する消費税10%。帳票表示用（App75フィールドは変更しない）
+        const tax = Math.round(headerPaymentTotal * 0.1);
+        const totalWithTax = headerPaymentTotal + tax;
+
         const summary = {
             line_count: details.length,
             transaction_total: transactionTotal,
             payment_total: headerPaymentTotal,
+            tax: tax,
+            total_with_tax: totalWithTax,
         };
 
         return {

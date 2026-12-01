@@ -1,15 +1,15 @@
 {
   "$schema": "https://raw.githubusercontent.com/kintone/js-sdk/main/packages/cli-kintone/schemas/plugin-manifest.schema.json",
   "manifest_version": 1,
-  "version": 152,
+  "version": 153,
   "type": "APP",
   "name": {
     "ja": "AYANAS Print",
     "en": "AYANAS Print"
   },
   "description": {
-    "ja": "AYANAS専用帳票印刷プラグイン Version 152（外注・和裁士出庫伝票に発行元表記）",
-    "en": "AYANAS Print Plugin V152 (outbound slip company footer)"
+    "ja": "AYANAS専用帳票印刷プラグイン Version 153（和裁士支払明細書の消費税・App75印刷）",
+    "en": "AYANAS Print Plugin V153 (wasai payment statement tax)"
   },
   "desktop": {
     "js": [
