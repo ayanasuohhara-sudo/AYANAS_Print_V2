@@ -4,6 +4,7 @@
   /**
    * 和裁士支払明細 App 75 — 作成・確定ロジック
    * 依存: wasai_config.js
+   * WASAI_PAYMENT_JS_VERSION: 1.0.5
    */
 
   if (!window.CAYANAS_Wasai) {
@@ -230,6 +231,177 @@
   const sumPaymentTotal = (entries) => entries.reduce(function(sum, entry) {
     return sum + getLinePaymentAmount(entry.lineValues);
   }, 0);
+
+  const getDeliveryDetailAmount = (rowValue) => {
+    const amount = W.toNumber(W.getFieldValue(rowValue, 'amount'));
+
+    if (amount > 0) {
+      return amount;
+    }
+
+    const unitPrice = W.toNumber(W.getFieldValue(rowValue, 'unit_price'));
+    const qty = W.toNumber(W.getFieldValue(rowValue, 'qty')) || 1;
+
+    return unitPrice * qty;
+  };
+
+  /**
+   * 納品明細行から支払用の取引価格を解決する。
+   * eligibleItemNames がある場合は同名行のみ合算（和裁対象品を優先）。
+   * @returns {{found:boolean, amount:number, usedFallback:boolean, matchedItems:Array, deliveryNo:string|null}}
+   */
+  const resolveTransactionPriceFromDelivery = (deliveries, manageNo, eligibleItemNames) => {
+    const candidates = W.expandManageNoCandidates(manageNo);
+    const candidateSet = {};
+
+    candidates.forEach(function(c) {
+      candidateSet[c] = true;
+    });
+
+    const hits = [];
+
+    (deliveries || []).forEach(function(delivery) {
+      const table = delivery.delivery_detail;
+      const rows = table && Array.isArray(table.value) ? table.value : [];
+      const deliveryNo = String(W.getFieldValue(delivery, 'delivery_no') ?? '').trim();
+      const deliveryDate = String(W.getFieldValue(delivery, 'delivery_date') ?? '').trim();
+
+      rows.forEach(function(row) {
+        const rowManage = String(W.getFieldValue(row.value, 'manage_no') ?? '').trim();
+
+        if (!candidateSet[rowManage]) {
+          return;
+        }
+
+        hits.push({
+          deliveryNo: deliveryNo,
+          deliveryDate: deliveryDate,
+          itemName: String(W.getFieldValue(row.value, 'item_name') ?? '').trim(),
+          amount: getDeliveryDetailAmount(row.value),
+          rowValue: row.value,
+        });
+      });
+    });
+
+    if (hits.length === 0) {
+      return {
+        found: false,
+        amount: 0,
+        usedFallback: false,
+        matchedItems: [],
+        deliveryNo: null,
+      };
+    }
+
+    hits.sort(function(a, b) {
+      if (a.deliveryDate === b.deliveryDate) {
+        return 0;
+      }
+
+      return a.deliveryDate < b.deliveryDate ? 1 : -1;
+    });
+
+    const latestDate = hits[0].deliveryDate;
+    const latestHits = hits.filter(function(h) {
+      return h.deliveryDate === latestDate;
+    });
+
+    const names = (eligibleItemNames || []).map(function(n) {
+      return String(n ?? '').trim();
+    }).filter(Boolean);
+
+    let matched = latestHits;
+    let usedFallback = false;
+
+    if (names.length > 0) {
+      const named = latestHits.filter(function(h) {
+        return names.indexOf(h.itemName) >= 0;
+      });
+
+      if (named.length > 0) {
+        matched = named;
+      } else {
+        usedFallback = true;
+      }
+    }
+
+    const amount = matched.reduce(function(sum, h) {
+      return sum + h.amount;
+    }, 0);
+
+    return {
+      found: true,
+      amount: amount,
+      usedFallback: usedFallback,
+      matchedItems: matched.map(function(h) {
+        return { itemName: h.itemName, amount: h.amount };
+      }),
+      deliveryNo: matched[0] ? matched[0].deliveryNo : hits[0].deliveryNo,
+    };
+  };
+
+  const collectSnapshotItemNames = (outboundRecord, manageNo) => {
+    const table = outboundRecord && outboundRecord[W.F.paymentSnapshots];
+    const rows = table && Array.isArray(table.value) ? table.value : [];
+    const candidates = W.expandManageNoCandidates(manageNo);
+    const candidateSet = {};
+
+    candidates.forEach(function(c) {
+      candidateSet[c] = true;
+    });
+
+    const names = [];
+
+    rows.forEach(function(row) {
+      const snapManage = String(
+        W.getFieldValue(row.value, W.LINE.snapshotManageNo)
+        || W.getFieldValue(row.value, W.LINE.manageNo)
+        || ''
+      ).trim();
+
+      if (snapManage && !candidateSet[snapManage]) {
+        return;
+      }
+
+      const itemName = String(W.getFieldValue(row.value, W.LINE.itemName) ?? '').trim();
+
+      if (itemName && names.indexOf(itemName) < 0) {
+        names.push(itemName);
+      }
+    });
+
+    return names;
+  };
+
+  const fetchDeliveriesByCustomerCode = async (customerCode) => {
+    const code = String(customerCode ?? '').trim();
+
+    if (!code) {
+      return [];
+    }
+
+    const records = [];
+    const limit = 500;
+    let offset = 0;
+
+    while (true) {
+      const chunk = await W.fetchRecords(
+        W.APP.delivery,
+        W.LINE.customerCode + ' = "' + W.escapeQueryValue(code) + '"'
+          + ' order by delivery_date desc, $id desc limit ' + limit + ' offset ' + offset
+      );
+
+      records.push.apply(records, chunk);
+
+      if (chunk.length < limit) {
+        break;
+      }
+
+      offset += limit;
+    }
+
+    return records;
+  };
 
   const markOutboundLines = async (entries, patch, paymentStatementNo) => {
     const byRecord = new Map();
@@ -472,6 +644,303 @@
     );
   };
 
+  /**
+   * 作成中の支払明細について、納品書(App19)の金額を再取込する。
+   * 出庫時スナップショットが0のまま／納品時に金額訂正したケース向け。
+   */
+  const refreshPaymentPricesFromDelivery = async (paymentRecordId) => {
+    const resp = await kintone.api(
+      kintone.api.url('/k/v1/record.json', true),
+      'GET',
+      { app: W.APP.wasaiPayment, id: paymentRecordId }
+    );
+
+    const record = resp.record;
+    const status = String(W.getFieldValue(record, W.F.paymentStatus) ?? '').trim();
+
+    if (status !== W.PAYMENT_STATUS.drafting) {
+      throw new Error('「作成中」の明細のみ納品書金額を再取込できます。');
+    }
+
+    const detailTable = record[W.F.paymentStatementLines];
+
+    if (!detailTable || !Array.isArray(detailTable.value) || detailTable.value.length === 0) {
+      throw new Error('支払明細行がありません。');
+    }
+
+    const outboundCache = new Map();
+    const deliveryCache = new Map();
+    const outboundPatches = new Map();
+
+    const updated = [];
+    const unchanged = [];
+    const notFound = [];
+    const stillZero = [];
+
+    const nextDetailRows = [];
+
+    for (let i = 0; i < detailTable.value.length; i += 1) {
+      const detailRow = detailTable.value[i];
+      const manageNo = String(W.getFieldValue(detailRow.value, PAYMENT_DETAIL.manageNo) ?? '').trim();
+      const outboundRecordId = String(
+        W.getFieldValue(detailRow.value, PAYMENT_DETAIL.outboundRecordId) ?? ''
+      ).trim();
+      const outboundLineId = String(
+        W.getFieldValue(detailRow.value, PAYMENT_DETAIL.outboundLineId) ?? ''
+      ).trim();
+      const paymentRate = W.toNumber(
+        W.getFieldValue(detailRow.value, PAYMENT_DETAIL.paymentRate)
+      );
+      const adjustment = W.toNumber(
+        W.getFieldValue(detailRow.value, PAYMENT_DETAIL.adjustmentAmount)
+      );
+      const prevPrice = W.toNumber(
+        W.getFieldValue(detailRow.value, PAYMENT_DETAIL.transactionPrice)
+      );
+
+      const rowOut = {
+        id: detailRow.id,
+        value: Object.assign({}, detailRow.value),
+      };
+
+      if (!manageNo || !outboundRecordId) {
+        notFound.push({ manageNo: manageNo || '(空)', reason: '管理番号または出庫IDなし' });
+        nextDetailRows.push(rowOut);
+        continue;
+      }
+
+      if (!outboundCache.has(outboundRecordId)) {
+        const obResp = await kintone.api(
+          kintone.api.url('/k/v1/record.json', true),
+          'GET',
+          { app: W.APP.wasaiOutbound, id: outboundRecordId }
+        );
+        outboundCache.set(outboundRecordId, obResp.record);
+      }
+
+      const outboundRecord = outboundCache.get(outboundRecordId);
+      const lineTable = outboundRecord[W.F.outboundLines];
+      const outboundLine = (lineTable && lineTable.value || []).find(function(row) {
+        return String(row.id) === outboundLineId;
+      });
+
+      const customerCode = outboundLine
+        ? String(W.getFieldValue(outboundLine.value, W.LINE.customerCode) ?? '').trim()
+        : '';
+
+      if (!customerCode) {
+        notFound.push({ manageNo: manageNo, reason: '出庫行の顧客コードなし' });
+        nextDetailRows.push(rowOut);
+        continue;
+      }
+
+      if (!deliveryCache.has(customerCode)) {
+        deliveryCache.set(customerCode, await fetchDeliveriesByCustomerCode(customerCode));
+      }
+
+      const eligibleNames = collectSnapshotItemNames(outboundRecord, manageNo);
+      const resolved = resolveTransactionPriceFromDelivery(
+        deliveryCache.get(customerCode),
+        manageNo,
+        eligibleNames
+      );
+
+      if (!resolved.found) {
+        notFound.push({ manageNo: manageNo, reason: '納品書に管理番号なし' });
+        nextDetailRows.push(rowOut);
+        continue;
+      }
+
+      const nextPrice = resolved.amount;
+      const rateFromOutbound = outboundLine
+        ? W.toNumber(W.getFieldValue(outboundLine.value, W.LINE.paymentRate))
+        : 0;
+      const rate = paymentRate > 0 ? paymentRate : rateFromOutbound;
+      const effectiveRate = rate > 0
+        ? rate
+        : W.getPaymentRate(customerCode);
+      const basePaymentAmount = nextPrice * effectiveRate;
+      const linePaymentAmount = basePaymentAmount + adjustment;
+
+      rowOut.value[PAYMENT_DETAIL.transactionPrice] = { value: String(nextPrice) };
+      rowOut.value[PAYMENT_DETAIL.paymentRate] = { value: String(effectiveRate) };
+      rowOut.value[PAYMENT_DETAIL.basePaymentAmount] = { value: String(basePaymentAmount) };
+      rowOut.value[PAYMENT_DETAIL.linePaymentAmount] = { value: String(linePaymentAmount) };
+
+      if (Math.abs(nextPrice - prevPrice) < 0.0001) {
+        unchanged.push({
+          manageNo: manageNo,
+          transactionPrice: nextPrice,
+          deliveryNo: resolved.deliveryNo,
+        });
+      } else {
+        updated.push({
+          manageNo: manageNo,
+          before: prevPrice,
+          after: nextPrice,
+          paymentAmount: linePaymentAmount,
+          deliveryNo: resolved.deliveryNo,
+          usedFallback: resolved.usedFallback,
+          items: resolved.matchedItems,
+        });
+      }
+
+      if (nextPrice <= 0) {
+        stillZero.push({ manageNo: manageNo, deliveryNo: resolved.deliveryNo });
+      }
+
+      if (outboundLine) {
+        if (!outboundPatches.has(outboundRecordId)) {
+          outboundPatches.set(outboundRecordId, {
+            record: outboundRecord,
+            linePatches: new Map(),
+            snapPatches: [],
+          });
+        }
+
+        const bundle = outboundPatches.get(outboundRecordId);
+        bundle.linePatches.set(outboundLineId, {
+          [W.LINE.transactionPrice]: String(nextPrice),
+          [W.LINE.paymentRate]: String(effectiveRate),
+          [W.LINE.basePaymentAmount]: String(basePaymentAmount),
+          [W.LINE.paymentAmount]: String(basePaymentAmount),
+        });
+
+        const snapTable = outboundRecord[W.F.paymentSnapshots];
+        const snapRows = snapTable && Array.isArray(snapTable.value) ? snapTable.value : [];
+        const candidateSet = {};
+        W.expandManageNoCandidates(manageNo).forEach(function(c) {
+          candidateSet[c] = true;
+        });
+
+        snapRows.forEach(function(snapRow) {
+          const snapManage = String(
+            W.getFieldValue(snapRow.value, W.LINE.snapshotManageNo)
+            || W.getFieldValue(snapRow.value, W.LINE.manageNo)
+            || ''
+          ).trim();
+
+          if (snapManage && !candidateSet[snapManage]) {
+            return;
+          }
+
+          const itemName = String(W.getFieldValue(snapRow.value, W.LINE.itemName) ?? '').trim();
+          const matchedItem = resolved.matchedItems.find(function(it) {
+            return it.itemName === itemName;
+          });
+          const itemPrice = matchedItem ? matchedItem.amount : (
+            resolved.matchedItems.length === 1 ? resolved.matchedItems[0].amount : nextPrice
+          );
+          const itemBase = itemPrice * effectiveRate;
+
+          bundle.snapPatches.push({
+            id: snapRow.id,
+            value: {
+              [W.LINE.snapshotTransactionPrice]: { value: String(itemPrice) },
+              [W.LINE.transactionPrice]: { value: String(itemPrice) },
+              [W.LINE.snapshotPaymentRate]: { value: String(effectiveRate) },
+              [W.LINE.paymentRate]: { value: String(effectiveRate) },
+              [W.LINE.lineBasePaymentAmount]: { value: String(itemBase) },
+            },
+          });
+        });
+      }
+
+      nextDetailRows.push(rowOut);
+    }
+
+    const paymentTotal = nextDetailRows.reduce(function(sum, row) {
+      return sum + W.toNumber(W.getFieldValue(row.value, PAYMENT_DETAIL.linePaymentAmount));
+    }, 0);
+
+    const properties = await loadPaymentFormProperties();
+    const totalField = resolvePaymentFieldCode(properties, 'paymentTotal');
+    const linesField = resolvePaymentFieldCode(properties, 'paymentStatementLines');
+
+    await kintone.api(
+      kintone.api.url('/k/v1/record.json', true),
+      'PUT',
+      {
+        app: W.APP.wasaiPayment,
+        id: paymentRecordId,
+        record: {
+          [totalField]: { value: String(paymentTotal) },
+          [linesField]: { value: nextDetailRows },
+        },
+      }
+    );
+
+    const outboundTasks = [];
+
+    outboundPatches.forEach(function(bundle, recordId) {
+      const lineTable = bundle.record[W.F.outboundLines];
+      const lineRows = (lineTable && lineTable.value || []).map(function(row) {
+        const patch = bundle.linePatches.get(String(row.id));
+
+        if (!patch) {
+          return { id: row.id, value: {} };
+        }
+
+        const value = {};
+        Object.keys(patch).forEach(function(key) {
+          value[key] = { value: patch[key] };
+        });
+
+        return { id: row.id, value: value };
+      });
+
+      const putRecord = {
+        [W.F.outboundLines]: { value: lineRows },
+      };
+
+      if (bundle.snapPatches.length > 0 && bundle.record[W.F.paymentSnapshots]) {
+        const existingSnaps = bundle.record[W.F.paymentSnapshots].value || [];
+        const snapById = {};
+        bundle.snapPatches.forEach(function(p) {
+          snapById[String(p.id)] = p.value;
+        });
+
+        putRecord[W.F.paymentSnapshots] = {
+          value: existingSnaps.map(function(row) {
+            const patchValue = snapById[String(row.id)];
+
+            if (!patchValue) {
+              return { id: row.id, value: {} };
+            }
+
+            return { id: row.id, value: patchValue };
+          }),
+        };
+      }
+
+      outboundTasks.push(kintone.api(
+        kintone.api.url('/k/v1/record.json', true),
+        'PUT',
+        {
+          app: W.APP.wasaiOutbound,
+          id: recordId,
+          record: putRecord,
+        }
+      ));
+    });
+
+    if (outboundTasks.length > 0) {
+      await Promise.all(outboundTasks);
+    }
+
+    return {
+      paymentTotal: paymentTotal,
+      updatedCount: updated.length,
+      unchangedCount: unchanged.length,
+      notFoundCount: notFound.length,
+      stillZeroCount: stillZero.length,
+      updated: updated,
+      unchanged: unchanged,
+      notFound: notFound,
+      stillZero: stillZero,
+    };
+  };
+
   const markPaymentPaid = async (paymentRecordId, paymentDate) => {
     const resp = await kintone.api(
       kintone.api.url('/k/v1/record.json', true),
@@ -536,6 +1005,9 @@
     confirmPaymentStatement: confirmPaymentStatement,
     cancelPaymentStatement: cancelPaymentStatement,
     markPaymentPaid: markPaymentPaid,
+    refreshPaymentPricesFromDelivery: refreshPaymentPricesFromDelivery,
+    resolveTransactionPriceFromDelivery: resolveTransactionPriceFromDelivery,
+    getDeliveryDetailAmount: getDeliveryDetailAmount,
   };
 
 })();

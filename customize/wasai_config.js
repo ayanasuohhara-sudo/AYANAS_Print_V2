@@ -6,11 +6,12 @@
    * WASAI_JS_VERSION: 1.0.0
    */
 
-  const WASAI_JS_VERSION = '1.0.4';
+  const WASAI_JS_VERSION = '1.0.5';
 
   const APP = {
     order: 16,
     product: 13,
+    delivery: 19,
     wasaiMaster: 73,
     wasaiOutbound: 74,
     wasaiPayment: 75,

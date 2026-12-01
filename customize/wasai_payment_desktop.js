@@ -148,6 +148,50 @@
     };
 
     if (status === W.PAYMENT_STATUS.drafting) {
+      panel.appendChild(mkBtn('納品書金額を再取込', function() {
+        if (!window.confirm(
+          '納品書（App19）の金額を取り込み、取引価格・支払額を更新します。\n'
+          + '作成中の明細のみ対象です。よろしいですか？'
+        )) {
+          return Promise.resolve();
+        }
+
+        return Pay.refreshPaymentPricesFromDelivery(recordId).then(function(result) {
+          const lines = [
+            '再取込完了',
+            '更新: ' + result.updatedCount + ' 件',
+            '変更なし: ' + result.unchangedCount + ' 件',
+            '納品なし: ' + result.notFoundCount + ' 件',
+            '取込後も0円: ' + result.stillZeroCount + ' 件',
+            '支払合計: ' + Number(result.paymentTotal || 0).toLocaleString() + ' 円',
+          ];
+
+          if (result.updated && result.updated.length) {
+            lines.push('');
+            lines.push('更新例:');
+            result.updated.slice(0, 8).forEach(function(row) {
+              lines.push(
+                '- ' + row.manageNo
+                + ': ' + Number(row.before).toLocaleString()
+                + ' → ' + Number(row.after).toLocaleString()
+                + (row.deliveryNo ? ' (' + row.deliveryNo + ')' : '')
+              );
+            });
+          }
+
+          if (result.notFound && result.notFound.length) {
+            lines.push('');
+            lines.push('未検出:');
+            result.notFound.slice(0, 8).forEach(function(row) {
+              lines.push('- ' + row.manageNo + ' / ' + row.reason);
+            });
+          }
+
+          window.alert(lines.join('\n'));
+          location.reload();
+        });
+      }));
+
       panel.appendChild(mkBtn('明細を確定', function() {
         if (!window.confirm('確定すると出庫明細が計上済になります。よろしいですか？')) {
           return Promise.resolve();
