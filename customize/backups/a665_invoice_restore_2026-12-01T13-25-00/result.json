@@ -1,0 +1,153 @@
+{
+  "at": "2026-12-01T13:25:15.984Z",
+  "before": {
+    "delivery": {
+      "id": "585",
+      "no": "N20261020-585",
+      "date": "2026-10-20",
+      "status": "請求済",
+      "subtotal": "43450",
+      "tax": "4345",
+      "revision": "8"
+    },
+    "invoices": []
+  },
+  "resetStatus": "未請求",
+  "preview": {
+    "closingDate": "20日",
+    "billingPeriodLabel": "2026-09-21～2026-10-20",
+    "customerCount": 1,
+    "deliveryCount": 1,
+    "estimatedTotal": 47795
+  },
+  "created": {
+    "invoiceDate": "2026-12-01",
+    "closingYm": "2026-10",
+    "closingDate": "20日",
+    "billingFrom": "2026-09-21",
+    "billingTo": "2026-10-20",
+    "batchNo": "",
+    "historyId": null,
+    "createdCount": 1,
+    "deliveryCount": 1,
+    "totalAmount": 47795,
+    "customerCount": 1,
+    "created": [
+      {
+        "recordId": "269",
+        "customerCode": "A665",
+        "customerName": "豆田商事株式会社",
+        "invoiceNo": "2612-024",
+        "closingDate": "20日",
+        "deliveryCount": 1,
+        "itemCount": 5,
+        "subtotal": 43450,
+        "tax": 4345,
+        "total": 47795
+      }
+    ],
+    "errors": [],
+    "status": "成功"
+  },
+  "periodInv": [
+    {
+      "id": "269",
+      "no": "2612-024",
+      "status": "未請求",
+      "closing": "２０日",
+      "from": "2026-09-21",
+      "to": "2026-10-20",
+      "subtotal": "43450",
+      "tax": "4345",
+      "created": "2026-12-01T13:25:00Z",
+      "lines": [
+        {
+          "delivery_no": "N20261020-585",
+          "manage_no": "082826200",
+          "amount": "13000",
+          "item": "仕立",
+          "delivery_date": "2026-10-20"
+        },
+        {
+          "delivery_no": "N20261020-585",
+          "manage_no": "082826202",
+          "amount": "14000",
+          "item": "仕立",
+          "delivery_date": "2026-10-20"
+        },
+        {
+          "delivery_no": "N20261020-585",
+          "manage_no": "082826201",
+          "amount": "14000",
+          "item": "仕立",
+          "delivery_date": "2026-10-20"
+        },
+        {
+          "delivery_no": "N20261020-585",
+          "manage_no": "082826201",
+          "amount": "2000",
+          "item": "衿裏絽",
+          "delivery_date": "2026-10-20"
+        },
+        {
+          "delivery_no": "N20261020-585",
+          "manage_no": "",
+          "amount": "450",
+          "item": "たとう紙代",
+          "delivery_date": "2026-10-20"
+        }
+      ],
+      "has585": true
+    }
+  ],
+  "deliveryAfter": {
+    "status": "未請求",
+    "revision": "9",
+    "updated": "2026-12-01T13:25:00Z"
+  },
+  "previewAfter": {
+    "closingDate": "20日",
+    "billingPeriodLabel": "2026-09-21～2026-10-20",
+    "customerCount": 1,
+    "deliveryCount": 1,
+    "estimatedTotal": 47795
+  },
+  "confirm": {
+    "confirmError": null,
+    "after": {
+      "id": "269",
+      "no": "2612-024",
+      "status": "請求済",
+      "from": "2026-09-21",
+      "to": "2026-10-20",
+      "subtotal": "43450",
+      "tax": "4345",
+      "revised": "2026-12-01T13:25:00Z"
+    },
+    "delivery": {
+      "id": "585",
+      "no": "N20261020-585",
+      "status": "未請求",
+      "updated": "2026-12-01T13:25:00Z"
+    }
+  },
+  "writeback": {
+    "invoiceNo": "2612-024",
+    "invoiceDate": "2026-12-01",
+    "deliveryNos": [
+      "N20261020-585"
+    ],
+    "notFoundNos": [],
+    "write": {
+      "failedNos": [],
+      "successCount": 1,
+      "totalCount": 1
+    },
+    "invoiceStatus": "請求済",
+    "delivery": {
+      "aggregation_status": null,
+      "invoice_status": "請求済"
+    },
+    "deliveryUpdated": "2026-12-01T13:26:00Z"
+  }
+}

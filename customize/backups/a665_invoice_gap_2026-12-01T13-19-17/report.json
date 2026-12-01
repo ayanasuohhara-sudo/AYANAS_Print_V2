@@ -1,0 +1,394 @@
+{
+  "at": "2026-12-01T13:19:26.152Z",
+  "period": {
+    "from": "2026-09-21",
+    "to": "2026-10-20"
+  },
+  "master": {
+    "id": "55",
+    "code": "A665",
+    "name": "豆田商事株式会社",
+    "closing": "２０日",
+    "pay": "締め払い",
+    "type": "法人",
+    "updated": "2026-08-03T05:22:00Z",
+    "full": {
+      "closing_date": "２０日",
+      "レコード番号": "55",
+      "address": "扇酒屋町304",
+      "prefecture": "京都府",
+      "city": "京都市下京区",
+      "更新者": {
+        "code": "matsuura@ayanas.co.jp",
+        "name": "ayanasu"
+      },
+      "作成者": {
+        "code": "matsuura@ayanas.co.jp",
+        "name": "ayanasu"
+      },
+      "文字列__1行_": "",
+      "ドロップダウン": "法人",
+      "更新日時": "2026-08-03T05:22:00Z",
+      "post_no": "600-8095",
+      "building": "",
+      "文字列__1行__2": "0753411171",
+      "文字列__1行__3": "",
+      "ドロップダウン_0": null,
+      "文字列__1行__8": "",
+      "customer_name": "豆田商事株式会社",
+      "ドロップダウン_2": "締め払い",
+      "customer_code": "A665",
+      "作成日時": "2026-06-16T08:11:00Z"
+    }
+  },
+  "inBulk": false,
+  "inv20Count": 10,
+  "inv20Codes": [
+    "A318",
+    "A330",
+    "A545",
+    "A602",
+    "A645",
+    "A730",
+    "A740",
+    "A913",
+    "M025",
+    "M061"
+  ],
+  "invBrief": [
+    {
+      "id": "33",
+      "no": "2608-033",
+      "closing": "２０日",
+      "ym": "2026-07",
+      "from": null,
+      "to": null,
+      "status": "未請求",
+      "total": "46200",
+      "created": "2026-08-13T18:02:00Z",
+      "detailCount": 8
+    }
+  ],
+  "delivPeriod": [
+    {
+      "id": "585",
+      "delivery_no": "N20261020-585",
+      "delivery_date": "2026-10-20",
+      "sales_date": "2026-10-20",
+      "invoice_status": "請求済",
+      "aggregation_status": null,
+      "subtotal": "43450",
+      "tax": "4345",
+      "details": [
+        {
+          "manageNo": "082826200",
+          "item": "仕立",
+          "amount": "13000",
+          "qty": "1",
+          "unit": "13000"
+        },
+        {
+          "manageNo": "082826202",
+          "item": "仕立",
+          "amount": "14000",
+          "qty": "1",
+          "unit": "14000"
+        },
+        {
+          "manageNo": "082826201",
+          "item": "仕立",
+          "amount": "14000",
+          "qty": "1",
+          "unit": "14000"
+        },
+        {
+          "manageNo": "082826201",
+          "item": "衿裏絽",
+          "amount": "2000",
+          "qty": "1",
+          "unit": "2000"
+        },
+        {
+          "manageNo": "",
+          "item": "",
+          "amount": "0",
+          "qty": "",
+          "unit": ""
+        },
+        {
+          "manageNo": "",
+          "item": "たとう紙代",
+          "amount": "450",
+          "qty": "3",
+          "unit": "150"
+        }
+      ]
+    }
+  ],
+  "delivAll": [
+    {
+      "id": "585",
+      "delivery_no": "N20261020-585",
+      "delivery_date": "2026-10-20",
+      "sales_date": "2026-10-20",
+      "invoice_status": "請求済",
+      "aggregation_status": null,
+      "subtotal": "43450",
+      "tax": "4345",
+      "details": [
+        {
+          "manageNo": "082826200",
+          "item": "仕立",
+          "amount": "13000",
+          "qty": "1",
+          "unit": "13000"
+        },
+        {
+          "manageNo": "082826202",
+          "item": "仕立",
+          "amount": "14000",
+          "qty": "1",
+          "unit": "14000"
+        },
+        {
+          "manageNo": "082826201",
+          "item": "仕立",
+          "amount": "14000",
+          "qty": "1",
+          "unit": "14000"
+        },
+        {
+          "manageNo": "082826201",
+          "item": "衿裏絽",
+          "amount": "2000",
+          "qty": "1",
+          "unit": "2000"
+        },
+        {
+          "manageNo": "",
+          "item": "",
+          "amount": "0",
+          "qty": "",
+          "unit": ""
+        },
+        {
+          "manageNo": "",
+          "item": "たとう紙代",
+          "amount": "450",
+          "qty": "3",
+          "unit": "150"
+        }
+      ]
+    },
+    {
+      "id": "233",
+      "delivery_no": "N20260717-233",
+      "delivery_date": "2026-07-17",
+      "sales_date": "2026-07-17",
+      "invoice_status": null,
+      "aggregation_status": null,
+      "subtotal": "11000",
+      "tax": "1100",
+      "details": [
+        {
+          "manageNo": "",
+          "item": "",
+          "amount": "0",
+          "qty": "",
+          "unit": ""
+        },
+        {
+          "manageNo": "061626974",
+          "item": "修理",
+          "amount": "10000",
+          "qty": "1",
+          "unit": "10000"
+        },
+        {
+          "manageNo": "",
+          "item": "発送代",
+          "amount": "1000",
+          "qty": "1",
+          "unit": "1000"
+        }
+      ]
+    },
+    {
+      "id": "203",
+      "delivery_no": "N20260709-203",
+      "delivery_date": "2026-07-09",
+      "sales_date": "2026-07-09",
+      "invoice_status": null,
+      "aggregation_status": null,
+      "subtotal": "31000",
+      "tax": "3100",
+      "details": [
+        {
+          "manageNo": "",
+          "item": "",
+          "amount": "0",
+          "qty": "",
+          "unit": ""
+        },
+        {
+          "manageNo": "061626972",
+          "item": "仕立",
+          "amount": "9000",
+          "qty": "1",
+          "unit": "9000"
+        },
+        {
+          "manageNo": "061626972",
+          "item": "半衿",
+          "amount": "1500",
+          "qty": "1",
+          "unit": "1500"
+        },
+        {
+          "manageNo": "",
+          "item": "",
+          "amount": "0",
+          "qty": "",
+          "unit": ""
+        },
+        {
+          "manageNo": "061626973",
+          "item": "仕立",
+          "amount": "9000",
+          "qty": "1",
+          "unit": "9000"
+        },
+        {
+          "manageNo": "061626973",
+          "item": "半衿",
+          "amount": "1500",
+          "qty": "1",
+          "unit": "1500"
+        },
+        {
+          "manageNo": "",
+          "item": "",
+          "amount": "0",
+          "qty": "",
+          "unit": ""
+        },
+        {
+          "manageNo": "061026-17",
+          "item": "修理",
+          "amount": "9000",
+          "qty": "1",
+          "unit": "9000"
+        },
+        {
+          "manageNo": "",
+          "item": "",
+          "amount": "0",
+          "qty": "",
+          "unit": ""
+        },
+        {
+          "manageNo": "",
+          "item": "発送代",
+          "amount": "1000",
+          "qty": "1",
+          "unit": "1000"
+        }
+      ]
+    }
+  ],
+  "bySales": [
+    {
+      "id": "585",
+      "no": "N20261020-585",
+      "delivery_date": "2026-10-20",
+      "sales_date": "2026-10-20",
+      "invoice_status": "請求済"
+    }
+  ],
+  "orders": [],
+  "missing20Masters": [
+    {
+      "code": "A250",
+      "name": "株式会社山和",
+      "pay": "締め払い",
+      "delivCount": 0,
+      "unbilledCount": 0,
+      "billedCount": 0,
+      "delivDates": [],
+      "invoiceStatuses": [],
+      "totals": []
+    },
+    {
+      "code": "A332",
+      "name": "株式会社はたなか呉服店",
+      "pay": "締め払い",
+      "delivCount": 0,
+      "unbilledCount": 0,
+      "billedCount": 0,
+      "delivDates": [],
+      "invoiceStatuses": [],
+      "totals": []
+    },
+    {
+      "code": "A501",
+      "name": "八木新株式会社",
+      "pay": "締め払い",
+      "delivCount": 0,
+      "unbilledCount": 0,
+      "billedCount": 0,
+      "delivDates": [],
+      "invoiceStatuses": [],
+      "totals": []
+    },
+    {
+      "code": "A552",
+      "name": "佐藤商店",
+      "pay": "締め払い",
+      "delivCount": 0,
+      "unbilledCount": 0,
+      "billedCount": 0,
+      "delivDates": [],
+      "invoiceStatuses": [],
+      "totals": []
+    },
+    {
+      "code": "A665",
+      "name": "豆田商事株式会社",
+      "pay": "締め払い",
+      "delivCount": 1,
+      "unbilledCount": 0,
+      "billedCount": 1,
+      "delivDates": [
+        "2026-10-20"
+      ],
+      "invoiceStatuses": [
+        "請求済"
+      ],
+      "totals": [
+        "43450"
+      ]
+    },
+    {
+      "code": "M050",
+      "name": "株式会社井野屋　千林店",
+      "pay": "締め払い",
+      "delivCount": 0,
+      "unbilledCount": 0,
+      "billedCount": 0,
+      "delivDates": [],
+      "invoiceStatuses": [],
+      "totals": []
+    },
+    {
+      "code": "Ｍ063",
+      "name": "大泉株式会社",
+      "pay": "締め払い",
+      "delivCount": 0,
+      "unbilledCount": 0,
+      "billedCount": 0,
+      "delivDates": [],
+      "invoiceStatuses": [],
+      "totals": []
+    }
+  ]
+}

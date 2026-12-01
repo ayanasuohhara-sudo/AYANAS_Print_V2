@@ -1,0 +1,231 @@
+{
+  "at": "2026-12-01T13:17:12.988Z",
+  "period": {
+    "from": "2026-09-21",
+    "to": "2026-10-20",
+    "closing": "20日締め"
+  },
+  "custView": {
+    "id": "58",
+    "code": "A655",
+    "name": "岩田呉服　京都店",
+    "closing_date": "１５日",
+    "payment": "締め払い",
+    "keys": [
+      {
+        "k": "closing_date",
+        "v": "１５日"
+      }
+    ]
+  },
+  "customerFieldHints": [
+    "address",
+    "building",
+    "city",
+    "closing_date",
+    "customer_code",
+    "customer_name",
+    "post_no",
+    "prefecture",
+    "ドロップダウン",
+    "ドロップダウン_0",
+    "ドロップダウン_2",
+    "レコード番号",
+    "作成日時",
+    "作成者",
+    "文字列__1行_",
+    "文字列__1行__2",
+    "文字列__1行__3",
+    "文字列__1行__8",
+    "更新日時",
+    "更新者"
+  ],
+  "closingOpts35": [
+    "10.20.月末",
+    "３０日",
+    "１０日",
+    "２０日",
+    "１５日",
+    "月末",
+    "都度払い"
+  ],
+  "closingDayOpts35": [],
+  "closingOpts8": [
+    "10.20.月末",
+    "３０日",
+    "１０日",
+    "２０日",
+    "１５日",
+    "月末",
+    "都度払い"
+  ],
+  "closingField8": "closing_date",
+  "masters20": [
+    {
+      "label": "10.20.月末",
+      "count": 0,
+      "codes": [],
+      "hasA655": false
+    }
+  ],
+  "invoicesA655": [
+    {
+      "id": "80",
+      "no": "2608-043",
+      "closing_date": "１５日",
+      "closing_ym": "2026-08",
+      "from": "2026-07-16",
+      "to": "2026-08-15",
+      "status": "未請求"
+    },
+    {
+      "id": "41",
+      "no": "2608-040",
+      "closing_date": "１５日",
+      "closing_ym": "2026-08",
+      "from": null,
+      "to": null,
+      "status": "未請求"
+    }
+  ],
+  "invByYmCount": 48,
+  "invOct20Count": 11,
+  "a655InOct20": false,
+  "invOct20Customers": [
+    {
+      "id": "179",
+      "code": "A318",
+      "name": "株式会社井野屋フレップ下関店",
+      "closing": "２０日",
+      "from": "2026-09-21",
+      "to": "2026-10-20",
+      "status": "請求済",
+      "no": "2610-030"
+    },
+    {
+      "id": "180",
+      "code": "A330",
+      "name": "合資会社ひらのや",
+      "closing": "２０日",
+      "from": "2026-09-21",
+      "to": "2026-10-20",
+      "status": "請求済",
+      "no": "2610-031"
+    },
+    {
+      "id": "181",
+      "code": "A545",
+      "name": "西川株式会社",
+      "closing": "２０日",
+      "from": "2026-09-21",
+      "to": "2026-10-20",
+      "status": "請求済",
+      "no": "2610-032"
+    },
+    {
+      "id": "182",
+      "code": "A602",
+      "name": "株式会社四季の花",
+      "closing": "２０日",
+      "from": "2026-09-21",
+      "to": "2026-10-20",
+      "status": "請求済",
+      "no": "2610-033"
+    },
+    {
+      "id": "183",
+      "code": "A645",
+      "name": "株式会社Office K",
+      "closing": "２０日",
+      "from": "2026-09-21",
+      "to": "2026-10-20",
+      "status": "請求済",
+      "no": "2610-034"
+    },
+    {
+      "id": "184",
+      "code": "A730",
+      "name": "ふじも里",
+      "closing": "２０日",
+      "from": "2026-09-21",
+      "to": "2026-10-20",
+      "status": "請求済",
+      "no": "2610-035"
+    },
+    {
+      "id": "185",
+      "code": "A740",
+      "name": "ゑり正",
+      "closing": "２０日",
+      "from": "2026-09-21",
+      "to": "2026-10-20",
+      "status": "請求済",
+      "no": "2610-036"
+    },
+    {
+      "id": "186",
+      "code": "A913",
+      "name": "豊屋",
+      "closing": "２０日",
+      "from": "2026-09-21",
+      "to": "2026-10-20",
+      "status": "請求済",
+      "no": "2610-037"
+    },
+    {
+      "id": "178",
+      "code": "A997",
+      "name": "日本和装きものリフレッシュセンター",
+      "closing": "都度払い",
+      "from": "2026-10-11",
+      "to": "2026-10-20",
+      "status": "請求済",
+      "no": "2610-029"
+    },
+    {
+      "id": "187",
+      "code": "M025",
+      "name": "わただ",
+      "closing": "２０日",
+      "from": "2026-09-21",
+      "to": "2026-10-20",
+      "status": "請求済",
+      "no": "2610-038"
+    },
+    {
+      "id": "188",
+      "code": "M061",
+      "name": "株式会社西織",
+      "closing": "２０日",
+      "from": "2026-09-21",
+      "to": "2026-10-20",
+      "status": "請求済",
+      "no": "2610-039"
+    }
+  ],
+  "f19": [
+    "delivery_detail",
+    "sales_date",
+    "delivery_no",
+    "delivery_date",
+    "delivery_type",
+    "aggregation_status",
+    "customer_name",
+    "customer_code",
+    "invoice_status"
+  ],
+  "deliveryQueryTried": [
+    "customer_code = \"A655\" and delivery_date >= \"2026-09-21\" and delivery_date <= \"2026-10-20\" order by delivery_date asc"
+  ],
+  "deliveryDateField": "delivery_date",
+  "deliveryCount": 0,
+  "delivSummary": [],
+  "allDelivA655Count": 1,
+  "allDelivA655": [
+    {
+      "id": "291",
+      "delivery_date": "2026-07-30"
+    }
+  ],
+  "orders": []
+}
