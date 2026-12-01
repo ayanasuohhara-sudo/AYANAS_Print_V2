@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "verify": {
+    "has152": true,
+    "sample": [
+      "AYANAS Print",
+      "AYANAS Print Plugin V152 (outbound slip company footer)"
+    ],
+    "versions": [
+      "Version: 152",
+      "Version: 725",
+      "Version: 3",
+      "Version: 3",
+      "Version: 2"
+    ]
+  },
+  "at": "2026-12-01T04:43:32.663Z",
+  "work": "/agent/repos/AYANAS_Print_V2/customize/backups/print_v152_2026-12-01T04-43-18"
+}
