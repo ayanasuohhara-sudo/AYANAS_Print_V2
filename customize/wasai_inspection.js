@@ -331,7 +331,7 @@
       '通常の和裁士入庫は【外注入庫（App78）】で行ってください。'
       + ' ここは検品・緊急時の入庫用です。'
       + ' App16連携は下のボタンから行います（手入力保存だけでは App16 は変わりません）。'
-      + ' 検品OKのみ支払対象（billing_status は未計上のまま）。';
+      + ' 入庫済・検品OK・支払対象が支払明細の対象（billing_status は未計上のまま）。';
     panel.appendChild(hint);
 
     const portalLink = document.createElement('a');

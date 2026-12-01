@@ -72,7 +72,7 @@
 
 - `inbound_date` が対象月内
 - `billing_status = 未計上`
-- `line_status` が `支払対象` または `検品OK`
+- `line_status` が `入庫済` / `検品OK` / `支払対象`
 - `inspection_result` が `再加工` / `保留` / `検品NG` **以外**
 
 ---
@@ -135,16 +135,18 @@
 ### 3. 検品（74 詳細 / 編集）
 
 1. **入庫済** の行に **【検品】** ボタンが表示される
-2. **検品OK** → `inspection_result = OK`、`inspection_date = 当日`、`line_status = 検品OK`（支払対象・`billing_status` は未計上のまま）
+2. **検品OK** → `inspection_result = OK`、`inspection_date = 当日`、`line_status = 検品OK`（`billing_status` は未計上のまま）
 3. **再加工** → `rework_note` 入力、`line_status = 再加工`（支払対象外）
 4. **保留** → `line_status = 保留`（支払対象外）
+
+※ 支払明細作成は **入庫済** の段階でも取込可能（検品は任意）。再加工・保留・検品NGは除外。
 
 ### 4. 支払明細（75）
 
 **印刷**: レコード詳細 → AYANAS Print **支払明細書 印刷**（`payment_statement_lines` の保存値を使用。v127+）。詳細は `docs/WASAI_PAYMENT_STATEMENT_PRINT.md`。
 
 1. 一覧 **支払明細作成** → 和裁士コード・入庫月（手順2の `inbound_date` の年月）
-2. プレビュー件数・合計を確認 → 作成
+2. プレビュー件数・合計を確認 → 作成（`入庫済` / `検品OK` / `支払対象`）
 3. 詳細 **明細を確定** → 74 行が `計上済` / `billing_status = 計上済`
 4. （任意）**支払済にする**
 

@@ -177,8 +177,10 @@
       return false;
     }
 
-    const okStatus = entry.lineStatus === W.LINE_STATUS.payTarget
-      || entry.lineStatus === W.LINE_STATUS.inspectionOk;
+    // 入庫済以降（検品前含む）を支払明細対象とする。再加工・保留等は上の検品除外で弾く。
+    const okStatus = entry.lineStatus === W.LINE_STATUS.inbound
+      || entry.lineStatus === W.LINE_STATUS.inspectionOk
+      || entry.lineStatus === W.LINE_STATUS.payTarget;
 
     if (!okStatus) {
       return false;
