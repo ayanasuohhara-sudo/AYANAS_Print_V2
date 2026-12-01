@@ -1,0 +1,114 @@
+{
+  "at": "2026-12-01T13:07:09.702Z",
+  "beforePays": 0,
+  "resetLog": [
+    {
+      "outboundId": "17",
+      "lineId": "25818",
+      "manageNo": "101426027",
+      "beforeBilling": "明細作成中",
+      "beforePno": "",
+      "lineStatus": "入庫済",
+      "inboundDate": "2026-10-14"
+    },
+    {
+      "outboundId": "18",
+      "lineId": "25830",
+      "manageNo": "101426023",
+      "beforeBilling": "明細作成中",
+      "beforePno": "",
+      "lineStatus": "入庫済",
+      "inboundDate": "2026-11-28"
+    }
+  ],
+  "previews": {
+    "2026-10": [
+      {
+        "manageNo": "101426027",
+        "inboundDate": "2026-10-14",
+        "lineStatus": "入庫済",
+        "billingStatus": "未計上",
+        "amount": "16900"
+      }
+    ],
+    "2026-11": [
+      {
+        "manageNo": "101426023",
+        "inboundDate": "2026-11-28",
+        "lineStatus": "入庫済",
+        "billingStatus": "未計上",
+        "amount": "16250"
+      }
+    ]
+  },
+  "created": {
+    "2026-10": {
+      "recordId": "8",
+      "paymentStatementNo": "WP-20261201-426288",
+      "count": 1,
+      "paymentTotal": 16900
+    },
+    "2026-11": {
+      "recordId": "9",
+      "paymentStatementNo": "WP-20261201-427652",
+      "count": 1,
+      "paymentTotal": 16250
+    }
+  },
+  "afterDetail": [
+    {
+      "id": "8",
+      "no": "WP-20261201-426288",
+      "ym": "2026-10",
+      "status": "作成中",
+      "total": "16900",
+      "from": "2026-10-01",
+      "to": "2026-10-31",
+      "lines": [
+        {
+          "manageNo": "101426027",
+          "inbound": "2026-10-14",
+          "amount": "16900",
+          "outboundId": "17"
+        }
+      ]
+    },
+    {
+      "id": "9",
+      "no": "WP-20261201-427652",
+      "ym": "2026-11",
+      "status": "作成中",
+      "total": "16250",
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "lines": [
+        {
+          "manageNo": "101426023",
+          "inbound": "2026-11-28",
+          "amount": "16250",
+          "outboundId": "18"
+        }
+      ]
+    }
+  ],
+  "liveAfter": {
+    "oct": 0,
+    "nov": 0
+  },
+  "lineCheck": [
+    {
+      "manageNo": "101426027",
+      "billingStatus": "明細作成中",
+      "paymentStatementNo": "",
+      "lineStatus": "入庫済",
+      "inboundDate": "2026-10-14"
+    },
+    {
+      "manageNo": "101426023",
+      "billingStatus": "明細作成中",
+      "paymentStatementNo": "",
+      "lineStatus": "入庫済",
+      "inboundDate": "2026-11-28"
+    }
+  ]
+}
