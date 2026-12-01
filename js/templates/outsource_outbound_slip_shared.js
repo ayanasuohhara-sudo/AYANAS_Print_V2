@@ -208,6 +208,7 @@
     <h1 class="order-detail-title">${esc(title)}</h1>
     ${WasaiOutboundSlipShared.buildTableHtml(header, details)}
     ${OutsourceOutboundSlipShared.buildBarcodeHtml(manageNo, barcodeId)}
+    ${OutsourceOutboundSlipShared.buildCompanyFooterHtml()}
 </div>`;
 
     OutsourceOutboundSlipShared.buildBarcodeHtml = (manageNo, side) => `
@@ -216,6 +217,13 @@
     <svg id="barcode-${esc(side)}" class="order-detail-barcode__svg" data-barcode-value="${esc(manageNo)}" aria-hidden="true"></svg>
     <p class="order-detail-barcode__value">${esc(manageNo)}</p>
 </div>`;
+
+    /** 伝票下部の発行元（外注出庫／和裁士出庫共通） */
+    const COMPANY_FOOTER_NAME = '株式会社ayanasu';
+
+    OutsourceOutboundSlipShared.buildCompanyFooterHtml = () => (
+        `<p class="order-detail-company">${esc(COMPANY_FOOTER_NAME)}</p>`
+    );
 
     OutsourceOutboundSlipShared.buildSheetHtml = (
         header,
@@ -229,6 +237,7 @@
     <h1 class="order-detail-title">${esc(title)}</h1>
     ${OutsourceOutboundSlipShared.buildTableHtml(header, details)}
     ${OutsourceOutboundSlipShared.buildBarcodeHtml(manageNo, barcodeId)}
+    ${OutsourceOutboundSlipShared.buildCompanyFooterHtml()}
 </div>`;
 
     window.OutsourceOutboundSlipShared = OutsourceOutboundSlipShared;

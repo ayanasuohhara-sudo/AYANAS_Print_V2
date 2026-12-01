@@ -8,7 +8,7 @@
      * 外注出庫伝票（App 27・A4横・左半分×2・中央カット用）
      */
 
-    const OUTSOURCE_OUTBOUND_SLIP_TEMPLATE_VERSION = '3';
+    const OUTSOURCE_OUTBOUND_SLIP_TEMPLATE_VERSION = '4';
 
     const OutsourceOutboundSlipTemplate = TemplateInterface.create('OutsourceOutboundSlipTemplate', (data, config = {}, layout = {}) => {
 
@@ -58,7 +58,7 @@
 
     window.OutsourceOutboundSlipTemplate = OutsourceOutboundSlipTemplate;
 
-    const WASAI_OUTBOUND_SLIP_TEMPLATE_VERSION = '2';
+    const WASAI_OUTBOUND_SLIP_TEMPLATE_VERSION = '3';
 
     const WasaiOutboundSlipTemplate = TemplateInterface.create('WasaiOutboundSlipTemplate', (data, config = {}, layout = {}) => {
 
