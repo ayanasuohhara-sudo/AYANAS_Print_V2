@@ -1,0 +1,23 @@
+{
+  "deploy": {
+    "ok": true,
+    "deploy": {
+      "app": "74",
+      "status": "SUCCESS"
+    },
+    "afterJs": [
+      "wasai_config.js",
+      "wasai_inspection.js",
+      "wasai_outbound_register.js"
+    ]
+  },
+  "verify": {
+    "version": "1.0.5",
+    "delivery": 19
+  },
+  "files": {
+    "wasai_config.js": 17737,
+    "wasai_inspection.js": 20390,
+    "wasai_outbound_register.js": 23700
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "status": {
+    "version": "153",
+    "name": "AYANAS Print",
+    "desc": "AYANAS Print Plugin V153 (wasai payment statement tax)",
+    "appPlugins": [
+      {
+        "enabled": true,
+        "id": "pblhdbfbejjlplejiiihlnabolagcfhh",
+        "name": "AYANAS Print"
+      }
+    ]
+  },
+  "deploy": {
+    "ok": true,
+    "deploy": {
+      "app": "75",
+      "status": "SUCCESS"
+    },
+    "beforeIds": [
+      "pblhdbfbejjlplejiiihlnabolagcfhh"
+    ],
+    "after": [
+      {
+        "enabled": true,
+        "id": "pblhdbfbejjlplejiiihlnabolagcfhh",
+        "name": "AYANAS Print"
+      }
+    ],
+    "version": "153"
+  }
+}

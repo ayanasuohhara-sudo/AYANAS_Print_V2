@@ -1,0 +1,40 @@
+{
+  "desktop": {
+    "css": [],
+    "js": [
+      {
+        "type": "FILE",
+        "file": {
+          "fileKey": "20261023152546B0082FE0BA414247B927A0677E98EE78200",
+          "name": "wasai_config.js",
+          "contentType": "text/javascript",
+          "size": "18340"
+        }
+      },
+      {
+        "type": "FILE",
+        "file": {
+          "fileKey": "202610231525467EF4F054BFF642059506923C846C5A41183",
+          "name": "wasai_inspection.js",
+          "contentType": "text/javascript",
+          "size": "20968"
+        }
+      },
+      {
+        "type": "FILE",
+        "file": {
+          "fileKey": "2026102315254640EF817DCEB7424CB098F645BF64CDCD108",
+          "name": "wasai_outbound_register.js",
+          "contentType": "text/javascript",
+          "size": "24476"
+        }
+      }
+    ]
+  },
+  "mobile": {
+    "css": [],
+    "js": []
+  },
+  "revision": "33",
+  "scope": "ALL"
+}

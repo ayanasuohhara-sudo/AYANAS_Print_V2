@@ -1,0 +1,179 @@
+{
+  "at": "2026-12-01T13:52:41.587Z",
+  "work": "/agent/repos/AYANAS_Print_V2/customize/backups/wasai_payment_delivery_reimport_2026-12-01T13-52-21",
+  "deploy": {
+    "74": {
+      "ok": false,
+      "error": "The specified file (id: 20261201124842969B505685D54758A3842EA576193474088) not found."
+    },
+    "75": {
+      "ok": true,
+      "deploy": {
+        "app": "75",
+        "status": "SUCCESS"
+      },
+      "beforeJs": [
+        "wasai_config.js",
+        "wasai_payment_create.js",
+        "wasai_payment_desktop.js"
+      ],
+      "afterJs": [
+        "wasai_config.js",
+        "wasai_payment_create.js",
+        "wasai_payment_desktop.js"
+      ],
+      "keys": {
+        "wasai_config.js": "5a3ef639-3678-43de-9e8d-9cffa212802c",
+        "wasai_payment_create.js": "c8c9f8bc-9863-466c-9be0-2d134a46cab1",
+        "wasai_payment_desktop.js": "a5f159b7-2e9e-4922-9f71-29afcfe51b97"
+      }
+    }
+  },
+  "verify": {
+    "version": "1.0.5",
+    "hasRefresh": true,
+    "hasResolve": true,
+    "deliveryApp": 19
+  },
+  "live": {
+    "ok": true,
+    "status": "作成中",
+    "beforeTotal": "92400",
+    "afterTotal": "139300",
+    "beforeLines": [
+      {
+        "manage": "100526877",
+        "tp": "35000",
+        "pay": "24500"
+      },
+      {
+        "manage": "100526876",
+        "tp": "35000",
+        "pay": "24500"
+      },
+      {
+        "manage": "090526332",
+        "tp": "0",
+        "pay": "0"
+      },
+      {
+        "manage": "091726487",
+        "tp": "27000",
+        "pay": "18900"
+      },
+      {
+        "manage": "092526573",
+        "tp": "35000",
+        "pay": "24500"
+      },
+      {
+        "manage": "090526333",
+        "tp": "0",
+        "pay": "0"
+      }
+    ],
+    "afterLines": [
+      {
+        "manage": "100526877",
+        "tp": "35000",
+        "pay": "24500"
+      },
+      {
+        "manage": "100526876",
+        "tp": "35000",
+        "pay": "24500"
+      },
+      {
+        "manage": "090526332",
+        "tp": "35000",
+        "pay": "24500"
+      },
+      {
+        "manage": "091726487",
+        "tp": "32000",
+        "pay": "22400"
+      },
+      {
+        "manage": "092526573",
+        "tp": "35000",
+        "pay": "24500"
+      },
+      {
+        "manage": "090526333",
+        "tp": "27000",
+        "pay": "18900"
+      }
+    ],
+    "result": {
+      "paymentTotal": 139300,
+      "updatedCount": 3,
+      "unchangedCount": 3,
+      "notFoundCount": 0,
+      "stillZeroCount": 0,
+      "updated": [
+        {
+          "manageNo": "090526332",
+          "before": 0,
+          "after": 35000,
+          "paymentAmount": 24500,
+          "deliveryNo": "N20261022-596",
+          "usedFallback": false,
+          "items": [
+            {
+              "itemName": "国内仕立",
+              "amount": 35000
+            }
+          ]
+        },
+        {
+          "manageNo": "091726487",
+          "before": 27000,
+          "after": 32000,
+          "paymentAmount": 22400,
+          "deliveryNo": "N20261022-596",
+          "usedFallback": false,
+          "items": [
+            {
+              "itemName": "国内仕立",
+              "amount": 32000
+            }
+          ]
+        },
+        {
+          "manageNo": "090526333",
+          "before": 0,
+          "after": 27000,
+          "paymentAmount": 18900,
+          "deliveryNo": "N20261016-571",
+          "usedFallback": false,
+          "items": [
+            {
+              "itemName": "国内仕立",
+              "amount": 27000
+            }
+          ]
+        }
+      ],
+      "unchanged": [
+        {
+          "manageNo": "100526877",
+          "transactionPrice": 35000,
+          "deliveryNo": "N20261029-625"
+        },
+        {
+          "manageNo": "100526876",
+          "transactionPrice": 35000,
+          "deliveryNo": "N20261102-653"
+        },
+        {
+          "manageNo": "092526573",
+          "transactionPrice": 35000,
+          "deliveryNo": "N20261029-625"
+        }
+      ],
+      "notFound": [],
+      "stillZero": []
+    }
+  },
+  "ok": false
+}

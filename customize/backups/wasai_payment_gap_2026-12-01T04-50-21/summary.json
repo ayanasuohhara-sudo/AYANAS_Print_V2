@@ -1,0 +1,54 @@
+{
+  "at": "2026-12-01T04:50:26.691Z",
+  "lineCountInMonths": 31,
+  "paymentCount": 0,
+  "byYm": {
+    "2026-09": {
+      "totalInbound": 0,
+      "inPayment": 0,
+      "eligibleNotCreated": 0,
+      "excluded": 0,
+      "byLineStatus": {},
+      "byExcludeReason": {}
+    },
+    "2026-10": {
+      "totalInbound": 14,
+      "inPayment": 0,
+      "eligibleNotCreated": 3,
+      "excluded": 11,
+      "byLineStatus": {
+        "入庫済": 6,
+        "検品OK": 3,
+        "出庫中": 5
+      },
+      "byExcludeReason": {
+        "line_status=入庫済": 6,
+        "line_status=出庫中": 5
+      }
+    },
+    "2026-11": {
+      "totalInbound": 17,
+      "inPayment": 0,
+      "eligibleNotCreated": 5,
+      "excluded": 12,
+      "byLineStatus": {
+        "入庫済": 7,
+        "検品OK": 5,
+        "出庫中": 5
+      },
+      "byExcludeReason": {
+        "line_status=入庫済": 7,
+        "line_status=出庫中": 5
+      }
+    }
+  },
+  "statusCounts": {
+    "入庫済": 13,
+    "検品OK": 8,
+    "出庫中": 10
+  },
+  "over500Wasai": [],
+  "eligibleGapsCount": 8,
+  "inboundOnlyCount": 13,
+  "payments": []
+}

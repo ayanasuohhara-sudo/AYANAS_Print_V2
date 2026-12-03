@@ -1,0 +1,343 @@
+{
+  "a655Full": {
+    "closing_date": "１５日",
+    "レコード番号": "58",
+    "address": "朱雀裏畑町2",
+    "prefecture": "京都府",
+    "city": "京都市下京区",
+    "更新者": {
+      "code": "matsuura@ayanas.co.jp",
+      "name": "ayanasu"
+    },
+    "作成者": {
+      "code": "matsuura@ayanas.co.jp",
+      "name": "ayanasu"
+    },
+    "文字列__1行_": "",
+    "ドロップダウン": "法人",
+    "更新日時": "2026-06-27T01:01:00Z",
+    "post_no": "6008844",
+    "building": "",
+    "文字列__1行__2": "0733232550",
+    "文字列__1行__3": "",
+    "ドロップダウン_0": null,
+    "文字列__1行__8": "0753143371",
+    "customer_name": "岩田呉服　京都店",
+    "ドロップダウン_2": "締め払い",
+    "customer_code": "A655",
+    "作成日時": "2026-06-27T01:01:00Z"
+  },
+  "byClose": {
+    "２０日": {
+      "count": 17,
+      "hasA655": false,
+      "sample": [
+        "A250",
+        "A318",
+        "A330",
+        "A332",
+        "A501",
+        "A545",
+        "A552",
+        "A602",
+        "A645",
+        "A665",
+        "A730",
+        "A740",
+        "A913",
+        "M025",
+        "M050"
+      ],
+      "codes": [
+        "A250",
+        "A318",
+        "A330",
+        "A332",
+        "A501",
+        "A545",
+        "A552",
+        "A602",
+        "A645",
+        "A665",
+        "A730",
+        "A740",
+        "A913",
+        "M025",
+        "M050",
+        "M061",
+        "Ｍ063"
+      ]
+    },
+    "１５日": {
+      "count": 5,
+      "hasA655": true,
+      "sample": [
+        "A652",
+        "A655",
+        "A656",
+        "A657",
+        "A660"
+      ],
+      "codes": [
+        "A652",
+        "A655",
+        "A656",
+        "A657",
+        "A660"
+      ]
+    },
+    "１０日": {
+      "count": 0,
+      "hasA655": false,
+      "sample": []
+    },
+    "月末": {
+      "count": 36,
+      "hasA655": false,
+      "sample": [
+        "1101",
+        "1183",
+        "A120",
+        "A123",
+        "A127",
+        "A128",
+        "A156",
+        "A181",
+        "A199",
+        "A328",
+        "A335",
+        "A336",
+        "A505",
+        "A523",
+        "A529"
+      ]
+    },
+    "10.20.月末": {
+      "count": 0,
+      "hasA655": false,
+      "sample": []
+    },
+    "都度払い": {
+      "count": 18,
+      "hasA655": false,
+      "sample": [
+        "A519",
+        "A732",
+        "A997",
+        "A998",
+        "B002",
+        "B003",
+        "B004",
+        "B006",
+        "B007",
+        "B008",
+        "C001",
+        "C002",
+        "C003",
+        "C004",
+        "C005"
+      ]
+    },
+    "３０日": {
+      "count": 3,
+      "hasA655": false,
+      "sample": [
+        "A700",
+        "A850",
+        "A995"
+      ]
+    }
+  },
+  "inv20Count": 10,
+  "inv20": [
+    {
+      "id": "179",
+      "code": "A318",
+      "name": "株式会社井野屋フレップ下関店",
+      "no": "2610-030",
+      "status": "請求済",
+      "closing": "２０日"
+    },
+    {
+      "id": "180",
+      "code": "A330",
+      "name": "合資会社ひらのや",
+      "no": "2610-031",
+      "status": "請求済",
+      "closing": "２０日"
+    },
+    {
+      "id": "181",
+      "code": "A545",
+      "name": "西川株式会社",
+      "no": "2610-032",
+      "status": "請求済",
+      "closing": "２０日"
+    },
+    {
+      "id": "182",
+      "code": "A602",
+      "name": "株式会社四季の花",
+      "no": "2610-033",
+      "status": "請求済",
+      "closing": "２０日"
+    },
+    {
+      "id": "183",
+      "code": "A645",
+      "name": "株式会社Office K",
+      "no": "2610-034",
+      "status": "請求済",
+      "closing": "２０日"
+    },
+    {
+      "id": "184",
+      "code": "A730",
+      "name": "ふじも里",
+      "no": "2610-035",
+      "status": "請求済",
+      "closing": "２０日"
+    },
+    {
+      "id": "185",
+      "code": "A740",
+      "name": "ゑり正",
+      "no": "2610-036",
+      "status": "請求済",
+      "closing": "２０日"
+    },
+    {
+      "id": "186",
+      "code": "A913",
+      "name": "豊屋",
+      "no": "2610-037",
+      "status": "請求済",
+      "closing": "２０日"
+    },
+    {
+      "id": "187",
+      "code": "M025",
+      "name": "わただ",
+      "no": "2610-038",
+      "status": "請求済",
+      "closing": "２０日"
+    },
+    {
+      "id": "188",
+      "code": "M061",
+      "name": "株式会社西織",
+      "no": "2610-039",
+      "status": "請求済",
+      "closing": "２０日"
+    }
+  ],
+  "missingFromBulk": [
+    {
+      "code": "A250",
+      "name": "株式会社山和",
+      "pay": "締め払い"
+    },
+    {
+      "code": "A332",
+      "name": "株式会社はたなか呉服店",
+      "pay": "締め払い"
+    },
+    {
+      "code": "A501",
+      "name": "八木新株式会社",
+      "pay": "締め払い"
+    },
+    {
+      "code": "A552",
+      "name": "佐藤商店",
+      "pay": "締め払い"
+    },
+    {
+      "code": "A665",
+      "name": "豆田商事株式会社",
+      "pay": "締め払い"
+    },
+    {
+      "code": "M050",
+      "name": "株式会社井野屋　千林店",
+      "pay": "締め払い"
+    },
+    {
+      "code": "Ｍ063",
+      "name": "大泉株式会社",
+      "pay": "締め払い"
+    }
+  ],
+  "extraInBulk": [],
+  "inv15": [
+    {
+      "closing_date": {
+        "type": "DROP_DOWN",
+        "value": "１５日"
+      },
+      "closing_ym": {
+        "type": "SINGLE_LINE_TEXT",
+        "value": "2026-10"
+      },
+      "billing_to": {
+        "type": "DATE",
+        "value": "2026-10-15"
+      },
+      "invoice_no": {
+        "type": "SINGLE_LINE_TEXT",
+        "value": "2610-040"
+      },
+      "customer_name": {
+        "type": "SINGLE_LINE_TEXT",
+        "value": "株式会社田仲屋"
+      },
+      "customer_code": {
+        "type": "SINGLE_LINE_TEXT",
+        "value": "A660"
+      },
+      "billing_from": {
+        "type": "DATE",
+        "value": "2026-09-16"
+      },
+      "invoice_status": {
+        "type": "DROP_DOWN",
+        "value": "請求済"
+      },
+      "$id": {
+        "value": "189",
+        "type": "__ID__"
+      }
+    }
+  ],
+  "inv15alt": [
+    {
+      "id": "189",
+      "code": "A660",
+      "name": "株式会社田仲屋",
+      "from": "2026-09-16",
+      "to": "2026-10-15",
+      "no": "2610-040"
+    }
+  ],
+  "a655In15": false,
+  "delivBrief": [
+    {
+      "id": "291",
+      "delivery_no": "N20260730-291",
+      "delivery_date": "2026-07-30",
+      "sales_date": "2026-07-30",
+      "invoice_status": null,
+      "aggregation_status": null,
+      "total": "13500",
+      "manage_nos": [
+        "",
+        "062726199"
+      ]
+    }
+  ],
+  "unbilledInPeriod": [],
+  "pluginHint": {
+    "scripts": []
+  },
+  "masters15HasA655": true
+}

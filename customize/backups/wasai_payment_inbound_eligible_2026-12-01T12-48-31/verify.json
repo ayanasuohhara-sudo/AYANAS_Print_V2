@@ -1,0 +1,178 @@
+{
+  "work": "/agent/repos/AYANAS_Print_V2/customize/backups/wasai_payment_inbound_eligible_2026-12-01T12-48-31",
+  "d75": {
+    "deploy": {
+      "app": "75",
+      "status": "SUCCESS"
+    },
+    "afterJs": [
+      "wasai_config.js",
+      "wasai_payment_create.js",
+      "wasai_payment_desktop.js"
+    ],
+    "keys": {
+      "wasai_config.js": "d9fe4dff-7f73-43e1-99bf-02023eae93a0",
+      "wasai_payment_create.js": "0c440936-840f-4180-8bad-56adf9281681",
+      "wasai_payment_desktop.js": "2c1319bd-5ef1-42a9-bafe-f166acb98203"
+    }
+  },
+  "d74": {
+    "deploy": {
+      "app": "74",
+      "status": "SUCCESS"
+    },
+    "afterJs": [
+      "wasai_config.js",
+      "wasai_inspection.js",
+      "wasai_outbound_register.js"
+    ],
+    "keys": {
+      "wasai_config.js": "084a00c1-dd00-420c-b884-cac51122c62a",
+      "wasai_inspection.js": "7143b3fa-ab36-43f9-af7d-5cb91e069686",
+      "wasai_outbound_register.js": "dec70a76-53e5-4389-9db5-f8d16a966420"
+    }
+  },
+  "verify": {
+    "byWasaiYm": {
+      "002|西口陽子|2026-10": {
+        "code": "002",
+        "name": "西口陽子",
+        "ym": "2026-10",
+        "count": 6,
+        "manageNos": [
+          "090526333",
+          "092526573",
+          "091726487",
+          "090526332",
+          "100526876",
+          "100526877"
+        ]
+      },
+      "001|髙田まや|2026-10": {
+        "code": "001",
+        "name": "髙田まや",
+        "ym": "2026-10",
+        "count": 2,
+        "manageNos": [
+          "101426027",
+          "101426023"
+        ]
+      },
+      "004|中田路子|2026-10": {
+        "code": "004",
+        "name": "中田路子",
+        "ym": "2026-10",
+        "count": 1,
+        "manageNos": [
+          "101426019"
+        ]
+      },
+      "005|中村紅美|2026-11": {
+        "code": "005",
+        "name": "中村紅美",
+        "ym": "2026-11",
+        "count": 4,
+        "manageNos": [
+          "101526043",
+          "102326203",
+          "110326508",
+          "110326507"
+        ]
+      },
+      "002|西口陽子|2026-11": {
+        "code": "002",
+        "name": "西口陽子",
+        "ym": "2026-11",
+        "count": 8,
+        "manageNos": [
+          "100326812",
+          "100926953",
+          "100926956",
+          "101626115",
+          "100926956",
+          "102026154",
+          "101326013",
+          "092526574"
+        ]
+      },
+      "001|髙田まや|2026-11": {
+        "code": "001",
+        "name": "髙田まや",
+        "ym": "2026-11",
+        "count": 0,
+        "manageNos": []
+      }
+    },
+    "live": {
+      "002|2026-10": {
+        "expected": 6,
+        "live": 6,
+        "manageNos": [
+          "100526877",
+          "100526876",
+          "090526332",
+          "091726487",
+          "092526573",
+          "090526333"
+        ]
+      },
+      "001|2026-10": {
+        "expected": 2,
+        "live": 2,
+        "manageNos": [
+          "101426023",
+          "101426027"
+        ]
+      },
+      "004|2026-10": {
+        "expected": 1,
+        "live": 1,
+        "manageNos": [
+          "101426019"
+        ]
+      },
+      "005|2026-11": {
+        "expected": 4,
+        "live": 4,
+        "manageNos": [
+          "110326507",
+          "110326508",
+          "102326203",
+          "101526043"
+        ]
+      },
+      "002|2026-11": {
+        "expected": 8,
+        "live": 8,
+        "manageNos": [
+          "092526574",
+          "101326013",
+          "102026154",
+          "100926956",
+          "101626115",
+          "100926956",
+          "100926953",
+          "100326812"
+        ]
+      }
+    },
+    "sourceHasInbound": false
+  },
+  "exportCheck": {
+    "hasW": true,
+    "keys": [
+      "CAYANAS_PORTAL_BUSINESS_BANNERS",
+      "CAYANAS_PORTAL_BUSINESS_BANNERS_VERSION",
+      "CAYANAS_Wasai",
+      "CAYANAS_WasaiPayment"
+    ],
+    "createKeys": [
+      "fetchPayableLines",
+      "createPaymentStatement",
+      "confirmPaymentStatement",
+      "cancelPaymentStatement",
+      "markPaymentPaid"
+    ]
+  },
+  "at": "2026-12-01T12:48:53.705Z"
+}

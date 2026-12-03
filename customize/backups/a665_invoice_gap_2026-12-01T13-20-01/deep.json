@@ -1,0 +1,42 @@
+{
+  "delivery": {
+    "id": "585",
+    "delivery_no": "N20261020-585",
+    "delivery_date": "2026-10-20",
+    "sales_date": "2026-10-20",
+    "customer_code": "A665",
+    "customer_name": "豆田商事株式会社",
+    "invoice_status": "請求済",
+    "subtotal": "43450",
+    "tax": "4345",
+    "created": "2026-10-19T09:46:00Z",
+    "updated": "2026-11-27T07:14:00Z",
+    "revision": "8",
+    "invoiceKeys": {
+      "invoice_status": "請求済"
+    }
+  },
+  "hits": [
+    {
+      "id": "33",
+      "no": "2608-033",
+      "code": "A665",
+      "name": "豆田商事株式会社",
+      "from": null,
+      "to": null,
+      "closing": "２０日",
+      "status": "未請求",
+      "created": "2026-08-13T18:02:00Z",
+      "updated": "2026-08-13T18:02:00Z",
+      "matched": [],
+      "lineCount": 8,
+      "subtotal": "42000"
+    }
+  ],
+  "byTotal": [],
+  "comments": {
+    "comments": [],
+    "newer": false,
+    "older": false
+  }
+}

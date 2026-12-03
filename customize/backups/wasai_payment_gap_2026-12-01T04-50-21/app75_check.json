@@ -1,0 +1,128 @@
+{
+  "apps": {
+    "73": {
+      "sampleIds": [
+        "5",
+        "4",
+        "3",
+        "2",
+        "1"
+      ],
+      "fetchedUpTo500": 5,
+      "ok": true
+    },
+    "74": {
+      "sampleIds": [
+        "41",
+        "40",
+        "39",
+        "38",
+        "37"
+      ],
+      "fetchedUpTo500": 31,
+      "ok": true
+    },
+    "75": {
+      "sampleIds": [],
+      "fetchedUpTo500": 0,
+      "ok": true
+    },
+    "78": {
+      "sampleIds": [
+        "97",
+        "96",
+        "95",
+        "94",
+        "93"
+      ],
+      "fetchedUpTo500": 77,
+      "ok": true
+    }
+  },
+  "app75all": {
+    "count": 0,
+    "records": []
+  },
+  "app75info": {
+    "name": "12_和裁士支払明細",
+    "appId": "75",
+    "code": ""
+  },
+  "app16WasaiInCount": 20,
+  "app16ByYm": {
+    "2026-10": 8,
+    "2026-11": 12
+  },
+  "app16Sample": [
+    {
+      "id": "2573",
+      "manageNo": "092526573",
+      "wasaiIn": "2026-10-09",
+      "process": "和裁士戻り",
+      "location": "本社"
+    },
+    {
+      "id": "3027",
+      "manageNo": "101426027",
+      "wasaiIn": "2026-10-14",
+      "process": "和裁士戻り",
+      "location": "本社"
+    },
+    {
+      "id": "2877",
+      "manageNo": "100526877",
+      "wasaiIn": "2026-10-17",
+      "process": "完了",
+      "location": "納品済"
+    },
+    {
+      "id": "2876",
+      "manageNo": "100526876",
+      "wasaiIn": "2026-10-17",
+      "process": "完了",
+      "location": "納品済"
+    },
+    {
+      "id": "2487",
+      "manageNo": "091726487",
+      "wasaiIn": "2026-10-21",
+      "process": "和裁士戻り",
+      "location": "本社"
+    },
+    {
+      "id": "2333",
+      "manageNo": "090526333",
+      "wasaiIn": "2026-10-21",
+      "process": "和裁士戻り",
+      "location": "本社"
+    },
+    {
+      "id": "2332",
+      "manageNo": "090526332",
+      "wasaiIn": "2026-10-21",
+      "process": "和裁士戻り",
+      "location": "本社"
+    },
+    {
+      "id": "3019",
+      "manageNo": "101426019",
+      "wasaiIn": "2026-10-30",
+      "process": "和裁士戻り",
+      "location": "本社"
+    },
+    {
+      "id": "2812",
+      "manageNo": "100326812",
+      "wasaiIn": "2026-11-05",
+      "process": "完了",
+      "location": "納品済"
+    },
+    {
+      "id": "2953",
+      "manageNo": "100926953",
+      "wasaiIn": "2026-11-11",
+      "process": "和裁士戻り",
+      "location": "本社"
+    }
+  ]
+}

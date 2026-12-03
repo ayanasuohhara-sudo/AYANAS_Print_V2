@@ -1,0 +1,40 @@
+{
+  "desktop": {
+    "css": [],
+    "js": [
+      {
+        "type": "FILE",
+        "file": {
+          "fileKey": "202610030212388D310C79B23841F09E4FABD5DEFFC23C040",
+          "name": "wasai_config.js",
+          "contentType": "text/javascript",
+          "size": "17907"
+        }
+      },
+      {
+        "type": "FILE",
+        "file": {
+          "fileKey": "20261003021238D42F402445094E129EE04D5E96BFB6C8073",
+          "name": "wasai_payment_create.js",
+          "contentType": "text/javascript",
+          "size": "17774"
+        }
+      },
+      {
+        "type": "FILE",
+        "file": {
+          "fileKey": "202610030212391E882715A1A441D688A77D4F109E0633257",
+          "name": "wasai_payment_desktop.js",
+          "contentType": "text/javascript",
+          "size": "6222"
+        }
+      }
+    ]
+  },
+  "mobile": {
+    "css": [],
+    "js": []
+  },
+  "revision": "8",
+  "scope": "ALL"
+}

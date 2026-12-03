@@ -1,0 +1,526 @@
+{
+  "app16Count": 20,
+  "catCounts": {
+    "検品OKで作成可能": 8,
+    "入庫済のまま未検品": 12
+  },
+  "orphan74Count": 10,
+  "orphan74": [
+    {
+      "manageNo": "101426017",
+      "outboundId": "21",
+      "outboundStatus": "出庫確定",
+      "wasaiCode": "004",
+      "wasaiName": "中田路子",
+      "lineStatus": "出庫中",
+      "inboundDate": "2026-10-14",
+      "billingStatus": "未計上",
+      "inspectionResult": "",
+      "paymentStatementNo": "",
+      "paymentAmount": "11700"
+    },
+    {
+      "manageNo": "101426018",
+      "outboundId": "20",
+      "outboundStatus": "出庫確定",
+      "wasaiCode": "004",
+      "wasaiName": "中田路子",
+      "lineStatus": "出庫中",
+      "inboundDate": "2026-10-14",
+      "billingStatus": "未計上",
+      "inspectionResult": "",
+      "paymentStatementNo": "",
+      "paymentAmount": "9100"
+    },
+    {
+      "manageNo": "101426018",
+      "outboundId": "22",
+      "outboundStatus": "出庫確定",
+      "wasaiCode": "004",
+      "wasaiName": "中田路子",
+      "lineStatus": "出庫中",
+      "inboundDate": "2026-10-14",
+      "billingStatus": "未計上",
+      "inspectionResult": "",
+      "paymentStatementNo": "",
+      "paymentAmount": "9100"
+    },
+    {
+      "manageNo": "102826297",
+      "outboundId": "34",
+      "outboundStatus": "出庫確定",
+      "wasaiCode": "002",
+      "wasaiName": "西口陽子",
+      "lineStatus": "出庫中",
+      "inboundDate": "2026-11-14",
+      "billingStatus": "未計上",
+      "inspectionResult": "",
+      "paymentStatementNo": "",
+      "paymentAmount": "24500"
+    },
+    {
+      "manageNo": "103126359",
+      "outboundId": "36",
+      "outboundStatus": "出庫確定",
+      "wasaiCode": "002",
+      "wasaiName": "西口陽子",
+      "lineStatus": "出庫中",
+      "inboundDate": "2026-11-14",
+      "billingStatus": "未計上",
+      "inspectionResult": "",
+      "paymentStatementNo": "",
+      "paymentAmount": "18900"
+    },
+    {
+      "manageNo": "112826014",
+      "outboundId": "41",
+      "outboundStatus": "出庫確定",
+      "wasaiCode": "001",
+      "wasaiName": "髙田まや",
+      "lineStatus": "出庫中",
+      "inboundDate": "2026-11-28",
+      "billingStatus": "未計上",
+      "inspectionResult": "",
+      "paymentStatementNo": "",
+      "paymentAmount": "0"
+    },
+    {
+      "manageNo": "112826015",
+      "outboundId": "40",
+      "outboundStatus": "出庫確定",
+      "wasaiCode": "001",
+      "wasaiName": "髙田まや",
+      "lineStatus": "出庫中",
+      "inboundDate": "2026-11-28",
+      "billingStatus": "未計上",
+      "inspectionResult": "",
+      "paymentStatementNo": "",
+      "paymentAmount": "0"
+    },
+    {
+      "manageNo": "091226408",
+      "outboundId": "15",
+      "outboundStatus": "出庫確定",
+      "wasaiCode": "002",
+      "wasaiName": "西口陽子",
+      "lineStatus": "出庫中",
+      "inboundDate": "2026-10-09",
+      "billingStatus": "未計上",
+      "inspectionResult": "",
+      "paymentStatementNo": "",
+      "paymentAmount": "0"
+    },
+    {
+      "manageNo": "091226409",
+      "outboundId": "16",
+      "outboundStatus": "出庫確定",
+      "wasaiCode": "002",
+      "wasaiName": "西口陽子",
+      "lineStatus": "出庫中",
+      "inboundDate": "2026-10-09",
+      "billingStatus": "未計上",
+      "inspectionResult": "",
+      "paymentStatementNo": "",
+      "paymentAmount": "0"
+    },
+    {
+      "manageNo": "091126390",
+      "outboundId": "35",
+      "outboundStatus": "出庫確定",
+      "wasaiCode": "002",
+      "wasaiName": "西口陽子",
+      "lineStatus": "出庫中",
+      "inboundDate": "2026-11-14",
+      "billingStatus": "未計上",
+      "inspectionResult": "",
+      "paymentStatementNo": "",
+      "paymentAmount": "0"
+    }
+  ],
+  "cross": [
+    {
+      "manageNo": "092526573",
+      "wasaiIn": "2026-10-09",
+      "customer": "大進ホンダ株式会社",
+      "client": "片山和子",
+      "category": "検品OKで作成可能",
+      "statuses": [
+        "検品OK"
+      ],
+      "inboundDates": [
+        "2026-10-09"
+      ],
+      "wasai": [
+        "002 西口陽子"
+      ],
+      "amounts": [
+        "24500"
+      ]
+    },
+    {
+      "manageNo": "101426027",
+      "wasaiIn": "2026-10-14",
+      "customer": "ayanasu",
+      "client": "高塚",
+      "category": "入庫済のまま未検品",
+      "statuses": [
+        "入庫済"
+      ],
+      "inboundDates": [
+        "2026-10-14"
+      ],
+      "wasai": [
+        "001 髙田まや"
+      ],
+      "amounts": [
+        "16900"
+      ]
+    },
+    {
+      "manageNo": "100526876",
+      "wasaiIn": "2026-10-17",
+      "customer": "大進ホンダ株式会社",
+      "client": "植田博美",
+      "category": "検品OKで作成可能",
+      "statuses": [
+        "検品OK"
+      ],
+      "inboundDates": [
+        "2026-10-17"
+      ],
+      "wasai": [
+        "002 西口陽子"
+      ],
+      "amounts": [
+        "24500"
+      ]
+    },
+    {
+      "manageNo": "100526877",
+      "wasaiIn": "2026-10-17",
+      "customer": "大進ホンダ株式会社",
+      "client": "植田博美",
+      "category": "検品OKで作成可能",
+      "statuses": [
+        "検品OK"
+      ],
+      "inboundDates": [
+        "2026-10-17"
+      ],
+      "wasai": [
+        "002 西口陽子"
+      ],
+      "amounts": [
+        "24500"
+      ]
+    },
+    {
+      "manageNo": "090526332",
+      "wasaiIn": "2026-10-21",
+      "customer": "大進ホンダ株式会社",
+      "client": "吉田賢司",
+      "category": "入庫済のまま未検品",
+      "statuses": [
+        "入庫済"
+      ],
+      "inboundDates": [
+        "2026-10-21"
+      ],
+      "wasai": [
+        "002 西口陽子"
+      ],
+      "amounts": [
+        "0"
+      ]
+    },
+    {
+      "manageNo": "090526333",
+      "wasaiIn": "2026-10-21",
+      "customer": "大進ホンダ株式会社",
+      "client": "吉田賢司（香理）",
+      "category": "入庫済のまま未検品",
+      "statuses": [
+        "入庫済"
+      ],
+      "inboundDates": [
+        "2026-10-21"
+      ],
+      "wasai": [
+        "002 西口陽子"
+      ],
+      "amounts": [
+        "0"
+      ]
+    },
+    {
+      "manageNo": "091726487",
+      "wasaiIn": "2026-10-21",
+      "customer": "大進ホンダ株式会社",
+      "client": "田中佳代子",
+      "category": "入庫済のまま未検品",
+      "statuses": [
+        "入庫済"
+      ],
+      "inboundDates": [
+        "2026-10-21"
+      ],
+      "wasai": [
+        "002 西口陽子"
+      ],
+      "amounts": [
+        "18900"
+      ]
+    },
+    {
+      "manageNo": "101426019",
+      "wasaiIn": "2026-10-30",
+      "customer": "ayanasu",
+      "client": "猪熊友美",
+      "category": "入庫済のまま未検品",
+      "statuses": [
+        "入庫済"
+      ],
+      "inboundDates": [
+        "2026-10-30"
+      ],
+      "wasai": [
+        "004 中田路子"
+      ],
+      "amounts": [
+        "7800"
+      ]
+    },
+    {
+      "manageNo": "100326812",
+      "wasaiIn": "2026-11-05",
+      "customer": "大進ホンダ株式会社",
+      "client": "吉田都紀子",
+      "category": "入庫済のまま未検品",
+      "statuses": [
+        "入庫済"
+      ],
+      "inboundDates": [
+        "2026-11-05"
+      ],
+      "wasai": [
+        "002 西口陽子"
+      ],
+      "amounts": [
+        "18900"
+      ]
+    },
+    {
+      "manageNo": "100926953",
+      "wasaiIn": "2026-11-11",
+      "customer": "大進ホンダ株式会社",
+      "client": "三浦由里",
+      "category": "検品OKで作成可能",
+      "statuses": [
+        "検品OK"
+      ],
+      "inboundDates": [
+        "2026-11-11"
+      ],
+      "wasai": [
+        "002 西口陽子"
+      ],
+      "amounts": [
+        "0"
+      ]
+    },
+    {
+      "manageNo": "100926956",
+      "wasaiIn": "2026-11-12",
+      "customer": "大進ホンダ株式会社",
+      "client": "大寺眞理子",
+      "category": "検品OKで作成可能",
+      "statuses": [
+        "入庫済",
+        "検品OK"
+      ],
+      "inboundDates": [
+        "2026-11-12",
+        "2026-11-11"
+      ],
+      "wasai": [
+        "002 西口陽子",
+        "002 西口陽子"
+      ],
+      "amounts": [
+        "24500",
+        "24500"
+      ]
+    },
+    {
+      "manageNo": "102026154",
+      "wasaiIn": "2026-11-12",
+      "customer": "大進ホンダ株式会社",
+      "client": "南方裕美",
+      "category": "検品OKで作成可能",
+      "statuses": [
+        "検品OK"
+      ],
+      "inboundDates": [
+        "2026-11-12"
+      ],
+      "wasai": [
+        "002 西口陽子"
+      ],
+      "amounts": [
+        "18200"
+      ]
+    },
+    {
+      "manageNo": "101326013",
+      "wasaiIn": "2026-11-20",
+      "customer": "大進ホンダ株式会社",
+      "client": "種佐地",
+      "category": "検品OKで作成可能",
+      "statuses": [
+        "検品OK"
+      ],
+      "inboundDates": [
+        "2026-11-20"
+      ],
+      "wasai": [
+        "002 西口陽子"
+      ],
+      "amounts": [
+        "0"
+      ]
+    },
+    {
+      "manageNo": "101526043",
+      "wasaiIn": "2026-11-20",
+      "customer": "ayanasu",
+      "client": "平田孝子",
+      "category": "入庫済のまま未検品",
+      "statuses": [
+        "入庫済"
+      ],
+      "inboundDates": [
+        "2026-11-20"
+      ],
+      "wasai": [
+        "005 中村紅美"
+      ],
+      "amounts": [
+        "23400"
+      ]
+    },
+    {
+      "manageNo": "101626115",
+      "wasaiIn": "2026-11-20",
+      "customer": "大進ホンダ株式会社",
+      "client": "濱田尚子",
+      "category": "検品OKで作成可能",
+      "statuses": [
+        "検品OK"
+      ],
+      "inboundDates": [
+        "2026-11-20"
+      ],
+      "wasai": [
+        "002 西口陽子"
+      ],
+      "amounts": [
+        "0"
+      ]
+    },
+    {
+      "manageNo": "102326203",
+      "wasaiIn": "2026-11-20",
+      "customer": "ayanasu",
+      "client": "冨岡　多歌子",
+      "category": "入庫済のまま未検品",
+      "statuses": [
+        "入庫済"
+      ],
+      "inboundDates": [
+        "2026-11-20"
+      ],
+      "wasai": [
+        "005 中村紅美"
+      ],
+      "amounts": [
+        "15600"
+      ]
+    },
+    {
+      "manageNo": "092526574",
+      "wasaiIn": "2026-11-25",
+      "customer": "大進ホンダ株式会社",
+      "client": "竹網一恵",
+      "category": "入庫済のまま未検品",
+      "statuses": [
+        "入庫済"
+      ],
+      "inboundDates": [
+        "2026-11-25"
+      ],
+      "wasai": [
+        "002 西口陽子"
+      ],
+      "amounts": [
+        "24500"
+      ]
+    },
+    {
+      "manageNo": "101426023",
+      "wasaiIn": "2026-11-28",
+      "customer": "ayanasu",
+      "client": "今西靖子",
+      "category": "入庫済のまま未検品",
+      "statuses": [
+        "入庫済"
+      ],
+      "inboundDates": [
+        "2026-10-14"
+      ],
+      "wasai": [
+        "001 髙田まや"
+      ],
+      "amounts": [
+        "16250"
+      ]
+    },
+    {
+      "manageNo": "110326507",
+      "wasaiIn": "2026-11-28",
+      "customer": "ayanasu",
+      "client": "木本晴子",
+      "category": "入庫済のまま未検品",
+      "statuses": [
+        "入庫済"
+      ],
+      "inboundDates": [
+        "2026-11-28"
+      ],
+      "wasai": [
+        "005 中村紅美"
+      ],
+      "amounts": [
+        "9100"
+      ]
+    },
+    {
+      "manageNo": "110326508",
+      "wasaiIn": "2026-11-28",
+      "customer": "ayanasu",
+      "client": "木本晴子",
+      "category": "入庫済のまま未検品",
+      "statuses": [
+        "入庫済"
+      ],
+      "inboundDates": [
+        "2026-11-28"
+      ],
+      "wasai": [
+        "005 中村紅美"
+      ],
+      "amounts": [
+        "16900"
+      ]
+    }
+  ]
+}

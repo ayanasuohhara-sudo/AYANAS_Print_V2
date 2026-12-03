@@ -1,0 +1,22 @@
+{
+  "ok": true,
+  "deploy": {
+    "app": "75",
+    "status": "SUCCESS"
+  },
+  "beforeJs": [
+    "wasai_config.js",
+    "wasai_payment_create.js",
+    "wasai_payment_desktop.js"
+  ],
+  "afterJs": [
+    "wasai_config.js",
+    "wasai_payment_create.js",
+    "wasai_payment_desktop.js"
+  ],
+  "keys": {
+    "wasai_config.js": "5a3ef639-3678-43de-9e8d-9cffa212802c",
+    "wasai_payment_create.js": "c8c9f8bc-9863-466c-9be0-2d134a46cab1",
+    "wasai_payment_desktop.js": "a5f159b7-2e9e-4922-9f71-29afcfe51b97"
+  }
+}
