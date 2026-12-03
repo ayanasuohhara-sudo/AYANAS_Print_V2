@@ -77,8 +77,17 @@ const rec = (opts) => ({
     remarks: { value: opts.remarks || '' },
 });
 
-assert('engine version', S.VERSION === '1.0.0');
+assert('engine version', S.VERSION === '1.0.1');
 assert('dashboard version 1.8.0', sandbox.CAYANAS_BUSINESS_DASHBOARD_VERSION === '1.8.0');
+assert(
+    'fetch query uses App35 dropdown values only',
+    S.buildFetchQuery().includes('請求済')
+        && S.buildFetchQuery().includes('未請求')
+        && S.buildFetchQuery().includes('取消')
+        && !S.buildFetchQuery().includes('確定')
+        && !S.buildFetchQuery().includes('作成中')
+);
+assert('fetch statuses constant', Array.isArray(S.FETCH_STATUSES) && S.FETCH_STATUSES.join(',') === '請求済,未請求,取消');
 
 const classified = S.classifyRecords([
     rec({ id: 1, no: 'N1', subtotal: 1000, tax: 100, total: 1100, carry: 9999, payment: 8888 }),

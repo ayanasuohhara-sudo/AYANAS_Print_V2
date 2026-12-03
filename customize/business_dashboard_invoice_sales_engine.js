@@ -4,14 +4,15 @@
     /**
      * App82 月別請求売上 — App35 請求済の読取専用集計
      * CAYANAS_BusinessDashboardInvoiceSales
-     * VERSION: 1.0.0
+     * VERSION: 1.0.1
      *
      * 集計月: billing_to の YYYY-MM
      * 売上: subtotal（税抜）。carry_over / payment_amount は含めない
      * 開始残高除外 / 再発行で置き換えが明確な旧票のみ売上除外
+     * 1.0.1: App35 本番ドロップダウン実値のみで records クエリ（確定/作成中は載せない）
      */
 
-    const VERSION = '1.0.0';
+    const VERSION = '1.0.1';
     const INVOICE_APP_ID_DEFAULT = 35;
 
     const F = {
@@ -40,8 +41,11 @@
     const STATUS_UNBILLED = '未請求';
     const STATUS_CREATING = '作成中';
 
+    // 集計上の請求済扱い（legacy「確定」はデータに残っていれば請求済相当）
     const BILLED_STATUSES = [STATUS_BILLED, STATUS_CONFIRMED_LEGACY];
     const UNCONFIRMED_STATUSES = [STATUS_CREATING, STATUS_UNBILLED];
+    // App35 本番ドロップダウン実値のみ（GAIA_IQ10 回避）。legacy ラベルはクエリに載せない
+    const FETCH_STATUSES = [STATUS_BILLED, STATUS_UNBILLED, STATUS_CANCEL];
 
     const OPENING_BALANCE_MARKER = '[開始残高]';
     const REISSUE_SOURCE_PATTERNS = [
@@ -76,6 +80,7 @@
         FIELDS: F,
         BILLED_STATUSES,
         UNCONFIRMED_STATUSES,
+        FETCH_STATUSES,
         STATUS_CANCEL,
         OPENING_BALANCE_MARKER,
     };
@@ -650,11 +655,8 @@
     };
 
     const buildFetchQuery = () => {
-        const statuses = [
-            ...BILLED_STATUSES,
-            ...UNCONFIRMED_STATUSES,
-            STATUS_CANCEL,
-        ].map((status) => `"${escapeQueryValue(status)}"`).join(', ');
+        const statuses = FETCH_STATUSES
+            .map((status) => `"${escapeQueryValue(status)}"`).join(', ');
         return `${F.invoiceStatus} in (${statuses}) order by ${F.billingTo} asc, ${F.invoiceNo} asc`;
     };
 

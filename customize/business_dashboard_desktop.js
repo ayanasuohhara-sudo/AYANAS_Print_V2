@@ -2411,7 +2411,16 @@ ${renderMeta()}
                     invoiceSalesYm = lastInvoiceSalesReport.selectedYm;
                 } catch (error) {
                     lastInvoiceSalesReport = null;
-                    lastInvoiceSalesError = error instanceof Error ? error.message : String(error);
+                    if (error instanceof Error) {
+                        lastInvoiceSalesError = error.message;
+                    } else if (error && typeof error === 'object') {
+                        lastInvoiceSalesError = [error.code, error.message || error.error || error]
+                            .filter(Boolean)
+                            .map(String)
+                            .join(' ');
+                    } else {
+                        lastInvoiceSalesError = String(error);
+                    }
                 }
                 renderAll(root);
                 bindEvents(root);
