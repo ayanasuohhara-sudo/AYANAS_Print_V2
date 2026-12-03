@@ -3,7 +3,8 @@
 
     /**
      * 業務ダッシュボード — 定数
-     * BUSINESS_DASHBOARD_VERSION: 1.7.2
+     * BUSINESS_DASHBOARD_VERSION: 1.8.0
+     * 1.8.0: 月別請求売上タブ（App35 請求済・billing_to×subtotal）。日次・経営月次は維持。
      * 1.7.2: 経営月次に受注減少得意先の自動抽出を追加。日次は維持。
      * 1.7.1: 経営月次の仕立て分類を 海外 / 国内着物 / 帯 に分離（競合は重複計上せず報告）。日次は維持。
      * 1.7.0: 経営月次タブ（8月起算12か月）追加。日次は維持。
@@ -12,7 +13,7 @@
      * BUSINESS_DASHBOARD_APP_ID を実 ID に差し替えてください（0 のままでは一覧 UI は起動しません）。
      */
 
-    const BUSINESS_DASHBOARD_VERSION = '1.7.2';
+    const BUSINESS_DASHBOARD_VERSION = '1.8.0';
 
     /** 業務ダッシュボード（kintone ホストアプリ） */
     const BUSINESS_DASHBOARD_APP_ID = 82;
@@ -23,6 +24,7 @@
         DELIVERY_APP_ID: 19,
         PRODUCT_APP_ID: 13,
         CUSTOMER_APP_ID: 8,
+        INVOICE_APP_ID: 35,
         A550_CUSTOMER_CODE: 'A550',
         /**
          * 集計対象。取消だけ除外し、有効・空欄・未取得は対象。
@@ -124,6 +126,50 @@
             moneyErrorPrefix: '売掛集計に失敗しました。',
             tabDaily: '日次',
             tabMonthly: '経営月次',
+            tabInvoiceSales: '月別請求売上',
+            invoiceSalesTitle: '月別請求売上',
+            invoiceSalesLead: 'App35 の発行済み請求書を、請求対象期間の終了月（billing_to）基準で集計します。売上は税抜（subtotal）。繰越・入金は含めません。',
+            invoiceSalesNote: '開始残高は除外。再発行で置き換えが明確な旧票のみ除外。invoice_amount≠total は要確認表示（売上からは除外しません）。A550 も集計対象です。',
+            invoiceSalesDepsMissing: '月別請求売上を表示するには business_dashboard_invoice_sales_engine.js を desktop より前に登録してください。',
+            invoiceSalesMonth: '対象年月',
+            invoiceSalesApply: '表示更新',
+            invoiceSalesReload: '再集計',
+            invoiceSalesSearch: '得意先検索',
+            invoiceSalesSortAmount: '売上金額順',
+            invoiceSalesSortCode: '得意先コード順',
+            invoiceSalesCsv: 'CSV出力',
+            invoiceSalesSummaryTitle: '月次サマリー',
+            invoiceSalesTrendTitle: '直近12か月売上推移（税抜）',
+            invoiceSalesClosingTitle: '締日別売上',
+            invoiceSalesCustomerTitle: '得意先別売上一覧',
+            invoiceSalesCustomerDetailTitle: '得意先詳細',
+            invoiceSalesInvoiceListTitle: '対象請求書',
+            invoiceSalesReviewTitle: '要確認',
+            invoiceSalesReviewEmpty: '要確認の請求書はありません。',
+            invoiceSalesEmpty: '対象年月の請求売上はありません。',
+            invoiceSalesErrorPrefix: '月別請求売上の集計に失敗しました。',
+            invoiceSalesReconcileOk: '得意先別合計と月次総額は一致しています。',
+            invoiceSalesReconcileNg: '得意先別合計と月次総額が一致しません。表示を確認してください。',
+            invoiceSalesColYm: '年月',
+            invoiceSalesColClosing: '締日',
+            invoiceSalesColCode: '得意先コード',
+            invoiceSalesColName: '得意先名',
+            invoiceSalesColCurrent: '当月税抜',
+            invoiceSalesColPrev: '前月税抜',
+            invoiceSalesColYoy: '前年同月税抜',
+            invoiceSalesColMom: '前月比',
+            invoiceSalesColYoyRate: '前年同月比',
+            invoiceSalesColYtd: '年間累計（暦年）',
+            invoiceSalesColCount: '件数',
+            invoiceSalesColShare: '構成比',
+            invoiceSalesColSubtotal: '税抜',
+            invoiceSalesColTax: '消費税',
+            invoiceSalesColTotal: '税込',
+            invoiceSalesColInvoiceNo: '請求番号',
+            invoiceSalesColInvoiceDate: '請求日',
+            invoiceSalesColPeriod: '対象期間',
+            invoiceSalesColStatus: '状態',
+            invoiceSalesColReason: '理由',
             monthlyTitle: '経営月次分析',
             monthlyLead: '受注日基準・8月起算12か月。仕立ては海外／国内着物／帯に分離。追加加工は仕立て枚数に数えません。',
             monthlyFiscalYear: '分析年度',
@@ -225,6 +271,17 @@
                 DEFAULT_DECLINE_PCT: 20,
                 DEFAULT_GROWTH_PCT: 20,
             },
+        },
+        /**
+         * 月別請求売上（App35）。経営月次（受注）とは別 KPI。
+         */
+        INVOICE_SALES: {
+            TREND_MONTHS: 12,
+            YEAR_TO_DATE: 'calendar',
+            AMOUNT_FIELD: 'subtotal',
+            MONTH_FIELD: 'billing_to',
+            INCLUDE_A550: true,
+            EXCLUDE_OPENING_BALANCE: true,
         },
         /** 全体状況 — 受注/納品ブロックの列（Excel 全体状況.xlsx 準拠） */
         OVERVIEW_CATEGORY_COLUMNS: [

@@ -16,12 +16,19 @@
     let expandedCustomers = new Set();
     let expandedPipeline = new Set();
     let activeKimonoSegment = 'total';
-    /** 'daily' | 'monthly' */
+    /** 'daily' | 'monthly' | 'invoice_sales' */
     let activeMainTab = 'daily';
     /** 'overview' | 'decline' */
     let monthlySubTab = 'overview';
     let lastMonthlyReport = null;
     let lastDeclineReport = null;
+    let lastInvoiceSalesReport = null;
+    let lastInvoiceSalesError = null;
+    let invoiceSalesYm = '';
+    let invoiceSalesSearch = '';
+    let invoiceSalesSortBy = 'amount';
+    let invoiceSalesSelectedCustomerKey = '';
+    let cachedInvoiceSalesRecords = null;
     let monthlyFiscalStartYear = null;
     let monthlyRoute = 'all';
     let monthlyCustomerCode = 'ALL';
@@ -1028,7 +1035,368 @@
 <nav class="ayanas-bd-main-tabs" aria-label="表示切替">
   ${tab('daily', u.tabDaily || '日次')}
   ${tab('monthly', u.tabMonthly || '経営月次')}
+  ${tab('invoice_sales', u.tabInvoiceSales || '月別請求売上')}
 </nav>`;
+    };
+
+    const formatRatePct = (rate) => {
+        if (rate === null || rate === undefined) {
+            return '—';
+        }
+        const sign = rate > 0 ? '+' : '';
+        return `${sign}${(rate * 100).toFixed(1)}%`;
+    };
+
+    const formatDiffYen = (diff) => {
+        const number = Number(diff) || 0;
+        const sign = number > 0 ? '+' : '';
+        return `${sign}${formatYen(number)}`;
+    };
+
+    const currentYmJst = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }).slice(0, 7);
+
+    const invoiceDetailHref = (recordId) => {
+        if (!recordId) {
+            return '#';
+        }
+        const appId = cfg().INVOICE_APP_ID || 35;
+        return `${location.origin}/k/${appId}/show#record=${encodeURIComponent(recordId)}`;
+    };
+
+    const downloadInvoiceSalesCsv = (report) => {
+        const u = ui();
+        const rows = report?.customers?.rows || [];
+        const lines = [
+            [
+                u.invoiceSalesColCode,
+                u.invoiceSalesColName,
+                u.invoiceSalesColCurrent,
+                u.invoiceSalesColPrev,
+                u.invoiceSalesColYoy,
+                u.invoiceSalesColMom,
+                u.invoiceSalesColYoyRate,
+                u.invoiceSalesColYtd,
+                u.invoiceSalesColCount,
+                u.invoiceSalesColShare,
+            ].join(','),
+        ];
+        rows.forEach((row) => {
+            const share = row.share === null || row.share === undefined
+                ? ''
+                : `${(row.share * 100).toFixed(2)}%`;
+            lines.push([
+                row.customerCode,
+                `"${String(row.customerName || '').replace(/"/g, '""')}"`,
+                row.currentSubtotal,
+                row.previousSubtotal,
+                row.yoySubtotal,
+                row.momDiff,
+                row.momRate === null || row.momRate === undefined ? '' : (row.momRate * 100).toFixed(2),
+                row.yearToDateSubtotal,
+                row.invoiceCount,
+                share,
+            ].join(','));
+        });
+        const blob = new Blob([`\uFEFF${lines.join('\n')}`], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `invoice-sales-${report.selectedYm || 'export'}.csv`;
+        anchor.click();
+        URL.revokeObjectURL(url);
+    };
+
+    const renderInvoiceSalesFilters = (report) => {
+        const u = ui();
+        const ym = report?.selectedYm || invoiceSalesYm || currentYmJst();
+        return `
+<div class="ayanas-bd-is-filters">
+  <label>${escapeHtml(u.invoiceSalesMonth || '対象年月')}
+    <input type="month" id="ayanas-bd-is-ym" value="${escapeHtml(ym)}">
+  </label>
+  <label>${escapeHtml(u.invoiceSalesSearch || '得意先検索')}
+    <input type="search" id="ayanas-bd-is-search" value="${escapeHtml(invoiceSalesSearch)}" placeholder="コード・名称">
+  </label>
+  <label>並び
+    <select id="ayanas-bd-is-sort">
+      <option value="amount"${invoiceSalesSortBy === 'amount' ? ' selected' : ''}>${escapeHtml(u.invoiceSalesSortAmount || '売上金額順')}</option>
+      <option value="code"${invoiceSalesSortBy === 'code' ? ' selected' : ''}>${escapeHtml(u.invoiceSalesSortCode || '得意先コード順')}</option>
+    </select>
+  </label>
+  <button type="button" class="ayanas-bd-btn ayanas-bd-btn--primary" id="ayanas-bd-is-apply">${escapeHtml(u.invoiceSalesApply || '表示更新')}</button>
+  <button type="button" class="ayanas-bd-btn" id="ayanas-bd-is-reload">${escapeHtml(u.invoiceSalesReload || '再集計')}</button>
+  <button type="button" class="ayanas-bd-btn" id="ayanas-bd-is-csv">${escapeHtml(u.invoiceSalesCsv || 'CSV出力')}</button>
+</div>`;
+    };
+
+    const renderInvoiceSalesSummary = (report) => {
+        const u = ui();
+        const s = report.summary || {};
+        return `
+<section class="ayanas-bd-section">
+  <h2 class="ayanas-bd-section__title">${escapeHtml(u.invoiceSalesSummaryTitle || '月次サマリー')}</h2>
+  <div class="ayanas-bd-is-summary">
+    <div><strong>${escapeHtml(u.invoiceSalesColCount || '件数')}</strong>${escapeHtml(formatYen(s.count || 0))} 件</div>
+    <div><strong>${escapeHtml(u.invoiceSalesColSubtotal || '税抜')}</strong>${escapeHtml(formatYen(s.subtotal || 0))} 円</div>
+    <div><strong>${escapeHtml(u.invoiceSalesColTax || '消費税')}</strong>${escapeHtml(formatYen(s.tax || 0))} 円</div>
+    <div><strong>${escapeHtml(u.invoiceSalesColTotal || '税込')}</strong>${escapeHtml(formatYen(s.total || 0))} 円</div>
+    <div><strong>${escapeHtml(u.invoiceSalesColYtd || '年間累計（暦年）')}</strong>${escapeHtml(formatYen(s.yearToDateSubtotal || 0))} 円</div>
+    <div><strong>${escapeHtml(u.invoiceSalesColMom || '前月比')}</strong>${escapeHtml(formatDiffYen(s.momDiff || 0))}（${escapeHtml(formatRatePct(s.momRate))}）</div>
+    <div><strong>${escapeHtml(u.invoiceSalesColYoyRate || '前年同月比')}</strong>${escapeHtml(formatDiffYen(s.yoyDiff || 0))}（${escapeHtml(formatRatePct(s.yoyRate))}）</div>
+  </div>
+  <p class="ayanas-bd-note ${report.customers?.reconciled ? '' : 'ayanas-bd-note--warn'}">
+    ${escapeHtml(report.customers?.reconciled ? (u.invoiceSalesReconcileOk || '') : (u.invoiceSalesReconcileNg || ''))}
+  </p>
+</section>`;
+    };
+
+    const renderInvoiceSalesTrend = (report) => {
+        const u = ui();
+        const series = report.trend12 || [];
+        const max = Math.max(1, ...series.map((row) => Number(row.subtotal) || 0));
+        const bars = series.map((row) => {
+            const height = Math.max(4, Math.round(((Number(row.subtotal) || 0) / max) * 120));
+            return `
+<div class="ayanas-bd-m-bar-wrap" title="${escapeHtml(`${row.ym}: ${formatYen(row.subtotal)}円`)}">
+  <div class="ayanas-bd-m-bar" style="height:${height}px"></div>
+  <span class="ayanas-bd-m-bar-label">${escapeHtml(String(row.ym || '').slice(5))}</span>
+  <span class="ayanas-bd-m-bar-value">${escapeHtml(formatYen(row.subtotal))}</span>
+</div>`;
+        }).join('');
+        return `
+<section class="ayanas-bd-section">
+  <h2 class="ayanas-bd-section__title">${escapeHtml(u.invoiceSalesTrendTitle || '直近12か月売上推移')}</h2>
+  <div class="ayanas-bd-m-chart">${bars}</div>
+</section>`;
+    };
+
+    const renderInvoiceSalesClosing = (report) => {
+        const u = ui();
+        const rows = (report.closingBreakdown || []).map((row) => `
+<tr>
+  <td>${escapeHtml(row.closingDate)}</td>
+  <td class="num">${escapeHtml(formatYen(row.totals.count))}</td>
+  <td class="num">${escapeHtml(formatYen(row.totals.subtotal))}</td>
+  <td class="num">${escapeHtml(formatYen(row.totals.tax))}</td>
+  <td class="num">${escapeHtml(formatYen(row.totals.total))}</td>
+</tr>`).join('');
+        return `
+<section class="ayanas-bd-section">
+  <h2 class="ayanas-bd-section__title">${escapeHtml(u.invoiceSalesClosingTitle || '締日別売上')}</h2>
+  <table class="ayanas-bd-table">
+    <thead>
+      <tr>
+        <th>${escapeHtml(u.invoiceSalesColClosing || '締日')}</th>
+        <th class="num">${escapeHtml(u.invoiceSalesColCount || '件数')}</th>
+        <th class="num">${escapeHtml(u.invoiceSalesColSubtotal || '税抜')}</th>
+        <th class="num">${escapeHtml(u.invoiceSalesColTax || '消費税')}</th>
+        <th class="num">${escapeHtml(u.invoiceSalesColTotal || '税込')}</th>
+      </tr>
+    </thead>
+    <tbody>${rows || `<tr><td colspan="5">${escapeHtml(u.invoiceSalesEmpty || '')}</td></tr>`}</tbody>
+  </table>
+</section>`;
+    };
+
+    const renderInvoiceSalesCustomers = (report) => {
+        const u = ui();
+        const rows = (report.customers?.rows || []).map((row) => {
+            const selected = row.customerKey === invoiceSalesSelectedCustomerKey ? ' is-selected' : '';
+            const share = row.share === null || row.share === undefined
+                ? '—'
+                : `${(row.share * 100).toFixed(1)}%`;
+            return `
+<tr class="ayanas-bd-is-row${selected}" data-bd-is-customer="${escapeHtml(row.customerKey)}">
+  <td>${escapeHtml(row.customerCode || '—')}</td>
+  <td>${escapeHtml(row.customerName || '—')}</td>
+  <td class="num">${escapeHtml(formatYen(row.currentSubtotal))}</td>
+  <td class="num">${escapeHtml(formatYen(row.previousSubtotal))}</td>
+  <td class="num">${escapeHtml(formatYen(row.yoySubtotal))}</td>
+  <td class="num">${escapeHtml(formatDiffYen(row.momDiff))}（${escapeHtml(formatRatePct(row.momRate))}）</td>
+  <td class="num">${escapeHtml(formatDiffYen(row.yoyDiff))}（${escapeHtml(formatRatePct(row.yoyRate))}）</td>
+  <td class="num">${escapeHtml(formatYen(row.yearToDateSubtotal))}</td>
+  <td class="num">${escapeHtml(formatYen(row.invoiceCount))}</td>
+  <td class="num">${escapeHtml(share)}</td>
+</tr>`;
+        }).join('');
+        return `
+<section class="ayanas-bd-section">
+  <h2 class="ayanas-bd-section__title">${escapeHtml(u.invoiceSalesCustomerTitle || '得意先別売上一覧')}</h2>
+  <div class="ayanas-bd-scroll">
+    <table class="ayanas-bd-table ayanas-bd-table--invoice-sales">
+      <thead>
+        <tr>
+          <th>${escapeHtml(u.invoiceSalesColCode || '得意先コード')}</th>
+          <th>${escapeHtml(u.invoiceSalesColName || '得意先名')}</th>
+          <th class="num">${escapeHtml(u.invoiceSalesColCurrent || '当月税抜')}</th>
+          <th class="num">${escapeHtml(u.invoiceSalesColPrev || '前月税抜')}</th>
+          <th class="num">${escapeHtml(u.invoiceSalesColYoy || '前年同月税抜')}</th>
+          <th class="num">${escapeHtml(u.invoiceSalesColMom || '前月比')}</th>
+          <th class="num">${escapeHtml(u.invoiceSalesColYoyRate || '前年同月比')}</th>
+          <th class="num">${escapeHtml(u.invoiceSalesColYtd || '年間累計')}</th>
+          <th class="num">${escapeHtml(u.invoiceSalesColCount || '件数')}</th>
+          <th class="num">${escapeHtml(u.invoiceSalesColShare || '構成比')}</th>
+        </tr>
+      </thead>
+      <tbody>${rows || `<tr><td colspan="10">${escapeHtml(u.invoiceSalesEmpty || '')}</td></tr>`}</tbody>
+    </table>
+  </div>
+</section>`;
+    };
+
+    const renderInvoiceList = (invoices, title) => {
+        const u = ui();
+        const rows = (invoices || []).map((row) => {
+            const href = invoiceDetailHref(row.recordId);
+            const noCell = row.recordId
+                ? `<a class="ayanas-bd-link" href="${href}" target="_blank" rel="noopener">${escapeHtml(row.invoiceNo || row.recordId)}</a>`
+                : escapeHtml(row.invoiceNo || '—');
+            const period = row.billingFrom || row.billingTo
+                ? `${row.billingFrom || '？'} ～ ${row.billingTo || '？'}`
+                : '—';
+            return `
+<tr>
+  <td>${noCell}</td>
+  <td>${escapeHtml(row.invoiceDate || '—')}</td>
+  <td>${escapeHtml(row.customerLabel || row.customerCode || '—')}</td>
+  <td>${escapeHtml(period)}</td>
+  <td class="num">${escapeHtml(formatYen(row.subtotal))}</td>
+  <td class="num">${escapeHtml(formatYen(row.tax))}</td>
+  <td class="num">${escapeHtml(formatYen(row.total))}</td>
+  <td>${escapeHtml(row.invoiceStatus || '—')}</td>
+</tr>`;
+        }).join('');
+        return `
+<section class="ayanas-bd-section">
+  <h2 class="ayanas-bd-section__title">${escapeHtml(title)}</h2>
+  <div class="ayanas-bd-scroll">
+    <table class="ayanas-bd-table">
+      <thead>
+        <tr>
+          <th>${escapeHtml(u.invoiceSalesColInvoiceNo || '請求番号')}</th>
+          <th>${escapeHtml(u.invoiceSalesColInvoiceDate || '請求日')}</th>
+          <th>${escapeHtml(u.invoiceSalesColName || '得意先')}</th>
+          <th>${escapeHtml(u.invoiceSalesColPeriod || '対象期間')}</th>
+          <th class="num">${escapeHtml(u.invoiceSalesColSubtotal || '税抜')}</th>
+          <th class="num">${escapeHtml(u.invoiceSalesColTax || '消費税')}</th>
+          <th class="num">${escapeHtml(u.invoiceSalesColTotal || '税込')}</th>
+          <th>${escapeHtml(u.invoiceSalesColStatus || '状態')}</th>
+        </tr>
+      </thead>
+      <tbody>${rows || `<tr><td colspan="8">${escapeHtml(u.invoiceSalesEmpty || '')}</td></tr>`}</tbody>
+    </table>
+  </div>
+</section>`;
+    };
+
+    const renderInvoiceSalesCustomerDetail = (report) => {
+        const u = ui();
+        const customer = report.selectedCustomer;
+        if (!customer) {
+            return '';
+        }
+        const trend = (customer.trend12 || []).map((row) => `
+<tr>
+  <td>${escapeHtml(row.ym)}</td>
+  <td class="num">${escapeHtml(formatYen(row.count))}</td>
+  <td class="num">${escapeHtml(formatYen(row.subtotal))}</td>
+</tr>`).join('');
+        return `
+<section class="ayanas-bd-section">
+  <h2 class="ayanas-bd-section__title">${escapeHtml(u.invoiceSalesCustomerDetailTitle || '得意先詳細')} — ${escapeHtml(customer.customerLabel)}</h2>
+  <div class="ayanas-bd-scroll">
+    <table class="ayanas-bd-table">
+      <thead>
+        <tr>
+          <th>${escapeHtml(u.invoiceSalesColYm || '年月')}</th>
+          <th class="num">${escapeHtml(u.invoiceSalesColCount || '件数')}</th>
+          <th class="num">${escapeHtml(u.invoiceSalesColSubtotal || '税抜')}</th>
+        </tr>
+      </thead>
+      <tbody>${trend}</tbody>
+    </table>
+  </div>
+</section>
+${renderInvoiceList(customer.invoices, u.invoiceSalesInvoiceListTitle || '対象請求書')}`;
+    };
+
+    const renderInvoiceSalesReview = (report) => {
+        const u = ui();
+        const items = report.review?.items || [];
+        const rows = items.map((row) => {
+            const href = invoiceDetailHref(row.recordId);
+            const noCell = row.recordId
+                ? `<a class="ayanas-bd-link" href="${href}" target="_blank" rel="noopener">${escapeHtml(row.invoiceNo || row.recordId)}</a>`
+                : escapeHtml(row.invoiceNo || '—');
+            return `
+<tr>
+  <td>${noCell}</td>
+  <td>${escapeHtml(row.invoiceDate || '—')}</td>
+  <td>${escapeHtml(row.customerLabel || row.customerCode || '—')}</td>
+  <td>${escapeHtml(row.invoiceStatus || '—')}</td>
+  <td class="num">${escapeHtml(formatYen(row.subtotal))}</td>
+  <td>${escapeHtml(row.reviewReason || row.remarks || '—')}</td>
+</tr>`;
+        }).join('');
+        return `
+<section class="ayanas-bd-section ayanas-bd-section--review">
+  <h2 class="ayanas-bd-section__title">${escapeHtml(u.invoiceSalesReviewTitle || '要確認')}（${escapeHtml(formatYen(report.review?.count || 0))}）</h2>
+  <div class="ayanas-bd-scroll">
+    <table class="ayanas-bd-table">
+      <thead>
+        <tr>
+          <th>${escapeHtml(u.invoiceSalesColInvoiceNo || '請求番号')}</th>
+          <th>${escapeHtml(u.invoiceSalesColInvoiceDate || '請求日')}</th>
+          <th>${escapeHtml(u.invoiceSalesColName || '得意先')}</th>
+          <th>${escapeHtml(u.invoiceSalesColStatus || '状態')}</th>
+          <th class="num">${escapeHtml(u.invoiceSalesColSubtotal || '税抜')}</th>
+          <th>${escapeHtml(u.invoiceSalesColReason || '理由')}</th>
+        </tr>
+      </thead>
+      <tbody>${rows || `<tr><td colspan="6">${escapeHtml(u.invoiceSalesReviewEmpty || '')}</td></tr>`}</tbody>
+    </table>
+  </div>
+</section>`;
+    };
+
+    const renderInvoiceSalesView = () => {
+        const u = ui();
+        if (typeof CAYANAS_BusinessDashboardInvoiceSales === 'undefined') {
+            return `
+<div class="ayanas-bd-toolbar">
+  <h1 class="ayanas-bd-title">${escapeHtml(u.invoiceSalesTitle || '月別請求売上')}</h1>
+  ${renderMainTabs()}
+</div>
+<div class="ayanas-bd-error">${escapeHtml(u.invoiceSalesDepsMissing || '')}</div>`;
+        }
+        if (lastInvoiceSalesError) {
+            return `
+<div class="ayanas-bd-toolbar">
+  <h1 class="ayanas-bd-title">${escapeHtml(u.invoiceSalesTitle || '月別請求売上')}</h1>
+  ${renderMainTabs()}
+  ${renderInvoiceSalesFilters(null)}
+</div>
+<div class="ayanas-bd-error">${escapeHtml(u.invoiceSalesErrorPrefix || '')} ${escapeHtml(lastInvoiceSalesError)}</div>`;
+        }
+        if (!lastInvoiceSalesReport) {
+            return `<p class="ayanas-bd-message">${escapeHtml(u.loading)}</p>`;
+        }
+        const report = lastInvoiceSalesReport;
+        return `
+<div class="ayanas-bd-toolbar">
+  <h1 class="ayanas-bd-title">${escapeHtml(u.invoiceSalesTitle || '月別請求売上')}</h1>
+  ${renderMainTabs()}
+  <p class="ayanas-bd-lead">${escapeHtml(u.invoiceSalesLead || '')}</p>
+  <p class="ayanas-bd-note">${escapeHtml(u.invoiceSalesNote || '')}</p>
+  ${renderInvoiceSalesFilters(report)}
+</div>
+${renderInvoiceSalesSummary(report)}
+${renderInvoiceSalesTrend(report)}
+${renderInvoiceSalesClosing(report)}
+${renderInvoiceSalesCustomers(report)}
+${renderInvoiceSalesCustomerDetail(report)}
+${renderInvoiceList(report.invoices, u.invoiceSalesInvoiceListTitle || '対象請求書')}
+${renderInvoiceSalesReview(report)}`;
     };
 
     const renderToolbar = () => {
@@ -1690,6 +2058,15 @@ ${renderMonthlyView()}
             return;
         }
 
+        if (activeMainTab === 'invoice_sales') {
+            root.innerHTML = `
+<div class="ayanas-bd-layout">
+${renderInvoiceSalesView()}
+<p class="ayanas-bd-footer">業務ダッシュボード v${escapeHtml(version)} / 月別請求売上 / App ${cfg().BUSINESS_DASHBOARD_APP_ID}</p>
+</div>`;
+            return;
+        }
+
         if (!lastReport) {
             root.innerHTML = `<p class="ayanas-bd-message">${escapeHtml(ui().loading)}</p>`;
             return;
@@ -1722,6 +2099,52 @@ ${renderMeta()}
                     return;
                 }
                 activeMainTab = next;
+                loadAndRender(root);
+            });
+        });
+
+        const isApply = root.querySelector('#ayanas-bd-is-apply');
+        if (isApply) {
+            isApply.addEventListener('click', () => {
+                const ymEl = root.querySelector('#ayanas-bd-is-ym');
+                const searchEl = root.querySelector('#ayanas-bd-is-search');
+                const sortEl = root.querySelector('#ayanas-bd-is-sort');
+                if (ymEl) {
+                    invoiceSalesYm = ymEl.value || invoiceSalesYm;
+                }
+                if (searchEl) {
+                    invoiceSalesSearch = searchEl.value || '';
+                }
+                if (sortEl) {
+                    invoiceSalesSortBy = sortEl.value || 'amount';
+                }
+                loadAndRender(root);
+            });
+        }
+
+        const isReload = root.querySelector('#ayanas-bd-is-reload');
+        if (isReload) {
+            isReload.addEventListener('click', () => {
+                cachedInvoiceSalesRecords = null;
+                lastInvoiceSalesReport = null;
+                lastInvoiceSalesError = null;
+                loadAndRender(root);
+            });
+        }
+
+        const isCsv = root.querySelector('#ayanas-bd-is-csv');
+        if (isCsv) {
+            isCsv.addEventListener('click', () => {
+                if (lastInvoiceSalesReport) {
+                    downloadInvoiceSalesCsv(lastInvoiceSalesReport);
+                }
+            });
+        }
+
+        root.querySelectorAll('[data-bd-is-customer]').forEach((row) => {
+            row.addEventListener('click', () => {
+                const key = row.getAttribute('data-bd-is-customer') || '';
+                invoiceSalesSelectedCustomerKey = invoiceSalesSelectedCustomerKey === key ? '' : key;
                 loadAndRender(root);
             });
         });
@@ -1958,6 +2381,42 @@ ${renderMeta()}
         root.innerHTML = `<p class="ayanas-bd-message">${escapeHtml(ui().loading)}</p>`;
 
         try {
+
+            if (activeMainTab === 'invoice_sales') {
+                if (typeof CAYANAS_BusinessDashboardInvoiceSales === 'undefined') {
+                    lastInvoiceSalesError = null;
+                    renderAll(root);
+                    bindEvents(root);
+                    return;
+                }
+                try {
+                    lastInvoiceSalesError = null;
+                    if (!cachedInvoiceSalesRecords) {
+                        cachedInvoiceSalesRecords = await CAYANAS_BusinessDashboardInvoiceSales.fetchInvoiceRecords({
+                            appId: cfg().INVOICE_APP_ID || 35,
+                        });
+                    }
+                    if (!invoiceSalesYm) {
+                        invoiceSalesYm = currentYmJst();
+                    }
+                    lastInvoiceSalesReport = CAYANAS_BusinessDashboardInvoiceSales.buildReport(
+                        cachedInvoiceSalesRecords,
+                        {
+                            selectedYm: invoiceSalesYm,
+                            search: invoiceSalesSearch,
+                            sortBy: invoiceSalesSortBy,
+                            selectedCustomerKey: invoiceSalesSelectedCustomerKey,
+                        }
+                    );
+                    invoiceSalesYm = lastInvoiceSalesReport.selectedYm;
+                } catch (error) {
+                    lastInvoiceSalesReport = null;
+                    lastInvoiceSalesError = error instanceof Error ? error.message : String(error);
+                }
+                renderAll(root);
+                bindEvents(root);
+                return;
+            }
 
             if (activeMainTab === 'monthly') {
                 if (typeof CAYANAS_BusinessDashboardMonthly === 'undefined') {

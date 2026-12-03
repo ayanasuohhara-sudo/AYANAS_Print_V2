@@ -580,6 +580,75 @@ button.ayanas-bd-toggle {
   font-size: 13px;
 }
 
+.ayanas-bd-is-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: end;
+  margin-top: 10px;
+}
+
+.ayanas-bd-is-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.ayanas-bd-is-filters input,
+.ayanas-bd-is-filters select {
+  min-height: 36px;
+  min-width: 140px;
+  padding: 4px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 14px;
+}
+
+.ayanas-bd-is-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.ayanas-bd-is-summary strong {
+  display: block;
+  font-size: 12px;
+  color: #64748b;
+  margin-bottom: 2px;
+}
+
+.ayanas-bd-table--invoice-sales {
+  min-width: 1100px;
+}
+
+.ayanas-bd-is-row {
+  cursor: pointer;
+}
+
+.ayanas-bd-is-row.is-selected td {
+  background: #ecfdf5;
+}
+
+.ayanas-bd-section--review {
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 8px 10px 12px;
+  background: #fff7f7;
+}
+
+.ayanas-bd-note--warn {
+  color: #991b1b;
+  font-weight: 600;
+}
+
 .ayanas-bd-sub {
   font-size: 12px;
   color: #64748b;

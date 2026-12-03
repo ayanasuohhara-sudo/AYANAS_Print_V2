@@ -23,7 +23,7 @@ const assert = (name, cond) => {
     console.error('FAIL ' + name);
 };
 
-assert('dashboard VERSION 1.7.2', global.CAYANAS_BUSINESS_DASHBOARD_VERSION === '1.7.2');
+assert('dashboard VERSION 1.8.0', global.CAYANAS_BUSINESS_DASHBOARD_VERSION === '1.8.0');
 assert('monthly engine 1.2.0', M.VERSION === '1.2.0');
 assert('MONTHLY defined', !!C.MONTHLY);
 assert('CUSTOMER_APP_ID 8', C.CUSTOMER_APP_ID === 8);
