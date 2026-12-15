@@ -1,15 +1,15 @@
 {
   "$schema": "https://raw.githubusercontent.com/kintone/js-sdk/main/packages/cli-kintone/schemas/plugin-manifest.schema.json",
   "manifest_version": 1,
-  "version": 155,
+  "version": 156,
   "type": "APP",
   "name": {
     "ja": "AYANAS Print",
     "en": "AYANAS Print"
   },
   "description": {
-    "ja": "AYANAS専用帳票印刷プラグイン Version 155（受注表復元 + 納品書御請求書）",
-    "en": "AYANAS Print Plugin V155 (restore order prints + delivery invoice layout)"
+    "ja": "AYANAS専用帳票印刷プラグイン Version 156（店舗納品書を御請求書化）",
+    "en": "AYANAS Print Plugin V156 (store delivery as invoice layout)"
   },
   "desktop": {
     "js": [
@@ -25,13 +25,13 @@
       "js/templates/order.js",
       "js/templates/order_detail_shared.js",
       "js/templates/order_detail.js",
+      "js/templates/delivery.js",
       "js/store_print_bundle.js",
       "js/templates/outsource_outbound_slip_shared.js",
       "js/templates/outsource_outbound_slip.js",
       "js/templates/overseas_order.js",
       "js/templates/overseas_outbound_detail.js",
       "js/templates/overseas_outbound_sheet.js",
-      "js/templates/delivery.js",
       "js/templates/delivery_matsuba.js",
       "js/templates/invoice.js",
       "js/templates/estimate.js",

@@ -1,0 +1,41 @@
+{
+  "at": "2026-12-15T18:13:04.289Z",
+  "work": "/agent/repos/AYANAS_Print_V2/customize/backups/print_v156_store_delivery_2026-12-15T18-12-41",
+  "importVerify": {
+    "has156": true,
+    "samples": [
+      "AYANAS Print",
+      "AYANAS Print Plugin V156 (store delivery as invoice layout)"
+    ],
+    "versions": [
+      "Version: 156",
+      "Version: 725",
+      "Version: 3",
+      "Version: 3",
+      "Version: 2",
+      "Version: 1",
+      "Version: 1",
+      "Version: 1"
+    ]
+  },
+  "status": {
+    "pluginVersion": "156",
+    "pluginDescription": "AYANAS Print Plugin V156 (store delivery as invoice layout)"
+  },
+  "verify": {
+    "buttons": [
+      "一般客 請求書発行",
+      "納品書印刷",
+      "一般客 納品書",
+      "松葉店用 納品書",
+      "店舗納品書"
+    ],
+    "hasStoreDeliveryButton": true,
+    "renderError": null,
+    "hasTitle": true,
+    "noOldStoreTitle": true,
+    "hasCols": true,
+    "hasBank": true
+  },
+  "ok": true
+}

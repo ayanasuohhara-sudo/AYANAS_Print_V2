@@ -140,10 +140,10 @@
     const resolveDisplayCustomerName = (header, layout = {}) => {
 
         if (layout.recipientMode === 'general') {
-            return header.general_client_name || header.customer_name;
+            return header.general_client_name || header.pcm_customer_name || header.customer_name;
         }
 
-        return header.customer_name;
+        return header.pcm_customer_name || header.customer_name;
 
     };
 
@@ -286,11 +286,17 @@ ${buildDetailRowsHtml(details)}
 
     const resolveSummaryAmounts = (summary) => {
 
-        const subtotal = summary.subtotal ?? summary.totalAmount ?? 0;
+        const subtotal = summary.subtotal
+            ?? summary.totalAmount
+            ?? summary.exclusive
+            ?? 0;
         const tax = summary.tax ?? Math.round(subtotal * 0.10);
-        const total = summary.total || (subtotal + tax);
+        const total = summary.total
+            || summary.billedInclusive
+            || (subtotal + tax);
         const currentBillingAmount = summary.currentBillingAmount
             ?? summary.invoiceAmount
+            ?? summary.billedInclusive
             ?? total;
 
         return {
