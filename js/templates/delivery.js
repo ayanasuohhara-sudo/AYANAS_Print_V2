@@ -137,30 +137,44 @@
 
     };
 
-    const buildCustomerPanelHtml = (header) => {
+    const resolveDisplayCustomerName = (header, layout = {}) => {
+
+        if (layout.recipientMode === 'general') {
+            return header.general_client_name || header.customer_name;
+        }
+
+        return header.customer_name;
+
+    };
+
+    const buildCustomerPanelHtml = (header, layout = {}) => {
 
         const postal = formatPostal(header.customer_postal_code);
         const address = String(header.customer_address ?? '').trim();
         const customerCode = String(header.customer_code ?? '').trim();
+        const displayName = resolveDisplayCustomerName(header, layout);
+        const showCode = layout.recipientMode !== 'general' && customerCode;
 
         return `
             <div class="invoice-customer-panel">
                 ${postal ? `<p class="invoice-customer-panel__postal">${esc(postal)}</p>` : ''}
                 ${address ? `<p class="invoice-customer-panel__address">${esc(address)}</p>` : ''}
-                ${buildCustomerNameHtml(header.customer_name)}
-                ${customerCode ? `<p class="invoice-customer-panel__code">お得意様コード：${esc(customerCode)}</p>` : ''}
+                ${buildCustomerNameHtml(displayName)}
+                ${showCode ? `<p class="invoice-customer-panel__code">お得意様コード：${esc(customerCode)}</p>` : ''}
             </div>`;
 
     };
 
-    const buildCustomerPanelBriefHtml = (header) => {
+    const buildCustomerPanelBriefHtml = (header, layout = {}) => {
 
         const customerCode = String(header.customer_code ?? '').trim();
+        const displayName = resolveDisplayCustomerName(header, layout);
+        const showCode = layout.recipientMode !== 'general' && customerCode;
 
         return `
             <div class="invoice-customer-panel invoice-customer-panel--brief">
-                ${buildCustomerNameHtml(header.customer_name)}
-                ${customerCode ? `<p class="invoice-customer-panel__code">お得意様コード：${esc(customerCode)}</p>` : ''}
+                ${buildCustomerNameHtml(displayName)}
+                ${showCode ? `<p class="invoice-customer-panel__code">お得意様コード：${esc(customerCode)}</p>` : ''}
             </div>`;
 
     };
@@ -205,8 +219,8 @@
         return `
 <header class="invoice-header${showFullAddressee ? '' : ' invoice-header--continued'}">
     <div class="invoice-header__left">
-        ${showFullAddressee ? buildCustomerPanelHtml(header) : ''}
-        ${showBriefAddressee ? buildCustomerPanelBriefHtml(header) : ''}
+        ${showFullAddressee ? buildCustomerPanelHtml(header, layout) : ''}
+        ${showBriefAddressee ? buildCustomerPanelBriefHtml(header, layout) : ''}
     </div>
     <div class="invoice-header__right">
         <div class="invoice-header__info">
