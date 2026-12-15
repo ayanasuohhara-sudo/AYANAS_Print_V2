@@ -315,13 +315,22 @@
 
         });
 
+        const subtotal = totalAmount;
+        const tax = Math.round(subtotal * 0.10);
+        const total = subtotal + tax;
+
         return {
             details,
             summary: {
                 count: details.length,
                 totalCount: details.length,
                 totalQty,
-                totalAmount,
+                totalAmount: subtotal,
+                subtotal,
+                tax,
+                total,
+                currentBillingAmount: total,
+                invoiceAmount: total,
             },
         };
 
@@ -686,6 +695,24 @@
 
     };
 
+    Record.getDeliveryDataAsync = async (record) => {
+
+        try {
+
+            const data = buildDeliveryReportData(getCurrentRecord(record));
+
+            data.header = await enrichInvoiceHeaderWithCustomerMaster(data.header);
+
+            return data;
+
+        } catch (error) {
+
+            wrapRecordError(error, 'Record.getDeliveryDataAsync');
+
+        }
+
+    };
+
     /**
      * 請求書データを取得する
      * @returns {Object} 帳票データ
@@ -770,7 +797,7 @@
             );
 
             if (appId === DELIVERY_APP_ID) {
-                return Record.getDeliveryData(record);
+                return Record.getDeliveryDataAsync(record);
             }
 
             if (appId === INVOICE_APP_ID) {

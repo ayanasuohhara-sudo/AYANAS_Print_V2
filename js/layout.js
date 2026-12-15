@@ -163,16 +163,17 @@
 
     registerReport({
         reportType: 'delivery',
-        title: '納品書',
+        title: '御請求書',
         templatePath: 'js/templates/delivery.js',
         templateGlobal: 'DeliveryTemplate',
-        pageClass: 'report-delivery',
+        pageClass: 'report-invoice report-delivery',
         barcodeField: 'barcode_manage_no',
         paperSize: 'A4',
-        orientation: 'landscape',
+        orientation: 'portrait',
         buttonLabel: '納品書印刷',
         appIds: [DELIVERY_APP_ID],
-        company: { ...DEFAULT_COMPANY },
+        company: { ...INVOICE_COMPANY },
+        carryOverMode: 'none',
         configDefaults: {
             barcode_type: 'CODE39',
             barcode_visible: '0',
