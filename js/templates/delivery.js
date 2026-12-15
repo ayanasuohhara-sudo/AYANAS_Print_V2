@@ -5,12 +5,14 @@
      * AYANAS Print V3
      * templates/delivery.js
      *
-     * 店舗納品書（App 19）を法人請求書と同体裁の「御請求書」として HTML 生成する。
+     * App 19 納品書を「御請求書」見出し＋法人請求書ヘッダ／フッタで出力する。
+     * 明細テーブルは従来納品書の 2 段組（管理番号／お客様名／加工内容／伝票番号・係／単価／数量／金額）。
      */
 
-    const DELIVERY_TEMPLATE_VERSION = '1';
-    const DETAILS_PER_PAGE_FIRST = 17;
-    const DETAILS_PER_PAGE_NEXT = 26;
+    const DELIVERY_TEMPLATE_VERSION = '2';
+    // 2 段組明細＋請求書ヘッダ／フッタ前提（法人請求書の標準密度に合わせる）
+    const DETAILS_PER_PAGE_FIRST = 15;
+    const DETAILS_PER_PAGE_NEXT = 20;
 
     const DEFAULT_COMPANY = {
         name: '株式会社ayanasu',
@@ -72,7 +74,7 @@
 
     };
 
-    const formatKimonoNameHtml = (type, spec) => {
+    const formatKimonoSubHtml = (type, spec) => {
 
         const kimonoType = String(type ?? '').trim();
         const kimonoSpec = String(spec ?? '').trim();
@@ -236,47 +238,58 @@
 
     };
 
-    const buildEmptyDetailRowHtml = () => (
+    const buildEmptyDetailPairHtml = () => (
         `<tr class="detail-row detail-row--primary detail-row--empty">`
-        + `<td></td>`
-        + `<td></td>`
-        + `<td></td>`
-        + `<td class="num"></td>`
-        + `<td class="num"></td>`
-        + `<td class="num"></td>`
+        + `<td class="detail-cell--merged" rowspan="2"></td>`
+        + `<td class="detail-cell--merged" rowspan="2"></td>`
+        + `<td class="detail-cell--stack"></td>`
+        + `<td class="detail-cell--stack"></td>`
+        + `<td class="num detail-cell--merged" rowspan="2"></td>`
+        + `<td class="num detail-cell--merged" rowspan="2"></td>`
+        + `<td class="num detail-cell--merged" rowspan="2"></td>`
+        + `</tr>`
+        + `<tr class="detail-row detail-row--secondary detail-row--empty">`
+        + `<td class="detail-cell--stack detail-cell--item-sub"></td>`
+        + `<td class="detail-cell--stack"></td>`
         + `</tr>`
     );
 
-    const buildDetailRowHtml = (detail) => {
+    const buildDetailPairHtml = (detail) => {
 
         if (!detail) {
-            return buildEmptyDetailRowHtml();
+            return buildEmptyDetailPairHtml();
         }
 
         return `<tr class="detail-row detail-row--primary">`
-            + `<td class="detail-cell--manage-no">${esc(detail.manage_no)}</td>`
-            + `<td class="detail-cell--item-name">${formatKimonoNameHtml(detail.kimono_type, detail.kimono_spec)}</td>`
-            + `<td>${esc(detail.item_name)}</td>`
-            + `<td class="num">${esc(Format.formatMoney(detail.unit_price))}</td>`
-            + `<td class="num">${esc(detail.qty)}</td>`
-            + `<td class="num">${esc(Format.formatMoney(detail.amount))}</td>`
+            + `<td class="detail-cell--merged" rowspan="2">${esc(detail.manage_no)}</td>`
+            + `<td class="detail-cell--merged" rowspan="2">${esc(detail.client_name)}</td>`
+            + `<td class="detail-cell--stack">${esc(detail.item_name)}</td>`
+            + `<td class="detail-cell--stack">${esc(detail.slip_no)}</td>`
+            + `<td class="num detail-cell--merged" rowspan="2">${esc(Format.formatMoney(detail.unit_price))}</td>`
+            + `<td class="num detail-cell--merged" rowspan="2">${esc(detail.qty)}</td>`
+            + `<td class="num detail-cell--merged" rowspan="2">${esc(Format.formatMoney(detail.amount))}</td>`
+            + `</tr>`
+            + `<tr class="detail-row detail-row--secondary">`
+            + `<td class="detail-cell--stack detail-cell--item-sub">${formatKimonoSubHtml(detail.kimono_type, detail.kimono_spec)}</td>`
+            + `<td class="detail-cell--stack">${esc(detail.in_charge)}</td>`
             + `</tr>`;
 
     };
 
-    const buildDetailRowsHtml = (details) => details.map((detail) => buildDetailRowHtml(detail)).join('');
+    const buildDetailRowsHtml = (details) => details.map((detail) => buildDetailPairHtml(detail)).join('');
 
     const buildDetailTableHtml = (details) => `
 
-<table class="invoice-detail-table delivery-invoice-detail-table">
+<table class="delivery-detail-table">
     <thead>
         <tr class="detail-head">
             <th>管理番号</th>
-            <th>品名</th>
+            <th>お客様名</th>
             <th>加工内容</th>
+            <th>伝票番号 / 係</th>
             <th>単価</th>
             <th>数量</th>
-            <th>合計</th>
+            <th>金額</th>
         </tr>
     </thead>
     <tbody>

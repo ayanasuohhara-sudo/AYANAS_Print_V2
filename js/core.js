@@ -521,17 +521,28 @@ ${bodyInner}
                 headClass: 'detail-head detail-head--primary',
                 columns: [
                     { field: 'manage_no', title: '管理番号', source: 'detail', width: 80 },
-                    { field: 'kimono_type', title: '品名', source: 'detail', width: 140 },
-                    { field: 'item_name', title: '加工内容', source: 'detail', width: 160 },
+                    { field: 'client_name', title: 'お客様名', source: 'detail', width: 140 },
+                    { field: 'item_name', title: '加工内容', source: 'detail', width: 140 },
                     { field: 'unit_price', title: '単価', source: 'detail', width: 80, format: 'money', className: 'num' },
                     { field: 'qty', title: '数量', source: 'detail', width: 60, className: 'num' },
-                    { field: 'amount', title: '合計', source: 'detail', width: 80, format: 'money', className: 'num' },
+                    { field: 'amount', title: '金額', source: 'detail', width: 80, format: 'money', className: 'num' },
+                ],
+            },
+            {
+                rowClass: 'detail-row detail-row--secondary',
+                headClass: 'detail-head detail-head--secondary',
+                columns: [
+                    { field: 'kimono_type', title: '着物種類', source: 'detail', width: 80 },
+                    { field: 'kimono_spec', title: '仕様', source: 'detail', width: 80 },
+                    { field: 'item_code', title: '商品コード', source: 'detail', width: 80 },
+                    { field: 'slip_no', title: '得意先伝票番号', source: 'detail', width: 80 },
+                    { field: 'in_charge', title: '担当者', source: 'detail', width: 80, colspan: 2 },
                 ],
             },
         ],
         detailTable: {
-            tableClass: 'invoice-detail-table delivery-invoice-detail-table',
-            emptyColspan: 6,
+            tableClass: 'delivery-detail-table',
+            emptyColspan: 7,
             emptyMessage: '明細はありません',
         },
         summary: {

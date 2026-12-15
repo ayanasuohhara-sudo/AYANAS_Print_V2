@@ -1,0 +1,43 @@
+{
+  "at": "2026-12-15T18:21:33.174Z",
+  "work": "/agent/repos/AYANAS_Print_V2/customize/backups/print_v157_store_delivery_2026-12-15T18-21-10",
+  "importVerify": {
+    "has157": true,
+    "samples": [
+      "AYANAS Print",
+      "AYANAS Print Plugin V157 (restore delivery detail table)"
+    ],
+    "versions": [
+      "Version: 157",
+      "Version: 725",
+      "Version: 3",
+      "Version: 3",
+      "Version: 2",
+      "Version: 1",
+      "Version: 1",
+      "Version: 1"
+    ]
+  },
+  "status": {
+    "pluginVersion": "157",
+    "pluginDescription": "AYANAS Print Plugin V157 (restore delivery detail table)"
+  },
+  "verify": {
+    "buttons": [
+      "一般客 請求書発行",
+      "納品書印刷",
+      "一般客 納品書",
+      "松葉店用 納品書",
+      "店舗納品書"
+    ],
+    "hasStoreDeliveryButton": true,
+    "renderError": null,
+    "hasTitle": true,
+    "noOldStoreTitle": true,
+    "hasOldDeliveryCols": true,
+    "hasPairRows": true,
+    "noInvoiceDetailCols": true,
+    "hasBank": true
+  },
+  "ok": true
+}

@@ -42,7 +42,7 @@
 
 
 
-    const PLUGIN_VERSION = '156';
+    const PLUGIN_VERSION = '157';
 
     const STORE_CUSTOMER_CODE = 'A550';
 

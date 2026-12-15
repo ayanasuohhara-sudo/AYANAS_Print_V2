@@ -2531,59 +2531,9 @@
     width: 12%;
 }
 
-/* 納品書（御請求書）: 法人請求書体裁・6列明細 */
+/* 納品書（御請求書）: 見出しのみ請求書体裁。明細は従来 delivery-detail-table */
 .report-delivery .invoice-title {
     letter-spacing: 0.25em;
-}
-
-.report-delivery .delivery-invoice-detail-table th:nth-child(1),
-.report-delivery .delivery-invoice-detail-table td:nth-child(1) {
-    width: 16%;
-}
-
-.report-delivery .delivery-invoice-detail-table th:nth-child(2),
-.report-delivery .delivery-invoice-detail-table td:nth-child(2) {
-    width: 22%;
-}
-
-.report-delivery .delivery-invoice-detail-table th:nth-child(3),
-.report-delivery .delivery-invoice-detail-table td:nth-child(3) {
-    width: 28%;
-}
-
-.report-delivery .delivery-invoice-detail-table th:nth-child(4),
-.report-delivery .delivery-invoice-detail-table td:nth-child(4) {
-    width: 12%;
-}
-
-.report-delivery .delivery-invoice-detail-table th:nth-child(5),
-.report-delivery .delivery-invoice-detail-table td:nth-child(5) {
-    width: 10%;
-}
-
-.report-delivery .delivery-invoice-detail-table th:nth-child(6),
-.report-delivery .delivery-invoice-detail-table td:nth-child(6) {
-    width: 12%;
-}
-
-.report-delivery .delivery-invoice-detail-table tbody .detail-cell--manage-no {
-    font-size: 8pt;
-    text-align: center;
-}
-
-.report-delivery .delivery-invoice-detail-table tbody .detail-cell--item-name {
-    text-align: left;
-    white-space: nowrap;
-    overflow: hidden;
-}
-
-.report-delivery .delivery-invoice-detail-table tbody .detail-kimono-type,
-.report-delivery .delivery-invoice-detail-table tbody .detail-kimono-spec {
-    display: inline;
-}
-
-.report-delivery .delivery-invoice-detail-table tbody .detail-kimono-type + .detail-kimono-spec::before {
-    content: '　';
 }
 
 .report-invoice .invoice-footer {
