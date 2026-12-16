@@ -1,0 +1,146 @@
+{
+  "at": "2026-12-16T02:09:12.229Z",
+  "work": "/agent/repos/AYANAS_Print_V2/customize/backups/print_v160_delivery_detail_footer_2026-12-16T02-08-53",
+  "importVerify": {
+    "has160": true,
+    "samples": [
+      "AYANAS Print",
+      "AYANAS Print Plugin V160 (delivery detail and footer fixes)"
+    ],
+    "versions": [
+      "Version: 160",
+      "Version: 725",
+      "Version: 3",
+      "Version: 3",
+      "Version: 2",
+      "Version: 1",
+      "Version: 1",
+      "Version: 1"
+    ]
+  },
+  "status": {
+    "pluginVersion": "160",
+    "pluginDescription": "AYANAS Print Plugin V160 (delivery detail and footer fixes)",
+    "buttons": [
+      "一般客 請求書発行",
+      "納品書印刷",
+      "一般客 納品書",
+      "松葉店用 納品書",
+      "店舗納品書"
+    ]
+  },
+  "delivery": {
+    "reportType": "delivery",
+    "pageClass": "report-delivery",
+    "h1": "納品書",
+    "hasOldHeader": true,
+    "hasSeal": false,
+    "hasPairRows": true,
+    "hasCount": true,
+    "countText": "2",
+    "uniqueManageNos": [
+      "110326507",
+      "110326508"
+    ],
+    "detailManageNos": [
+      "110326507",
+      "110326508"
+    ],
+    "hasHorizontalFooter": true,
+    "layoutMetrics": {
+      "heads": [
+        {
+          "text": "管理番号",
+          "width": 90
+        },
+        {
+          "text": "お客様名",
+          "width": 103
+        },
+        {
+          "text": "加工内容",
+          "width": 115
+        },
+        {
+          "text": "伝票番号 / 係",
+          "width": 115
+        },
+        {
+          "text": "単価",
+          "width": 77
+        },
+        {
+          "text": "数量",
+          "width": 51
+        },
+        {
+          "text": "金額",
+          "width": 90
+        }
+      ],
+      "footerFont": "17.3333px",
+      "headerFont": "16px",
+      "pageClass": "report-delivery"
+    }
+  },
+  "store": {
+    "reportType": "store_delivery",
+    "pageClass": "report-delivery",
+    "h1": "納品書",
+    "hasOldHeader": true,
+    "hasSeal": false,
+    "hasPairRows": true,
+    "hasCount": true,
+    "countText": "2",
+    "uniqueManageNos": [
+      "110326507",
+      "110326508"
+    ],
+    "detailManageNos": [
+      "110326507",
+      "110326508"
+    ],
+    "hasHorizontalFooter": true,
+    "layoutMetrics": {
+      "heads": [
+        {
+          "text": "管理番号",
+          "width": 90
+        },
+        {
+          "text": "お客様名",
+          "width": 103
+        },
+        {
+          "text": "加工内容",
+          "width": 115
+        },
+        {
+          "text": "伝票番号 / 係",
+          "width": 115
+        },
+        {
+          "text": "単価",
+          "width": 77
+        },
+        {
+          "text": "数量",
+          "width": 51
+        },
+        {
+          "text": "金額",
+          "width": 90
+        }
+      ],
+      "footerFont": "17.3333px",
+      "headerFont": "16px",
+      "pageClass": "report-delivery"
+    }
+  },
+  "orderButtons": {
+    "hasStoreOrder": true,
+    "hasOrderDetail": true,
+    "hasOverseasOrder": true
+  },
+  "ok": true
+}
