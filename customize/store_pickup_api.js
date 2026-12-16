@@ -187,6 +187,8 @@
       paid: paid,
       needsSmaregiConfirm: !!needsSmaregiConfirm,
       pickupGate: logisticsGate,
+      missingConditions: P.listMissingPickupConditions(order),
+      readMessage: P.formatPickupReadMessage(E.readValue(order, F.manageNo), order),
       // 物流OKなら完了ボタン可（未入金は完了時ダイアログ）。入金状況は自動変更しない
       canComplete: !!(logisticsGate.ok && !logisticsGate.alreadyDone),
       guideToApp97: false,
@@ -207,9 +209,11 @@
     const order = found.orders[0];
     const personalCustomerId = E.readValue(order, paymentCfg().ORDER_FIELDS.personalCustomerId);
     if (!E.isValidPersonalCustomerId(personalCustomerId)) {
+      const P = pickup();
       return {
         ok: false,
-        error: 'この受注に個人顧客IDがありません。PCM 連携後に引き取りしてください。',
+        error: P.formatPickupReadMessage(found.manageNo, order)
+          || 'この受注に個人顧客IDがありません。PCM 連携後に引き取りしてください。',
         orders: found.orders,
       };
     }
