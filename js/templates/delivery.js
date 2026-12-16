@@ -183,7 +183,7 @@ ${buildDetailRowsHtml(details)}
     <table class="delivery-summary delivery-summary--horizontal">
         <thead>
             <tr>
-                <th>納品点数数量</th>
+                <th>納品数</th>
                 <th>税抜合計</th>
                 <th>消費税（10％）</th>
                 <th>税込合計</th>
