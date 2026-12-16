@@ -728,20 +728,22 @@
             header.customer_name = header.general_client_name;
         }
 
-        if (summary.subtotal == null && summary.exclusive != null) {
-            summary.subtotal = summary.exclusive;
-            summary.totalAmount = summary.exclusive;
-        }
+        const details = Array.isArray(data.details) ? data.details : [];
+        const lineSubtotal = details.reduce((sum, detail) => sum + Number(detail && detail.amount || 0), 0);
+        const subtotal = lineSubtotal || Number(summary.totalAmount ?? summary.subtotal ?? 0);
+        const tax = Math.round(subtotal * 0.10);
+        const total = subtotal + tax;
 
-        if (summary.total == null && summary.billedInclusive != null) {
-            summary.total = summary.billedInclusive;
-            summary.currentBillingAmount = summary.billedInclusive;
-            summary.invoiceAmount = summary.billedInclusive;
-        }
+        summary.totalAmount = subtotal;
+        summary.subtotal = subtotal;
+        summary.tax = tax;
+        summary.total = total;
+        summary.currentBillingAmount = total;
+        summary.invoiceAmount = total;
 
         return {
             header,
-            details: Array.isArray(data.details) ? data.details : [],
+            details,
             summary,
         };
     };

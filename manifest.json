@@ -1,15 +1,15 @@
 {
   "$schema": "https://raw.githubusercontent.com/kintone/js-sdk/main/packages/cli-kintone/schemas/plugin-manifest.schema.json",
   "manifest_version": 1,
-  "version": 160,
+  "version": 161,
   "type": "APP",
   "name": {
     "ja": "AYANAS Print",
     "en": "AYANAS Print"
   },
   "description": {
-    "ja": "AYANAS専用帳票印刷プラグイン Version 160（納品書明細・下段修正）",
-    "en": "AYANAS Print Plugin V160 (delivery detail and footer fixes)"
+    "ja": "AYANAS専用帳票印刷プラグイン Version 161（店舗納品書の税合計を明細に合わせる）",
+    "en": "AYANAS Print Plugin V161 (store delivery tax matches detail lines)"
   },
   "desktop": {
     "js": [
