@@ -181,7 +181,7 @@
       : readValue(orderRecord, fieldMap.storePaymentStatus);
 
     if (deliveryStatus === DELIVERY.done) {
-      return { ok: true, alreadyDone: true, code: 'already_done' };
+      return { ok: true, alreadyDone: true, code: 'already_done', reason: '既に引き取り済み' };
     }
 
     if (!isStoreCustomerCode(customerCode)) {
@@ -279,6 +279,59 @@
   };
 
   /**
+   * 読取時に画面へ出す不足条件。完了可否（evaluatePickupGate）は変えない。
+   * 納品済は不足条件ではなく「既に引き取り済み」として扱う。
+   */
+  const listMissingPickupConditions = (orderRecord, options) => {
+    const opts = options || {};
+    const fieldMap = opts.fields || {
+      customerCode: 'customer_code',
+      processStatus: 'process_status',
+      locationStatus: 'location_status',
+      deliveryStatus: 'delivery_status',
+      deliveryNo: 'delivery_no',
+      personalCustomerId: 'personal_customer_id',
+    };
+    const deliveryStatus = readValue(orderRecord, fieldMap.deliveryStatus);
+    if (deliveryStatus === DELIVERY.done) {
+      return [];
+    }
+
+    const missing = [];
+    if (!isStoreCustomerCode(readValue(orderRecord, fieldMap.customerCode))) {
+      missing.push('A550（店舗）の商品であること');
+    }
+    if (readValue(orderRecord, fieldMap.processStatus) !== PROCESS_DONE) {
+      missing.push('工程の完了');
+    }
+    if (readValue(orderRecord, fieldMap.locationStatus) !== LOCATION_STORE) {
+      missing.push('店舗への到着');
+    }
+    if (!readValue(orderRecord, fieldMap.deliveryNo)) {
+      missing.push('納品書番号');
+    }
+    if (!isPickupEligibleDeliveryStatus(deliveryStatus, opts)) {
+      missing.push('納品状態が引き取り待ち（移行中は納品待ち）であること');
+    }
+    if (!/^P\d{6}$/.test(readValue(orderRecord, fieldMap.personalCustomerId))) {
+      missing.push('個人顧客ID');
+    }
+    return missing;
+  };
+
+  const formatPickupReadMessage = (manageNo, orderRecord, options) => {
+    const code = norm(manageNo);
+    if (isPickupAlreadyDone(orderRecord)) {
+      return code + ': 既に引き取り済み';
+    }
+    const missing = listMissingPickupConditions(orderRecord, options);
+    if (!missing.length) {
+      return '';
+    }
+    return code + ': 不足している完了条件: ' + missing.join('、');
+  };
+
+  /**
    * カートへ追加できるか（同一 PCM）
    */
   const canAddToPickupCart = (cart, candidate) => {
@@ -329,6 +382,8 @@
     resolveInboundDeliveryStatusPatch: resolveInboundDeliveryStatusPatch,
     buildPickupPutRecord: buildPickupPutRecord,
     evaluatePickupGate: evaluatePickupGate,
+    listMissingPickupConditions: listMissingPickupConditions,
+    formatPickupReadMessage: formatPickupReadMessage,
     canAddToPickupCart: canAddToPickupCart,
   };
 }());

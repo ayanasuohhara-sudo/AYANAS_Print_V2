@@ -215,10 +215,13 @@
       state.personalCustomerId = result.personalCustomerId;
       state.clientName = result.clientName || candidate.clientName;
 
-      if (!candidate.canComplete) {
+      if (candidate.pickupGate && candidate.pickupGate.alreadyDone) {
+        setMessage(candidate.manageNo + ': 既に引き取り済み', true);
+      } else if (!candidate.canComplete) {
         setMessage(
-          candidate.manageNo + ': '
-          + ((candidate.pickupGate && candidate.pickupGate.reason) || '引き取り条件を満たしません。'),
+          candidate.readMessage
+            || (candidate.manageNo + ': '
+              + ((candidate.pickupGate && candidate.pickupGate.reason) || '引き取り条件を満たしません。')),
           true
         );
       } else if (candidate.needsSmaregiConfirm || candidate.guideSmaregiConfirm) {

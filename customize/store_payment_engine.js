@@ -40,6 +40,7 @@
     if (wrapped) {
       text = wrapped[1].trim();
     }
+    text = text.replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
     return text;
   };
 
