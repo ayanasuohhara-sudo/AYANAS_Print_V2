@@ -715,7 +715,7 @@
 
     /**
      * 店舗納品書（A550専用）
-     * 法人請求書と同体裁の「御請求書」へ寄せる（DeliveryTemplate 委譲）。
+     * DeliveryTemplate へ委譲し、見出しは「納品書」。
      */
 
     const normalizeStoreDeliveryData = (data = {}) => {

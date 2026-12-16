@@ -494,13 +494,13 @@ ${bodyInner}
     };
 
     const DeliveryDefinition = {
-        title: '御請求書',
+        title: '納品書',
         paper: 'A4',
         orientation: 'portrait',
         barcodeField: 'manage_no',
         pageClass: 'report-invoice report-delivery',
         header: {
-            displayTitle: '御請求書',
+            displayTitle: '納品書',
             showBarcode: true,
             meta: [
                 { label: '納品番号', field: 'delivery_no' },

@@ -5,11 +5,11 @@
      * AYANAS Print V3
      * templates/delivery.js
      *
-     * App 19 納品書を「御請求書」見出し＋法人請求書ヘッダ／フッタで出力する。
+     * App 19 納品書を見出し「納品書」で出力する。
      * 明細テーブルは従来納品書の 2 段組（管理番号／お客様名／加工内容／伝票番号・係／単価／数量／金額）。
      */
 
-    const DELIVERY_TEMPLATE_VERSION = '2';
+    const DELIVERY_TEMPLATE_VERSION = '3';
     // 2 段組明細＋請求書ヘッダ／フッタ前提（法人請求書の標準密度に合わせる）
     const DETAILS_PER_PAGE_FIRST = 15;
     const DETAILS_PER_PAGE_NEXT = 20;
@@ -226,7 +226,7 @@
     </div>
     <div class="invoice-header__right">
         <div class="invoice-header__info">
-            <h1 class="invoice-title">御請求書</h1>
+            <h1 class="invoice-title">納品書</h1>
             <div class="invoice-header__doc">
                 <p class="invoice-doc-item">納品番号：${esc(header.delivery_no)}</p>
                 <p class="invoice-doc-item">納品日：${esc(Format.formatDate(header.delivery_date))}</p>
@@ -435,7 +435,7 @@ ${buildDetailRowsHtml(details)}
 
     const DeliveryTemplate = TemplateInterface.create('DeliveryTemplate', (data, config = {}, layout = {}) => {
 
-        console.info(`[AYANAS Print V3] delivery template v${DELIVERY_TEMPLATE_VERSION} (御請求書)`);
+        console.info(`[AYANAS Print V3] delivery template v${DELIVERY_TEMPLATE_VERSION} (納品書)`);
 
         if (typeof Format === 'undefined') {
             throw new Error('Format モジュールが読み込まれていません。');
@@ -462,7 +462,7 @@ ${buildDetailRowsHtml(details)}
         )).join('\n');
 
         return Common.buildDocumentHtml({
-            title: '御請求書',
+            title: '納品書',
             bodyClass: Common.getBodyClass(layout),
             content: pagesHtml,
             multiPage: true,

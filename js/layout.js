@@ -260,7 +260,7 @@
 
     registerReport({
         reportType: 'delivery',
-        title: '御請求書',
+        title: '納品書',
         templatePath: 'js/templates/delivery.js',
         templateGlobal: 'DeliveryTemplate',
         pageClass: 'report-invoice report-delivery',
@@ -298,7 +298,7 @@
 
     registerReport({
         reportType: 'store_delivery',
-        title: '御請求書',
+        title: '納品書',
         templatePath: 'js/store_print_bundle.js',
         templateGlobal: 'StoreDeliveryTemplate',
         pageClass: 'report-invoice report-delivery',

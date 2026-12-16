@@ -2531,7 +2531,7 @@
     width: 12%;
 }
 
-/* 納品書（御請求書）: 見出しのみ請求書体裁。明細は従来 delivery-detail-table */
+/* 納品書: 見出し。明細は従来 delivery-detail-table */
 .report-delivery .invoice-title {
     letter-spacing: 0.25em;
 }
