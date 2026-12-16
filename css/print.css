@@ -2531,11 +2531,6 @@
     width: 12%;
 }
 
-/* 納品書: 見出し。明細は従来 delivery-detail-table */
-.report-delivery .invoice-title {
-    letter-spacing: 0.25em;
-}
-
 .report-invoice .invoice-footer {
     margin-top: auto;
     padding-top: 3mm;

@@ -1,15 +1,15 @@
 {
   "$schema": "https://raw.githubusercontent.com/kintone/js-sdk/main/packages/cli-kintone/schemas/plugin-manifest.schema.json",
   "manifest_version": 1,
-  "version": 158,
+  "version": 159,
   "type": "APP",
   "name": {
     "ja": "AYANAS Print",
     "en": "AYANAS Print"
   },
   "description": {
-    "ja": "AYANAS専用帳票印刷プラグイン Version 158（納品書見出し復元）",
-    "en": "AYANAS Print Plugin V158 (restore delivery heading)"
+    "ja": "AYANAS専用帳票印刷プラグイン Version 159（納品書旧レイアウト復元）",
+    "en": "AYANAS Print Plugin V159 (restore old delivery layout)"
   },
   "desktop": {
     "js": [

@@ -757,12 +757,11 @@
         }
 
         const normalized = normalizeStoreDeliveryData(data);
-        const invoiceLayout = Object.assign({}, layout, {
-            pageClass: 'report-invoice report-delivery',
-            carryOverMode: 'none',
+        const deliveryLayout = Object.assign({}, layout, {
+            pageClass: 'report-delivery',
         });
 
-        return window.DeliveryTemplate.render(normalized, config, invoiceLayout);
+        return window.DeliveryTemplate.render(normalized, config, deliveryLayout);
 
     });
 

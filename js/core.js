@@ -496,9 +496,9 @@ ${bodyInner}
     const DeliveryDefinition = {
         title: '納品書',
         paper: 'A4',
-        orientation: 'portrait',
+        orientation: 'landscape',
         barcodeField: 'manage_no',
-        pageClass: 'report-invoice report-delivery',
+        pageClass: 'report-delivery',
         header: {
             displayTitle: '納品書',
             showBarcode: true,
@@ -513,7 +513,6 @@ ${bodyInner}
             address: '奈良県奈良市富雄元町1-13-41',
             tel: 'TEL 0742-47-8390',
             fax: 'FAX 0742-47-8391',
-            invoiceRegistrationNo: 'T7150001017765',
         },
         detailTables: [
             {
@@ -546,15 +545,15 @@ ${bodyInner}
             emptyMessage: '明細はありません',
         },
         summary: {
-            tableClass: 'invoice-summary',
-            wrapperClass: 'invoice-footer',
+            tableClass: 'delivery-summary',
+            wrapperClass: 'delivery-footer',
             type: 'tax',
             taxRate: 0.1,
-            totalRowClass: 'invoice-summary__total',
+            totalRowClass: 'delivery-summary__total',
             items: [
-                { label: '納品点数', field: 'totalCount', source: 'summary' },
+                { label: '点数', field: 'totalCount', source: 'summary' },
                 { label: '数量合計', field: 'totalQty', source: 'summary' },
-                { label: '税抜', field: 'subtotal', source: 'summary', format: 'money', role: 'subtotal' },
+                { label: '税抜', field: 'totalAmount', source: 'summary', format: 'money', role: 'subtotal' },
                 { label: '消費税', field: 'tax', role: 'tax', format: 'money' },
                 { label: '税込', field: 'total', role: 'total', format: 'money' },
             ],
