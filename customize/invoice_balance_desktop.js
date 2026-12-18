@@ -4,7 +4,7 @@
     /**
      * 請求書 App 35 — 前回請求額・入金の自動引き継ぎ
      * 前提: payment_create.js を先に読み込む（PaymentCreateV2）
-     * INVOICE_BALANCE_JS_VERSION: 1.1.3
+     * INVOICE_BALANCE_JS_VERSION: 1.2.0
      *
      * トリガー:
      * - 新規作成・編集画面表示（customer_code あり）
@@ -15,7 +15,7 @@
      * - InvoiceCreate / BulkInvoiceCreate が存在する場合は一括作成の 0 固定をパッチ
      */
 
-    const INVOICE_BALANCE_JS_VERSION = '1.1.3';
+    const INVOICE_BALANCE_JS_VERSION = '1.2.0';
     const INVOICE_APP_ID = 35;
     const REFRESH_BUTTON_ID = 'ayanas-invoice-balance-refresh-button';
     const IMPORT_BUTTON_ID = 'ayanas-invoice-import-button';
@@ -148,6 +148,15 @@
 
         const { record } = kintone.app.record.get();
         const customerCode = getCustomerCode(record);
+        const invoiceStatus = String(record?.invoice_status?.value ?? '').trim();
+
+        if (PaymentCreateV2.isIssuedInvoiceStatus(invoiceStatus)) {
+            if (!options.silent) {
+                window.alert('発行済みの請求書です。保存済みの前回請求残高・今回入金額・今回請求額は変更しません。');
+            }
+
+            return null;
+        }
 
         if (!customerCode) {
             if (options.silent) {
@@ -172,10 +181,12 @@
             if (!options.silent) {
                 const lines = [
                     '入金・前回請求を再取得しました。',
-                    `前回請求額（carry_over）: ${applied.carryOver}`,
-                    `今回入金額（直前請求への充当）: ${applied.paymentAmount}`,
+                    `前回請求残高（carry_over）: ${applied.carryOver}`,
+                    `今回入金額（期間内）: ${applied.paymentAmount}`,
                     `繰越額: ${applied.carryForwardAmount ?? (applied.carryOver - applied.paymentAmount)}`,
-                    `未回収残高（参考）: ${applied.carryOverNet ?? 0}`,
+                    `前受・過入金: ${applied.advanceAmount ?? 0}`,
+                    `未充当入金（締切以前）: ${applied.unallocatedBefore ?? 0}`,
+                    `未充当入金（期間内）: ${applied.unallocatedInPeriod ?? 0}`,
                 ];
 
                 if (applied.priorInvoiceNo) {
@@ -622,8 +633,10 @@
         }, 0);
 
         const customerCode = getCustomerCode(event.record || {});
+        const invoiceStatus = String(event.record?.invoice_status?.value ?? '').trim();
+        const issued = PaymentCreateV2.isIssuedInvoiceStatus(invoiceStatus);
 
-        if (customerCode && !isApplying) {
+        if (customerCode && !isApplying && !issued) {
             window.setTimeout(() => {
                 void runBalanceRefresh({ silent: true }).catch((error) => {
                     console.warn('[invoice_balance_desktop] show refresh', error);
@@ -638,6 +651,12 @@
     const onCustomerChange = (event) => {
 
         if (!isInvoiceApp() || isApplying) {
+            return event;
+        }
+
+        const invoiceStatus = String(event.record?.invoice_status?.value ?? '').trim();
+
+        if (PaymentCreateV2.isIssuedInvoiceStatus(invoiceStatus)) {
             return event;
         }
 

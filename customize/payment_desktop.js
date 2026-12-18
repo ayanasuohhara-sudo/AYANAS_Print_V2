@@ -524,7 +524,9 @@
             const record = kintone.app.record.get().record;
             const excludeId = getRecordId(record);
 
-            PaymentCreateV2.suggestAllocationAmounts(record);
+            if (!PaymentCreateV2.manualAllocationIsConsistent(record)) {
+                PaymentCreateV2.suggestAllocationAmounts(record);
+            }
             PaymentCreateV2.splitWriteoffToRows(record);
             await refreshCalculations(record, excludeId);
 
@@ -844,6 +846,22 @@
 
         if (errors.length > 0) {
             event.error = errors.join('\n');
+            return event;
+        }
+
+        const unallocated = (record[F.allocationTable]?.value ?? []).reduce((sum, row) => {
+            const invoiceNo = String(row?.value?.invoice_no?.value ?? '').trim();
+            const amount = Number(row?.value?.allocation_amount?.value ?? 0);
+
+            if (!invoiceNo && amount > 0) {
+                return sum + amount;
+            }
+
+            return sum;
+        }, 0);
+
+        if (unallocated > 0 && !window.confirm(`未充当の入金が ${unallocated} 円あります。このまま保存しますか？`)) {
+            event.error = '保存をキャンセルしました。';
             return event;
         }
 

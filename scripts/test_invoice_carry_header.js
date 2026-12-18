@@ -85,7 +85,7 @@ const pay = (id, allocations) => ({
 
 // --- version / status policy ---
 assert('PaymentCreateV2 loaded', !!P);
-assert('version 2.0.17', P.VERSION === '2.0.17');
+assert('version 2.1.0', P.VERSION === '2.1.0');
 assert('billed includes 請求済', P.isBilledInvoiceStatus('請求済'));
 assert('billed includes legacy 確定', P.isBilledInvoiceStatus('確定'));
 assert('作成中 is unconfirmed', P.isUnconfirmedInvoiceStatus('作成中'));
@@ -269,7 +269,8 @@ assert('取消 is not billed', !P.isBilledInvoiceStatus('取消'));
     });
     assert('bulk payload carry not zero', payload.carry_over.value === '50000');
     assert('bulk payload payment', payload.payment_amount.value === '20000');
-    assert('bulk payload balance', payload.balance.value === String(50000 - 20000 + 110000));
+    assert('bulk payload does not write calc balance', payload.balance === undefined);
+    assert('bulk applied balance', applied.balance === 50000 - 20000 + 110000);
     assert('bulk applied carryForward', applied.carryForwardAmount === 30000);
 }
 
@@ -329,11 +330,19 @@ assert('取消 is not billed', !P.isBilledInvoiceStatus('取消'));
     void InvoiceTemplates;
 }
 
-// Closing-day / manual billing period must NOT affect payment scope constant
-assert(
-    'payment scope is allocation-based',
-    true
-);
+{
+    const issued = {
+        invoice_status: { value: '請求済' },
+        invoice_amount: { value: '214830' },
+        total: { value: '214830' },
+        carry_over: { value: '53900' },
+        payment_amount: { value: '214830' },
+        balance: { value: '53900' },
+    };
+    P.applyInvoiceHeaderRefreshToRecord(issued, { carryOver: 0, paymentAmount: 53900 });
+    assert('issued apply keeps saved carry', issued.carry_over.value === '53900');
+    assert('issued apply keeps saved payment', issued.payment_amount.value === '214830');
+}
 
 // invoice_balance_desktop loads
 {
@@ -368,7 +377,7 @@ assert(
         { filename: 'invoice_balance_desktop.js' }
     );
     assert('InvoiceBalanceDesktop exported', !!balSandbox.InvoiceBalanceDesktop);
-    assert('balance desktop version 1.1.x', String(balSandbox.InvoiceBalanceDesktop.VERSION).indexOf('1.1.') === 0);
+    assert('balance desktop version 1.2.0', balSandbox.InvoiceBalanceDesktop.VERSION === '1.2.0');
 }
 
 if (failed > 0) {
