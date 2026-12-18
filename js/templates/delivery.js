@@ -36,7 +36,7 @@
 
     };
 
-    const formatCustomerName = (name) => `${String(name ?? '').trim()}様`;
+    const formatCustomerName = (name) => `${String(name ?? '').trim()} 様`;
 
     const formatKimonoSubHtml = (type, spec) => {
 
@@ -59,7 +59,7 @@
         return `
 <header class="delivery-header">
     <div class="delivery-header__left">
-        <h1 class="delivery-title">納品書</h1>
+        <h1 class="delivery-title">納 品 書</h1>
         <dl class="delivery-meta">
             <div class="delivery-meta__item">
                 <dt>お得意様コード</dt>

@@ -1,15 +1,15 @@
 {
   "$schema": "https://raw.githubusercontent.com/kintone/js-sdk/main/packages/cli-kintone/schemas/plugin-manifest.schema.json",
   "manifest_version": 1,
-  "version": 162,
+  "version": 163,
   "type": "APP",
   "name": {
     "ja": "AYANAS Print",
     "en": "AYANAS Print"
   },
   "description": {
-    "ja": "AYANAS専用帳票印刷プラグイン Version 162（納品書フッタの納品数と幅）",
-    "en": "AYANAS Print Plugin V162 (delivery footer label and width)"
+    "ja": "AYANAS専用帳票印刷プラグイン Version 163（納品書ヘッダ字体と様表記）",
+    "en": "AYANAS Print Plugin V163 (delivery header typography and honorific)"
   },
   "desktop": {
     "js": [
