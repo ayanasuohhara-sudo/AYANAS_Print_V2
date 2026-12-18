@@ -181,6 +181,55 @@ assert('gate not A550', P.evaluatePickupGate({
   paymentStatus: '入金済み',
 }).ok === false);
 
+assert('gate default requires delivery_no', P.evaluatePickupGate({
+  ...order,
+  delivery_no: { value: '' },
+}, {
+  paymentStatus: '入金済み',
+}).code === 'no_delivery_no');
+
+assert('gate App92 allows empty delivery_no', P.evaluatePickupGate({
+  ...order,
+  delivery_no: { value: '' },
+}, {
+  paymentStatus: '入金済み',
+  requireDeliveryNo: false,
+}).ok === true);
+
+assert('waiting register put only status', (() => {
+  const put = P.buildWaitingRegisterPutRecord();
+  return put.delivery_status.value === '引き取り待ち' && Object.keys(put).length === 1;
+})());
+
+assert('waiting register ok without delivery_no', P.evaluateWaitingRegisterGate({
+  ...order,
+  delivery_status: { value: '納品待ち' },
+  delivery_no: { value: '' },
+}).ok === true);
+
+assert('waiting register already waiting', P.evaluateWaitingRegisterGate(order).alreadyDone === true);
+
+assert('waiting register rejects delivered', P.evaluateWaitingRegisterGate({
+  ...order,
+  delivery_status: { value: '納品済' },
+}).ok === false);
+
+assert('waiting register rejects cancelled', P.evaluateWaitingRegisterGate({
+  ...order,
+  delivery_status: { value: '納品待ち' },
+  aggregation_status: { value: '取消' },
+}).code === 'cancelled');
+
+assert('missing conditions skip delivery_no when optional', P.listMissingPickupConditions({
+  ...order,
+  delivery_no: { value: '' },
+}, { requireDeliveryNo: false }).indexOf('納品書番号') === -1);
+
+assert('missing conditions keep delivery_no by default', P.listMissingPickupConditions({
+  ...order,
+  delivery_no: { value: '' },
+}).indexOf('納品書番号') !== -1);
+
 const cart = { items: [] };
 assert('cart add first', P.canAddToPickupCart(cart, {
   personalCustomerId: 'P000001',

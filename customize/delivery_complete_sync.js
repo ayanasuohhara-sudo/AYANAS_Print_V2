@@ -7,6 +7,7 @@
    * - App16 納品済連携: 法人のみ（location + delivery = 納品済）
    * - App16 店舗同期: A550 のみ（delivery_status/delivery_no/delivery_date。process/location/work 不変）
    *   完了∧店舗∧delivery_no → delivery_status=引き取り待ち、それ以外は納品待ち
+   *   既に納品済かつ delivery_no 空 → delivery_no/delivery_date のみ埋める（status は変えない）
    *
    * 依存: store_pickup_shared.js（任意だが推奨。未読込時はローカル定数で同等判定）
    */
@@ -209,14 +210,36 @@
       return { action: 'skip', reason: 'delivery_no_empty' };
     }
 
-    if (currentDelivery === STATUS_DELIVERED) {
-      return { action: 'skip', reason: 'already_delivered' };
-    }
-
     if (currentNo && currentNo !== number) {
       return {
         action: 'warn',
         reason: 'different_delivery_no:' + currentNo,
+      };
+    }
+
+    // 無伝票で先に納品済にした受注へ、後から納品書番号だけ紐付ける。
+    // delivery_status は絶対に戻さない／変えない。既存番号は上書きしない。
+    if (currentDelivery === STATUS_DELIVERED) {
+      if (currentNo) {
+        return {
+          action: 'skip',
+          reason: currentNo === number
+            ? 'already_delivered_applied'
+            : 'already_delivered',
+          targetStatus: STATUS_DELIVERED,
+        };
+      }
+      const fillRecord = {
+        [FIELD.deliveryNo]: { value: number },
+      };
+      if (date) {
+        fillRecord[FIELD.deliveryDate] = { value: date };
+      }
+      return {
+        action: 'put',
+        reason: 'fill_delivery_no_after_delivered',
+        targetStatus: STATUS_DELIVERED,
+        record: fillRecord,
       };
     }
 

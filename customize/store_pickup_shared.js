@@ -3,9 +3,11 @@
 
   /**
    * 店舗引き取り共通（UI / kintone 非依存）
-   * - 引き取り待ち遷移判定
-   * - 引き取り完了ゲート（A550 / 完了 / 店舗 / 引き取り待ち(+移行互換) / delivery_no）
-   * - PUT は delivery_status=納品済 のみ（process/location/work 不変）
+   * - 引き取り待ち遷移判定（App19/App34 は従来どおり delivery_no 必須）
+   * - 引き取り完了ゲート（A550 / 完了 / 店舗 / 引き取り待ち(+移行互換)）
+   * - App92 は requireDeliveryNo:false で納品書なし完了可。既定 true は App97 互換
+   * - 引き取り待ち登録 PUT は delivery_status=引き取り待ち のみ
+   * - 完了 PUT は delivery_status=納品済 のみ（process/location/work 不変）
    * - 入金は App16 store_payment_status。App97 残額は使わない。
    * - 未入金／一部入金はスマレジ確認または管理者例外で完了可（入金状況は自動変更しない）
    */
@@ -13,7 +15,8 @@
   const STORE_CUSTOMER_CODE = 'A550';
   const PROCESS_DONE = '完了';
   const LOCATION_STORE = '店舗';
-  const PICKUP_VERSION = '1.2.0';
+  const AGGREGATION_CANCELLED = '取消';
+  const PICKUP_VERSION = '1.3.0';
 
   const DELIVERY = {
     none: '未納品',
@@ -155,20 +158,128 @@
   });
 
   /**
+   * 引き取り待ち登録 PUT（delivery_status のみ）
+   */
+  const buildWaitingRegisterPutRecord = () => ({
+    delivery_status: { value: DELIVERY.pickupWaiting },
+  });
+
+  const defaultOrderFieldMap = (opts) => (opts && opts.fields) || {
+    customerCode: 'customer_code',
+    processStatus: 'process_status',
+    locationStatus: 'location_status',
+    deliveryStatus: 'delivery_status',
+    deliveryNo: 'delivery_no',
+    personalCustomerId: 'personal_customer_id',
+    manageNo: 'manage_no',
+    storePaymentStatus: 'store_payment_status',
+    aggregationStatus: 'aggregation_status',
+  };
+
+  const isCancelledOrder = (orderRecord, fieldMap) => (
+    readValue(orderRecord, fieldMap.aggregationStatus || 'aggregation_status')
+      === AGGREGATION_CANCELLED
+  );
+
+  const evaluatePcmGuard = (personalCustomerId, expectedPersonalCustomerId) => {
+    const expectedPcm = norm(expectedPersonalCustomerId);
+    if (!expectedPcm) {
+      return { ok: true };
+    }
+    if (!personalCustomerId) {
+      return {
+        ok: false,
+        code: 'missing_pcm',
+        reason: '個人顧客IDがありません。',
+      };
+    }
+    if (personalCustomerId !== expectedPcm) {
+      return {
+        ok: false,
+        code: 'pcm_mismatch',
+        reason: '別のお客様の商品が混在しています。',
+      };
+    }
+    return { ok: true };
+  };
+
+  /**
+   * App92 無伝票: 引き取り待ち登録ゲート。delivery_no 不要。
+   * @returns {{ ok: boolean, reason?: string, code?: string, alreadyDone?: boolean }}
+   */
+  const evaluateWaitingRegisterGate = (orderRecord, options) => {
+    const opts = options || {};
+    const fieldMap = defaultOrderFieldMap(opts);
+    const customerCode = readValue(orderRecord, fieldMap.customerCode);
+    const processStatus = readValue(orderRecord, fieldMap.processStatus);
+    const locationStatus = readValue(orderRecord, fieldMap.locationStatus);
+    const deliveryStatus = readValue(orderRecord, fieldMap.deliveryStatus);
+    const personalCustomerId = readValue(orderRecord, fieldMap.personalCustomerId);
+
+    if (deliveryStatus === DELIVERY.done) {
+      return {
+        ok: false,
+        code: 'already_done',
+        reason: '既に納品済のため引き取り待ち登録できません。',
+      };
+    }
+
+    if (deliveryStatus === DELIVERY.pickupWaiting) {
+      return {
+        ok: true,
+        alreadyDone: true,
+        code: 'already_waiting',
+        reason: '既に引き取り待ちです。',
+      };
+    }
+
+    if (!isStoreCustomerCode(customerCode)) {
+      return {
+        ok: false,
+        code: 'not_store_customer',
+        reason: 'A550（店舗）の商品のみ登録できます。',
+      };
+    }
+
+    if (isCancelledOrder(orderRecord, fieldMap)) {
+      return {
+        ok: false,
+        code: 'cancelled',
+        reason: '取消の受注は登録できません。',
+      };
+    }
+
+    if (processStatus !== PROCESS_DONE) {
+      return {
+        ok: false,
+        code: 'process_not_done',
+        reason: '工程が完了していないため登録できません。',
+      };
+    }
+
+    if (locationStatus !== LOCATION_STORE) {
+      return {
+        ok: false,
+        code: 'not_at_store',
+        reason: '現物が店舗にないため登録できません。',
+      };
+    }
+
+    const pcm = evaluatePcmGuard(personalCustomerId, opts.expectedPersonalCustomerId);
+    if (!pcm.ok) {
+      return pcm;
+    }
+
+    return { ok: true };
+  };
+
+  /**
    * @returns {{ ok: boolean, reason?: string, code?: string, alreadyDone?: boolean }}
    */
   const evaluatePickupGate = (orderRecord, options) => {
     const opts = options || {};
-    const fieldMap = opts.fields || {
-      customerCode: 'customer_code',
-      processStatus: 'process_status',
-      locationStatus: 'location_status',
-      deliveryStatus: 'delivery_status',
-      deliveryNo: 'delivery_no',
-      personalCustomerId: 'personal_customer_id',
-      manageNo: 'manage_no',
-      storePaymentStatus: 'store_payment_status',
-    };
+    const fieldMap = defaultOrderFieldMap(opts);
+    const requireDeliveryNo = opts.requireDeliveryNo !== false;
 
     const customerCode = readValue(orderRecord, fieldMap.customerCode);
     const processStatus = readValue(orderRecord, fieldMap.processStatus);
@@ -192,6 +303,14 @@
       };
     }
 
+    if (isCancelledOrder(orderRecord, fieldMap)) {
+      return {
+        ok: false,
+        code: 'cancelled',
+        reason: '取消の受注は引き取りできません。',
+      };
+    }
+
     if (processStatus !== PROCESS_DONE) {
       return {
         ok: false,
@@ -208,7 +327,7 @@
       };
     }
 
-    if (!deliveryNo) {
+    if (requireDeliveryNo && !deliveryNo) {
       return {
         ok: false,
         code: 'no_delivery_no',
@@ -224,22 +343,9 @@
       };
     }
 
-    const expectedPcm = norm(opts.expectedPersonalCustomerId);
-    if (expectedPcm) {
-      if (!personalCustomerId) {
-        return {
-          ok: false,
-          code: 'missing_pcm',
-          reason: '個人顧客IDがありません。',
-        };
-      }
-      if (personalCustomerId !== expectedPcm) {
-        return {
-          ok: false,
-          code: 'pcm_mismatch',
-          reason: '別のお客様の商品が混在しています。',
-        };
-      }
+    const pcm = evaluatePcmGuard(personalCustomerId, opts.expectedPersonalCustomerId);
+    if (!pcm.ok) {
+      return pcm;
     }
 
     if (opts.requirePaid !== false) {
@@ -284,14 +390,8 @@
    */
   const listMissingPickupConditions = (orderRecord, options) => {
     const opts = options || {};
-    const fieldMap = opts.fields || {
-      customerCode: 'customer_code',
-      processStatus: 'process_status',
-      locationStatus: 'location_status',
-      deliveryStatus: 'delivery_status',
-      deliveryNo: 'delivery_no',
-      personalCustomerId: 'personal_customer_id',
-    };
+    const fieldMap = defaultOrderFieldMap(opts);
+    const requireDeliveryNo = opts.requireDeliveryNo !== false;
     const deliveryStatus = readValue(orderRecord, fieldMap.deliveryStatus);
     if (deliveryStatus === DELIVERY.done) {
       return [];
@@ -301,13 +401,16 @@
     if (!isStoreCustomerCode(readValue(orderRecord, fieldMap.customerCode))) {
       missing.push('A550（店舗）の商品であること');
     }
+    if (isCancelledOrder(orderRecord, fieldMap)) {
+      missing.push('取消でないこと');
+    }
     if (readValue(orderRecord, fieldMap.processStatus) !== PROCESS_DONE) {
       missing.push('工程の完了');
     }
     if (readValue(orderRecord, fieldMap.locationStatus) !== LOCATION_STORE) {
       missing.push('店舗への到着');
     }
-    if (!readValue(orderRecord, fieldMap.deliveryNo)) {
+    if (requireDeliveryNo && !readValue(orderRecord, fieldMap.deliveryNo)) {
       missing.push('納品書番号');
     }
     if (!isPickupEligibleDeliveryStatus(deliveryStatus, opts)) {
@@ -370,6 +473,7 @@
     STORE_CUSTOMER_CODE: STORE_CUSTOMER_CODE,
     PROCESS_DONE: PROCESS_DONE,
     LOCATION_STORE: LOCATION_STORE,
+    AGGREGATION_CANCELLED: AGGREGATION_CANCELLED,
     DELIVERY: DELIVERY,
     ACCEPT_LEGACY_WAITING: ACCEPT_LEGACY_WAITING,
     norm: norm,
@@ -381,6 +485,8 @@
     resolveStoreDeliveryStatusAfterSlip: resolveStoreDeliveryStatusAfterSlip,
     resolveInboundDeliveryStatusPatch: resolveInboundDeliveryStatusPatch,
     buildPickupPutRecord: buildPickupPutRecord,
+    buildWaitingRegisterPutRecord: buildWaitingRegisterPutRecord,
+    evaluateWaitingRegisterGate: evaluateWaitingRegisterGate,
     evaluatePickupGate: evaluatePickupGate,
     listMissingPickupConditions: listMissingPickupConditions,
     formatPickupReadMessage: formatPickupReadMessage,

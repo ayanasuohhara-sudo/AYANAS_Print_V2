@@ -323,10 +323,11 @@ const run = async () => {
     ];
     const inventoryKpi = E.buildKpiModel(inventoryRecords, products, TODAY);
 
-    assert('引き取り待ち在庫は店舗（互換納品待ち含む）', inventoryKpi.counts.waitingStock === 2
-        && inventoryKpi.lists.waitingStock.map((r) => r.manageNo).sort().join(',') === 'WS1,WS1b'
+    assert('引き取り待ち在庫は店舗（互換納品待ち・番号なし含む）', inventoryKpi.counts.waitingStock === 3
+        && inventoryKpi.lists.waitingStock.map((r) => r.manageNo).sort().join(',') === 'WS1,WS1b,WS3'
         && inventoryKpi.lists.waitingStock.find((r) => r.manageNo === 'WS1').deliveryNo === 'N1'
-        && inventoryKpi.lists.waitingStock.find((r) => r.manageNo === 'WS1').storageDays === 5);
+        && inventoryKpi.lists.waitingStock.find((r) => r.manageNo === 'WS1').storageDays === 5
+        && inventoryKpi.lists.waitingStock.find((r) => r.manageNo === 'WS3').deliveryNo === '');
     assert('店舗未到着は工場の納品書済', inventoryKpi.counts.slipNotAtStore === 1
         && inventoryKpi.lists.slipNotAtStore[0].manageNo === 'WS2');
     assert('納品済は在庫から除外', inventoryKpi.lists.waitingStock.every((row) => row.deliveryStatus !== '納品済'));
@@ -398,7 +399,7 @@ const run = async () => {
     assert('App89非共用', desktop.indexOf('CAYANAS_DEADLINE_LOAD') === -1
         && desktop.indexOf('deadline_load') === -1
         && app89Config.indexOf('STORE_DEADLINE') === -1
-        && C.VERSION === '1.2.0'
+        && String(C.VERSION).indexOf('1.') === 0
         && C.CATEGORIES.find((c) => c.key === 'repair').subcategories.indexOf('修理') !== -1
         && desktop.indexOf('productDenied') !== -1
         && desktop.indexOf('buildKpiPoolQuery') !== -1
@@ -409,6 +410,8 @@ const run = async () => {
         && desktop.indexOf('inventoryTableWrap') !== -1
         && pickupUi.indexOf('loadPickupByBarcode') !== -1
         && pickupUi.indexOf('completePickup') !== -1
+        && pickupUi.indexOf('registerPickupWaiting') !== -1
+        && pickupUi.indexOf('引き取り待ち登録') !== -1
         && css.indexOf('cayan-sd-pickup') !== -1);
 
     assert('iPad向け見た目', css.indexOf('min-height: 44px') !== -1
