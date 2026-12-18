@@ -1,0 +1,118 @@
+{
+  "imported": true,
+  "results": [
+    {
+      "record": "796",
+      "reportType": "delivery",
+      "button": "納品書印刷",
+      "shot": "print-v162-app19-796-delivery.png",
+      "expect": {
+        "count": "6",
+        "exclusive": "20,500",
+        "tax": "2,050",
+        "total": "22,550"
+      },
+      "version": "162",
+      "printed": {
+        "label": "納品数",
+        "count": "6",
+        "exclusive": "20,500",
+        "tax": "2,050",
+        "total": "22,550",
+        "footerWidth": 450,
+        "right5Width": 449,
+        "widthDiff": 1,
+        "rightDiff": 0,
+        "thFont": "14.6667px",
+        "tdFont": "14.6667px",
+        "h1": "納品書"
+      },
+      "ok": true
+    },
+    {
+      "record": "796",
+      "reportType": "store_delivery",
+      "button": "店舗納品書",
+      "shot": "print-v162-app19-796-store-delivery.png",
+      "expect": {
+        "count": "6",
+        "exclusive": "20,500",
+        "tax": "2,050",
+        "total": "22,550"
+      },
+      "version": "162",
+      "printed": {
+        "label": "納品数",
+        "count": "6",
+        "exclusive": "20,500",
+        "tax": "2,050",
+        "total": "22,550",
+        "footerWidth": 450,
+        "right5Width": 449,
+        "widthDiff": 1,
+        "rightDiff": 0,
+        "thFont": "14.6667px",
+        "tdFont": "14.6667px",
+        "h1": "納品書"
+      },
+      "ok": true
+    },
+    {
+      "record": "815",
+      "reportType": "delivery",
+      "button": "納品書印刷",
+      "shot": "print-v162-app19-815-delivery.png",
+      "expect": {
+        "count": "2",
+        "exclusive": "40,000",
+        "tax": "4,000",
+        "total": "44,000"
+      },
+      "version": "162",
+      "printed": {
+        "label": "納品数",
+        "count": "2",
+        "exclusive": "40,000",
+        "tax": "4,000",
+        "total": "44,000",
+        "footerWidth": 450,
+        "right5Width": 449,
+        "widthDiff": 1,
+        "rightDiff": 0,
+        "thFont": "14.6667px",
+        "tdFont": "14.6667px",
+        "h1": "納品書"
+      },
+      "ok": true
+    },
+    {
+      "record": "815",
+      "reportType": "store_delivery",
+      "button": "店舗納品書",
+      "shot": "print-v162-app19-815-store-delivery.png",
+      "expect": {
+        "count": "2",
+        "exclusive": "40,000",
+        "tax": "4,000",
+        "total": "44,000"
+      },
+      "version": "162",
+      "printed": {
+        "label": "納品数",
+        "count": "2",
+        "exclusive": "40,000",
+        "tax": "4,000",
+        "total": "44,000",
+        "footerWidth": 450,
+        "right5Width": 449,
+        "widthDiff": 1,
+        "rightDiff": 0,
+        "thFont": "14.6667px",
+        "tdFont": "14.6667px",
+        "h1": "納品書"
+      },
+      "ok": true
+    }
+  ],
+  "ok": true
+}

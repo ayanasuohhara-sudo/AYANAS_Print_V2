@@ -282,6 +282,10 @@
             classes.push('report-invoice--window-envelope');
         }
 
+        if (layout.recipientMode === 'general') {
+            classes.push(`${classes[0]}--general-recipient`);
+        }
+
         return classes.join(' ');
 
     };
@@ -496,11 +500,11 @@ ${bodyInner}
         barcodeField: 'manage_no',
         pageClass: 'report-delivery',
         header: {
-            displayTitle: '納 品 書',
+            displayTitle: '納品書',
             showBarcode: true,
             meta: [
-                { label: '納品番号', field: 'manage_no' },
-                { label: '納品日', field: 'deadline', format: 'date' },
+                { label: '納品番号', field: 'delivery_no' },
+                { label: '納品日', field: 'delivery_date', format: 'date' },
             ],
         },
         company: {
@@ -515,8 +519,8 @@ ${bodyInner}
                 rowClass: 'detail-row detail-row--primary',
                 headClass: 'detail-head detail-head--primary',
                 columns: [
-                    { field: 'manage_no', title: '管理番号', source: 'header', width: 80 },
-                    { field: 'client_name', title: 'お客様名', source: 'header', width: 140 },
+                    { field: 'manage_no', title: '管理番号', source: 'detail', width: 80 },
+                    { field: 'client_name', title: 'お客様名', source: 'detail', width: 140 },
                     { field: 'item_name', title: '加工内容', source: 'detail', width: 140 },
                     { field: 'unit_price', title: '単価', source: 'detail', width: 80, format: 'money', className: 'num' },
                     { field: 'qty', title: '数量', source: 'detail', width: 60, className: 'num' },
@@ -527,17 +531,17 @@ ${bodyInner}
                 rowClass: 'detail-row detail-row--secondary',
                 headClass: 'detail-head detail-head--secondary',
                 columns: [
-                    { field: 'kimono_type', title: '着物種類', source: 'header', width: 80 },
-                    { field: 'kimono_spec', title: '仕様', source: 'header', width: 80 },
+                    { field: 'kimono_type', title: '着物種類', source: 'detail', width: 80 },
+                    { field: 'kimono_spec', title: '仕様', source: 'detail', width: 80 },
                     { field: 'item_code', title: '商品コード', source: 'detail', width: 80 },
-                    { field: 'slip_no', title: '得意先伝票番号', source: 'header', width: 80 },
-                    { field: 'in_charge', title: '担当者', source: 'header', width: 80, colspan: 2 },
+                    { field: 'slip_no', title: '得意先伝票番号', source: 'detail', width: 80 },
+                    { field: 'in_charge', title: '担当者', source: 'detail', width: 80, colspan: 2 },
                 ],
             },
         ],
         detailTable: {
             tableClass: 'delivery-detail-table',
-            emptyColspan: 6,
+            emptyColspan: 7,
             emptyMessage: '明細はありません',
         },
         summary: {
@@ -626,6 +630,29 @@ ${bodyInner}
             }
 
             return pages;
+
+        },
+
+        /** 同一 manage_no は帳票全体で先頭行のみ表示 */
+        annotateManageNoVisibility(details) {
+
+            let previousManageNo = null;
+
+            return (Array.isArray(details) ? details : []).map((detail) => {
+
+                const manageNo = String(detail?.manage_no ?? '').trim();
+                const showManageNo = manageNo !== '' && manageNo !== previousManageNo;
+
+                if (manageNo !== '') {
+                    previousManageNo = manageNo;
+                }
+
+                return {
+                    ...detail,
+                    _showManageNo: showManageNo,
+                };
+
+            });
 
         },
 

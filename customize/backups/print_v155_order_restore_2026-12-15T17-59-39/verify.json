@@ -1,0 +1,61 @@
+{
+  "at": "2026-12-15T18:00:13.732Z",
+  "work": "/agent/repos/AYANAS_Print_V2/customize/backups/print_v155_order_restore_2026-12-15T17-59-39",
+  "importVerify": {
+    "has155": true,
+    "samples": [
+      "AYANAS Print",
+      "AYANAS Print Plugin V155 (restore order prints + delivery invoice layout)"
+    ],
+    "versions": [
+      "Version: 155",
+      "Version: 725",
+      "Version: 3",
+      "Version: 3",
+      "Version: 2",
+      "Version: 1",
+      "Version: 1",
+      "Version: 1"
+    ]
+  },
+  "status": {
+    "appHasPrint": true,
+    "appPlugins": [
+      {
+        "enabled": true,
+        "id": "pblhdbfbejjlplejiiihlnabolagcfhh",
+        "name": "AYANAS Print"
+      },
+      {
+        "enabled": true,
+        "id": "oajlgmmcihjikhogpnjkmpmckdblbipm",
+        "name": "AYANAS Invoice"
+      }
+    ],
+    "pluginVersion": "155",
+    "pluginName": "AYANAS Print",
+    "pluginDescription": "AYANAS Print Plugin V155 (restore order prints + delivery invoice layout)"
+  },
+  "latest": {
+    "id": "821",
+    "delivery_no": "N20261216-821",
+    "delivery_date": "2026-12-16",
+    "customer_name": "MORIO"
+  },
+  "verify": {
+    "buttons": [
+      "一般客 請求書発行",
+      "納品書印刷",
+      "一般客 納品書",
+      "松葉店用 納品書"
+    ],
+    "hasPrintButton": true,
+    "renderError": null,
+    "hasTitle": true,
+    "noOldTitle": true,
+    "hasCols": true,
+    "hasBank": true,
+    "bodyClass": false
+  },
+  "ok": true
+}

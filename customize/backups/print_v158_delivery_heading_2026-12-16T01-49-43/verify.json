@@ -1,0 +1,23 @@
+{
+  "at": "2026-12-16T01:54:00.000Z",
+  "pluginVersion": "158",
+  "pluginDescription": "AYANAS Print Plugin V158 (restore delivery heading)",
+  "app19": "815",
+  "delivery": {
+    "h1": "納品書",
+    "hasGoSeikyu": false,
+    "pairRows": true,
+    "cols": ["管理番号", "お客様名", "加工内容", "伝票番号 / 係", "単価", "数量", "金額"]
+  },
+  "storeDelivery": {
+    "h1": "納品書",
+    "hasGoSeikyu": false,
+    "pairRows": true,
+    "cols": ["管理番号", "お客様名", "加工内容", "伝票番号 / 係", "単価", "数量", "金額"]
+  },
+  "app16": {
+    "record": "4396",
+    "buttons": ["店舗受注表", "受注明細表", "海外用受注表"]
+  },
+  "ok": true
+}

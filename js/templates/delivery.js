@@ -6,6 +6,7 @@
      * templates/delivery.js
      *
      * 納品書の HTML 文字列を生成する（納品管理アプリ App ID: 19 向け）。
+     * 見出しは「納品書」。明細は従来の 2 段組。会社印は印刷しない。
      */
 
     const DETAIL_COLUMN_COUNT = 7;
@@ -35,7 +36,7 @@
 
     };
 
-    const formatCustomerName = (name) => `${String(name ?? '').trim()}様`;
+    const formatCustomerName = (name) => `${String(name ?? '').trim()} 様`;
 
     const formatKimonoSubHtml = (type, spec) => {
 
@@ -111,8 +112,10 @@
             return buildEmptyDetailPairHtml();
         }
 
+        const manageNoText = detail._showManageNo ? detail.manage_no : '';
+
         return `<tr class="detail-row detail-row--primary">`
-            + `<td class="detail-cell--merged" rowspan="2">${esc(detail.manage_no)}</td>`
+            + `<td class="detail-cell--merged" rowspan="2">${esc(manageNoText)}</td>`
             + `<td class="detail-cell--merged" rowspan="2">${esc(detail.client_name)}</td>`
             + `<td class="detail-cell--stack">${esc(detail.item_name)}</td>`
             + `<td class="detail-cell--stack">${esc(detail.slip_no)}</td>`
@@ -170,25 +173,28 @@ ${buildDetailRowsHtml(details)}
             Format.formatNumber = Format.formatMoney;
         }
 
-        const subtotal = summary.totalAmount ?? 0;
-        const tax = Math.round(subtotal * 0.10);
-        const total = subtotal + tax;
+        const deliveryCount = summary.totalCount ?? summary.count ?? 0;
+        const subtotal = summary.totalAmount ?? summary.subtotal ?? summary.exclusive ?? 0;
+        const tax = summary.tax ?? Math.round(subtotal * 0.10);
+        const total = summary.total ?? (subtotal + tax);
 
         return `
 <footer class="delivery-footer delivery-footer--totals">
-    <table class="delivery-summary delivery-summary--totals">
-        <tbody>
+    <table class="delivery-summary delivery-summary--horizontal">
+        <thead>
             <tr>
+                <th>納品数</th>
                 <th>税抜合計</th>
-                <td>${esc(Format.formatNumber(subtotal))}</td>
-            </tr>
-            <tr>
                 <th>消費税（10％）</th>
-                <td>${esc(Format.formatNumber(tax))}</td>
-            </tr>
-            <tr class="delivery-summary__total">
                 <th>税込合計</th>
-                <td>${esc(Format.formatNumber(total))}</td>
+            </tr>
+        </thead>
+        <tbody>
+            <tr class="delivery-summary__values">
+                <td class="delivery-summary__count">${esc(String(deliveryCount))}</td>
+                <td>${esc(Format.formatNumber(subtotal))}</td>
+                <td>${esc(Format.formatNumber(tax))}</td>
+                <td class="delivery-summary__total-value">${esc(Format.formatNumber(total))}</td>
             </tr>
         </tbody>
     </table>
@@ -204,17 +210,26 @@ ${buildDetailRowsHtml(details)}
 
         Validation.assertDetailReportData(data);
 
-        const { header, details, summary } = data;
+        const { header, summary } = data;
+        const details = Core.Report.annotateManageNoVisibility(data.details);
+        const uniqueManageNos = new Set(
+            (Array.isArray(data.details) ? data.details : [])
+                .map((detail) => String(detail?.manage_no ?? '').trim())
+                .filter(Boolean)
+        );
+        const summaryWithCount = Object.assign({}, summary, {
+            totalCount: uniqueManageNos.size || summary.totalCount || summary.count || 0,
+        });
         const detailPages = Core.Report.buildDetailPages(details, DETAILS_PER_PAGE);
         const totalPages = detailPages.length;
         const pagesHtml = detailPages.map((pageDetails, index) => (
             `<div class="page">${buildPageHtml(
                 header,
                 pageDetails,
-                summary,
+                summaryWithCount,
                 layout,
                 {
-                    showSummary: index === 0,
+                    showSummary: index === totalPages - 1,
                     pageNumber: index + 1,
                     totalPages,
                 }

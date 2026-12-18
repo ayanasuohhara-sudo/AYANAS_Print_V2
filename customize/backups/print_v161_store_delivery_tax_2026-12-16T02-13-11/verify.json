@@ -1,0 +1,91 @@
+{
+  "imported": true,
+  "results": [
+    {
+      "record": "796",
+      "reportType": "delivery",
+      "button": "納品書印刷",
+      "shot": "print-v161-app19-796-delivery.png",
+      "expect": {
+        "count": "6",
+        "exclusive": "20,500",
+        "tax": "2,050",
+        "total": "22,550"
+      },
+      "version": "161",
+      "printed": {
+        "count": "6",
+        "exclusive": "20,500",
+        "tax": "2,050",
+        "total": "22,550",
+        "manage": [
+          "120926257",
+          "",
+          "120926259",
+          "120926260",
+          "120926261",
+          "120926262",
+          "120926263"
+        ],
+        "h1": "納品書"
+      },
+      "ok": true
+    },
+    {
+      "record": "796",
+      "reportType": "store_delivery",
+      "button": "店舗納品書",
+      "shot": "print-v161-app19-796-store-delivery.png",
+      "expect": {
+        "count": "6",
+        "exclusive": "20,500",
+        "tax": "2,050",
+        "total": "22,550"
+      },
+      "version": "161",
+      "printed": {
+        "count": "6",
+        "exclusive": "20,500",
+        "tax": "2,050",
+        "total": "22,550",
+        "manage": [
+          "120926257",
+          "",
+          "120926259",
+          "120926260",
+          "120926261",
+          "120926262",
+          "120926263"
+        ],
+        "h1": "納品書"
+      },
+      "ok": true
+    },
+    {
+      "record": "815",
+      "reportType": "store_delivery",
+      "button": "店舗納品書",
+      "shot": "print-v161-app19-815-store-delivery.png",
+      "expect": {
+        "count": "2",
+        "exclusive": "40,000",
+        "tax": "4,000",
+        "total": "44,000"
+      },
+      "version": "161",
+      "printed": {
+        "count": "2",
+        "exclusive": "40,000",
+        "tax": "4,000",
+        "total": "44,000",
+        "manage": [
+          "110326507",
+          "110326508"
+        ],
+        "h1": "納品書"
+      },
+      "ok": true
+    }
+  ],
+  "ok": true
+}
