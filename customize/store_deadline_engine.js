@@ -267,7 +267,8 @@
 
     /**
      * 引き取り待ち在庫（店舗現物）:
-     * 完了 ∧ 店舗 ∧ (引き取り待ち|納品待ち互換) ∧ delivery_no 非空 ∧ 未取消
+     * 完了 ∧ 店舗 ∧ (引き取り待ち|納品待ち互換) ∧ 未取消
+     * delivery_no は任意（無伝票の引き取り待ちも表示）
      */
     const isWaitingStockAtStore = (record) => (
         isStoreCustomer(record)
@@ -275,7 +276,6 @@
         && readValue(record, cfg().FIELDS.processStatus) === cfg().PROCESS_DONE
         && readValue(record, cfg().FIELDS.locationStatus) === cfg().LOCATION_STORE
         && isPickupWaitingStatus(readValue(record, cfg().FIELDS.deliveryStatus))
-        && hasDeliveryNo(record)
         && !isDelivered(record)
     );
 

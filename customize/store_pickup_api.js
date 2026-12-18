@@ -5,6 +5,7 @@
    * 店舗引き取り API（App92 / App97 共用）
    * 入金登録は行わない。支払ゲートは App16 store_payment_status を正本とする。
    * App97 残高は参考表示のみ（通常運用では新規登録不要）。
+   * App92 は requireDeliveryNo:false（納品書なし可）。App97 呼び出しは既定 true のまま。
    */
 
   const pickup = () => {
@@ -59,8 +60,14 @@
       F.deliveryNo,
       F.deliveryDate,
       F.storePaymentStatus || 'store_payment_status',
+      F.aggregationStatus || 'aggregation_status',
     ];
   };
+
+  /** App92 無伝票経路。App97 から completePickup を呼ぶ場合は上書きしない。 */
+  const app92PickupGateOptions = (extra) => Object.assign({
+    requireDeliveryNo: false,
+  }, extra || {});
 
   const fetchOrderByManageNo = async (manageNo) => {
     const C = paymentCfg();
@@ -149,13 +156,14 @@
     } catch (err) {
       balance = null;
     }
-    // 物流条件のみ（入金は完了時にスマレジ確認／管理者例外で満たす）
-    const logisticsGate = P.evaluatePickupGate(order, {
+    // App92 物流条件（納品書番号不要）。入金は完了時にスマレジ確認／管理者例外で満たす
+    const logisticsGate = P.evaluatePickupGate(order, app92PickupGateOptions({
       paymentStatus: paymentStatus,
       balanceInfo: balance,
       requirePaid: false,
       unpaidHandoverApproved: false,
-    });
+    }));
+    const waitingGate = P.evaluateWaitingRegisterGate(order, {});
     const paid = Status && typeof Status.isFullyPaid === 'function'
       ? Status.isFullyPaid(paymentStatus)
       : (paymentStatus === '入金済み' || paymentStatus === '入金済');
@@ -166,6 +174,7 @@
     const kimonoType = E.readValue(order, F.kimonoType);
     const kimonoSpec = F.kimonoSpec ? E.readValue(order, F.kimonoSpec) : '';
     const productName = [kimonoType, kimonoSpec].filter(Boolean).join('　');
+    const missingOpts = app92PickupGateOptions();
     return {
       orderRecordId: String((order.$id && order.$id.value) || ''),
       revision: String((order.$revision && order.$revision.value) || ''),
@@ -187,10 +196,18 @@
       paid: paid,
       needsSmaregiConfirm: !!needsSmaregiConfirm,
       pickupGate: logisticsGate,
-      missingConditions: P.listMissingPickupConditions(order),
-      readMessage: P.formatPickupReadMessage(E.readValue(order, F.manageNo), order),
+      waitingRegisterGate: waitingGate,
+      missingConditions: P.listMissingPickupConditions(order, missingOpts),
+      readMessage: P.formatPickupReadMessage(
+        E.readValue(order, F.manageNo),
+        order,
+        missingOpts
+      ),
       // 物流OKなら完了ボタン可（未入金は完了時ダイアログ）。入金状況は自動変更しない
       canComplete: !!(logisticsGate.ok && !logisticsGate.alreadyDone),
+      // 未納品済で条件を満たせば登録可。既に引き取り待ちもカート可（PUT は no-op）
+      canRegisterWaiting: !!(waitingGate.ok),
+      alreadyWaiting: !!(waitingGate.alreadyDone),
       guideToApp97: false,
       guideToStatusUpdate: false,
       guideSmaregiConfirm: !!needsSmaregiConfirm,
@@ -212,7 +229,7 @@
       const P = pickup();
       return {
         ok: false,
-        error: P.formatPickupReadMessage(found.manageNo, order)
+        error: P.formatPickupReadMessage(found.manageNo, order, app92PickupGateOptions())
           || 'この受注に個人顧客IDがありません。PCM 連携後に引き取りしてください。',
         orders: found.orders,
       };
@@ -267,10 +284,12 @@
       balance = null;
     }
 
+    // requireDeliveryNo 未指定時は共有既定 true（App97 互換）。App92 UI は false を渡す。
     const gate = P.evaluatePickupGate(order, {
       paymentStatus: paymentStatus,
       balanceInfo: balance,
       requirePaid: opts.requirePaid !== false,
+      requireDeliveryNo: opts.requireDeliveryNo,
       unpaidHandoverApproved: !!opts.unpaidHandoverApproved,
       smaregiResidualConfirmed: !!opts.smaregiResidualConfirmed,
       expectedPersonalCustomerId: opts.expectedPersonalCustomerId || '',
@@ -325,11 +344,63 @@
     };
   };
 
+  /**
+   * 引き取り待ち登録。delivery_status=引き取り待ち のみ。delivery_no 不要。
+   */
+  const registerPickupWaiting = async (orderRecordId, options) => {
+    const P = pickup();
+    const C = paymentCfg();
+    const opts = options || {};
+    const id = String(orderRecordId ?? '').trim();
+    if (!id) {
+      return { ok: false, error: '受注IDが必要です。' };
+    }
+
+    const got = await api('/k/v1/record.json', 'GET', { app: C.ORDER_APP_ID, id: id });
+    const order = got.record;
+
+    const gate = P.evaluateWaitingRegisterGate(order, {
+      expectedPersonalCustomerId: opts.expectedPersonalCustomerId || '',
+    });
+
+    if (gate.alreadyDone) {
+      return { ok: true, alreadyDone: true };
+    }
+
+    if (!gate.ok) {
+      return { ok: false, error: gate.reason, code: gate.code };
+    }
+
+    const putRecord = P.buildWaitingRegisterPutRecord();
+    const revision = order.$revision && order.$revision.value;
+
+    try {
+      await api('/k/v1/record.json', 'PUT', {
+        app: C.ORDER_APP_ID,
+        id: id,
+        record: putRecord,
+        revision: revision,
+      });
+    } catch (err) {
+      const again = await api('/k/v1/record.json', 'GET', { app: C.ORDER_APP_ID, id: id });
+      const againGate = P.evaluateWaitingRegisterGate(again.record, {
+        expectedPersonalCustomerId: opts.expectedPersonalCustomerId || '',
+      });
+      if (againGate.alreadyDone) {
+        return { ok: true, alreadyDone: true };
+      }
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+
+    return { ok: true, deliveryStatus: P.DELIVERY.pickupWaiting };
+  };
+
   window.CAYANAS_StorePickup_Api = {
     fetchOrderByManageNo: fetchOrderByManageNo,
     fetchPaymentsByCustomer: fetchPaymentsByCustomer,
     loadPickupByBarcode: loadPickupByBarcode,
     buildPickupCandidate: buildPickupCandidate,
     completePickup: completePickup,
+    registerPickupWaiting: registerPickupWaiting,
   };
 }());

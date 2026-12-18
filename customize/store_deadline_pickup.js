@@ -95,6 +95,10 @@
     const canComplete = items.length > 0
       && items.every((row) => row.canComplete)
       && !state.busy;
+    const canRegisterWaiting = items.length > 0
+      && items.every((row) => row.canRegisterWaiting)
+      && items.some((row) => !row.alreadyWaiting)
+      && !state.busy;
 
     const rows = items.length === 0
       ? '<tr><td colspan="8">（未読取）</td></tr>'
@@ -152,6 +156,8 @@
       + '<th>加工内容</th><th>入金状況</th><th>参考残額</th><th></th>'
       + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
       + '<div class="cayan-sd-pickup__actions">'
+      + '<button type="button" class="cayan-sd-btn" id="cayan-sd-pickup-waiting"'
+      + (canRegisterWaiting ? '' : ' disabled') + '>引き取り待ち登録</button>'
       + '<button type="button" class="cayan-sd-btn is-primary" id="cayan-sd-pickup-complete"'
       + (canComplete ? '' : ' disabled') + '>引き取り完了</button>'
       + '<span class="cayan-sd-pickup__count">' + items.length + ' 件</span>'
@@ -284,6 +290,98 @@
     return items.length + ' 件を引き取り完了（納品済）にします。よろしいですか？';
   };
 
+  const reloadWaitingStock = () => {
+    if (window.CAYANAS_StoreDeadlineDesktop
+      && typeof window.CAYANAS_StoreDeadlineDesktop.reloadCurrent === 'function') {
+      window.CAYANAS_StoreDeadlineDesktop.reloadCurrent({ preferKpi: 'waitingStock' });
+    }
+  };
+
+  const registerWaiting = async () => {
+    if (!hasDeps() || state.busy) {
+      return;
+    }
+    const items = state.cart.items.slice();
+    if (!items.length) {
+      setMessage(cfg().MESSAGES.pickupEmpty, true);
+      paint();
+      return;
+    }
+    if (items.some((row) => !row.canRegisterWaiting)) {
+      const blocked = items.find((row) => !row.canRegisterWaiting);
+      setMessage(
+        (blocked.waitingRegisterGate && blocked.waitingRegisterGate.reason)
+          || cfg().MESSAGES.pickupWaitingRegisterBlocked,
+        true
+      );
+      paint();
+      return;
+    }
+    const pending = items.filter((row) => !row.alreadyWaiting);
+    if (!pending.length) {
+      setMessage('選択中の商品は既に引き取り待ちです。', false);
+      paint();
+      return;
+    }
+    if (!window.confirm(
+      pending.length + (cfg().MESSAGES.pickupWaitingRegisterConfirm || '件を引き取り待ちに登録します。よろしいですか？')
+    )) {
+      setMessage('引き取り待ち登録をキャンセルしました。', true);
+      paint();
+      return;
+    }
+
+    state.busy = true;
+    setMessage('更新中…', false);
+    paint();
+
+    const Api = window.CAYANAS_StorePickup_Api;
+    const errors = [];
+    let okCount = 0;
+
+    for (let i = 0; i < pending.length; i += 1) {
+      const row = pending[i];
+      try {
+        const result = await Api.registerPickupWaiting(row.orderRecordId, {
+          expectedPersonalCustomerId: state.personalCustomerId,
+        });
+        if (!result.ok) {
+          errors.push(row.manageNo + ': ' + (result.error || '失敗'));
+        } else {
+          okCount += 1;
+          row.deliveryStatus = '引き取り待ち';
+          row.alreadyWaiting = true;
+          row.canRegisterWaiting = true;
+        }
+      } catch (err) {
+        errors.push(row.manageNo + ': ' + (err && err.message ? err.message : String(err)));
+      }
+    }
+
+    // 登録後は物流ゲートを再評価できるようカートをクリアし、在庫を再読込
+    state.busy = false;
+    if (errors.length) {
+      setMessage(
+        '登録 ' + okCount + ' 件。失敗:\n' + errors.join('\n'),
+        true
+      );
+    } else {
+      setMessage(
+        (cfg().MESSAGES.pickupWaitingRegistered || '引き取り待ちに登録しました。')
+          + '（' + okCount + ' 件）',
+        false
+      );
+      state.cart.items = [];
+      state.personalCustomerId = '';
+      state.clientName = '';
+    }
+    paint();
+    focusInput();
+    if (okCount > 0) {
+      reloadWaitingStock();
+    }
+  };
+
   const completePickup = async () => {
     if (!hasDeps() || state.busy) {
       return;
@@ -332,6 +430,7 @@
           unpaidHandoverApproved: false,
           smaregiResidualConfirmed: smaregiResidualConfirmed,
           expectedPersonalCustomerId: state.personalCustomerId,
+          requireDeliveryNo: false,
         });
         if (!result.ok) {
           errors.push(row.manageNo + ': ' + (result.error || '失敗'));
@@ -360,11 +459,8 @@
     }
     paint();
     focusInput();
-    // 引き取り待ち在庫 KPI を再読込
-    if (okCount > 0
-      && window.CAYANAS_StoreDeadlineDesktop
-      && typeof window.CAYANAS_StoreDeadlineDesktop.reloadCurrent === 'function') {
-      window.CAYANAS_StoreDeadlineDesktop.reloadCurrent({ preferKpi: 'waitingStock' });
+    if (okCount > 0) {
+      reloadWaitingStock();
     }
   };
 
@@ -372,6 +468,7 @@
     const input = panel.querySelector('#cayan-sd-pickup-input');
     const addBtn = panel.querySelector('#cayan-sd-pickup-add');
     const clearBtn = panel.querySelector('#cayan-sd-pickup-clear');
+    const waitingBtn = panel.querySelector('#cayan-sd-pickup-waiting');
     const completeBtn = panel.querySelector('#cayan-sd-pickup-complete');
 
     if (addBtn) {
@@ -379,6 +476,9 @@
     }
     if (clearBtn) {
       clearBtn.addEventListener('click', clearCart);
+    }
+    if (waitingBtn) {
+      waitingBtn.addEventListener('click', registerWaiting);
     }
     if (completeBtn) {
       completeBtn.addEventListener('click', completePickup);

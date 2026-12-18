@@ -83,7 +83,32 @@ assert('店舗完了は引き取り待ち put', (() => {
     && plan.record.delivery_status.value === '引き取り待ち';
 })());
 
-assert('納品済は skip', S.planStoreOrderSync(order({ delivery: '納品済', deliveryNo: 'OLD' }), '2026-11-01', 'N1').action === 'skip');
+assert('納品済で既存番号ありは skip（status 不変）', (() => {
+  const plan = S.planStoreOrderSync(
+    order({ delivery: '納品済', deliveryNo: 'OLD' }),
+    '2026-11-01',
+    'N1'
+  );
+  return plan.action === 'warn' && String(plan.reason).indexOf('different_delivery_no') === 0;
+})());
+assert('納品済で同一番号は skip', S.planStoreOrderSync(
+  order({ delivery: '納品済', deliveryNo: 'N1', deliveryDate: '2026-11-01' }),
+  '2026-11-01',
+  'N1'
+).action === 'skip');
+assert('納品済で番号空は番号のみ put', (() => {
+  const plan = S.planStoreOrderSync(
+    order({ delivery: '納品済', deliveryNo: '', deliveryDate: '' }),
+    '2026-11-01',
+    'N1'
+  );
+  return plan.action === 'put'
+    && plan.reason === 'fill_delivery_no_after_delivered'
+    && plan.targetStatus === '納品済'
+    && plan.record.delivery_no.value === 'N1'
+    && plan.record.delivery_date.value === '2026-11-01'
+    && plan.record.delivery_status === undefined;
+})());
 assert('別番号は warn', S.planStoreOrderSync(order({ delivery: '納品待ち', deliveryNo: 'OLD' }), '2026-11-01', 'N1').action === 'warn');
 assert('同一引き取り待ちは skip', S.planStoreOrderSync(
   order({ location: '店舗', delivery: '引き取り待ち', deliveryNo: 'N1', deliveryDate: '2026-11-01' }),

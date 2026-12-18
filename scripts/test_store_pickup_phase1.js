@@ -145,10 +145,22 @@ const reset = () => {
   remember(makeOrder({ delivery_no: { value: '' } }));
   {
     const loaded = await Api.loadPickupByBarcode('120126046');
-    assert('missing delivery number stays incomplete', loaded.ok === true && loaded.candidate.canComplete === false);
-    assert('missing delivery number reason', loaded.candidate.readMessage === '120126046: 不足している完了条件: 納品書番号');
-    const gate = P.evaluatePickupGate(ordersById.get('100'), { paymentStatus: '入金済み', requirePaid: false });
-    assert('missing delivery number still blocks gate', gate.ok === false && gate.code === 'no_delivery_no');
+    assert('missing delivery number can complete on App92', loaded.ok === true && loaded.candidate.canComplete === true);
+    assert('missing delivery number has no read gaps', loaded.candidate.readMessage === '');
+    assert('missing delivery number can register waiting', loaded.candidate.canRegisterWaiting === true
+      || loaded.candidate.alreadyWaiting === true);
+    const gateDefault = P.evaluatePickupGate(ordersById.get('100'), {
+      paymentStatus: '入金済み',
+      requirePaid: false,
+    });
+    assert('default gate still requires delivery_no', gateDefault.ok === false
+      && gateDefault.code === 'no_delivery_no');
+    const gateApp92 = P.evaluatePickupGate(ordersById.get('100'), {
+      paymentStatus: '入金済み',
+      requirePaid: false,
+      requireDeliveryNo: false,
+    });
+    assert('App92 gate allows empty delivery_no', gateApp92.ok === true);
   }
 
   reset();
@@ -179,8 +191,8 @@ const reset = () => {
     assert('missing pcm rejected', loaded.ok === false);
     assert('missing pcm reason', String(loaded.error).indexOf('個人顧客ID') !== -1);
     assert('missing pcm also lists other gaps', String(loaded.error).indexOf('工程の完了') !== -1
-      && String(loaded.error).indexOf('店舗への到着') !== -1
-      && String(loaded.error).indexOf('納品書番号') !== -1);
+      && String(loaded.error).indexOf('店舗への到着') !== -1);
+    assert('App92 gaps omit delivery_no', String(loaded.error).indexOf('納品書番号') === -1);
   }
 
   reset();
