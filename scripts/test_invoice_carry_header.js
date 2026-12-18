@@ -377,7 +377,11 @@ assert('取消 is not billed', !P.isBilledInvoiceStatus('取消'));
         { filename: 'invoice_balance_desktop.js' }
     );
     assert('InvoiceBalanceDesktop exported', !!balSandbox.InvoiceBalanceDesktop);
-    assert('balance desktop version 1.2.0', balSandbox.InvoiceBalanceDesktop.VERSION === '1.2.0');
+    assert('balance desktop version 1.2.1', balSandbox.InvoiceBalanceDesktop.VERSION === '1.2.1');
+    assert(
+        'balance desktop can build customer notice',
+        typeof balSandbox.InvoiceBalanceDesktop.buildCustomerBalanceNotice === 'function'
+    );
 }
 
 if (failed > 0) {

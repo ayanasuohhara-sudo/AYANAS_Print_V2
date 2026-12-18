@@ -554,6 +554,96 @@ CASES.forEach((item) => {
     );
 }
 
+{
+    const balSandbox = {
+        console, Number, String, Array, Object, Math, JSON, Date, Error, RegExp,
+        parseInt, parseFloat, isNaN, undefined, setTimeout, clearTimeout,
+    };
+    balSandbox.window = balSandbox;
+    balSandbox.document = {
+        getElementById: () => null,
+        createElement: () => ({ style: {}, addEventListener() {}, dataset: {} }),
+        addEventListener() {},
+        body: { appendChild() {} },
+    };
+    balSandbox.kintone = {
+        app: {
+            getId: () => 35,
+            record: {
+                get: () => ({ record: {} }),
+                set() {},
+                getSpaceElement: () => null,
+                getHeaderMenuSpaceElement: () => null,
+            },
+        },
+        events: { on() {} },
+        api: async () => ({ records: [] }),
+    };
+    balSandbox.kintone.api.url = (p) => p;
+    balSandbox.PaymentCreateV2 = P;
+    vm.runInNewContext(
+        fs.readFileSync(path.join(ROOT, 'customize/invoice_balance_desktop.js'), 'utf8'),
+        balSandbox,
+        { filename: 'invoice_balance_desktop.js' }
+    );
+
+    const b003Zero = {
+        invoice_no: field('2610-900'),
+        invoice_status: field('請求済'),
+        customer_code: field('B003'),
+        invoice_amount: field(0),
+        total: field(0),
+        carry_over: field(0),
+        payment_amount: field(0),
+        balance: field(0),
+        payment_status: field('入金済'),
+    };
+    const b003Notice = balSandbox.InvoiceBalanceDesktop.buildCustomerBalanceNotice(
+        b003Zero,
+        issuedOf('B003'),
+        paymentsOf('B003')
+    );
+    assert('B003 zero invoice billed amount stays 0', b003Notice.billedAmount === 0);
+    assert('B003 screen still shows unpaid 2610-025', b003Notice.unpaidTotal === 30800
+        && b003Notice.unpaid.some((row) => row.invoiceNo === '2610-025' && row.open === 30800));
+    assert('B003 screen shows unallocated payment', b003Notice.unallocated === 30800);
+    assert(
+        'B003 入金済 is not read as customer payoff',
+        b003Notice.text.includes('請求先全体の完済ではありません')
+            && b003Notice.text.includes('2610-025')
+            && b003Notice.text.includes('30,800円')
+    );
+    assert(
+        'B003 past unpaid is not added onto the new invoice number',
+        b003Notice.text.includes('重ねて加算しません')
+            && b003Notice.billedAmount === 0
+    );
+
+    const a318Zero = {
+        invoice_no: field('2611-900'),
+        invoice_status: field('未請求'),
+        customer_code: field('A318'),
+        invoice_amount: field(0),
+        total: field(0),
+        carry_over: field(387893),
+        payment_amount: field(0),
+        balance: field(387893),
+        payment_status: field('入金済'),
+    };
+    const a318Notice = balSandbox.InvoiceBalanceDesktop.buildCustomerBalanceNotice(
+        a318Zero,
+        issuedOf('A318'),
+        paymentsOf('A318')
+    );
+    assert('A318 zero-sales carry invoice billed amount is not 0', a318Notice.billedAmount === 387893);
+    assert(
+        'A318 notice separates monthly sales 0 from billed amount',
+        a318Notice.text.includes('当月税込売上 0円')
+            && a318Notice.text.includes('請求後残高 387,893円')
+    );
+    assert('A318 customer unpaid remains visible', a318Notice.unpaidTotal === 387893);
+}
+
 if (failed > 0) {
     console.error('\n' + failed + ' test(s) failed');
     process.exit(1);
