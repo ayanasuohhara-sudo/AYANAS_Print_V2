@@ -1,0 +1,106 @@
+{
+  "imported": true,
+  "results": [
+    {
+      "record": "796",
+      "reportType": "delivery",
+      "button": "納品書印刷",
+      "shot": "print-v163-app19-796-delivery.png",
+      "version": "163",
+      "printed": {
+        "h1Text": "納 品 書",
+        "customerText": "ayanasu 様",
+        "honorificOk": true,
+        "companyText": "株式会社ayanasu",
+        "fonts": {
+          "title": "29.3333px",
+          "customer": "21.3333px",
+          "company": "18.6667px",
+          "address": "12.6667px",
+          "contact": "12.6667px",
+          "metaDt": "13.3333px",
+          "metaDd": "14.6667px",
+          "doc": "12px"
+        },
+        "letterSpacing": "16.1333px"
+      },
+      "ok": true
+    },
+    {
+      "record": "796",
+      "reportType": "store_delivery",
+      "button": "店舗納品書",
+      "shot": "print-v163-app19-796-store-delivery.png",
+      "version": "163",
+      "printed": {
+        "h1Text": "納 品 書",
+        "customerText": "園城和子 様",
+        "honorificOk": true,
+        "companyText": "株式会社ayanasu",
+        "fonts": {
+          "title": "29.3333px",
+          "customer": "21.3333px",
+          "company": "18.6667px",
+          "address": "12.6667px",
+          "contact": "12.6667px",
+          "metaDt": "13.3333px",
+          "metaDd": "14.6667px",
+          "doc": "12px"
+        },
+        "letterSpacing": "16.1333px"
+      },
+      "ok": true
+    },
+    {
+      "record": "815",
+      "reportType": "delivery",
+      "button": "納品書印刷",
+      "shot": "print-v163-app19-815-delivery.png",
+      "version": "163",
+      "printed": {
+        "h1Text": "納 品 書",
+        "customerText": "ayanasu 様",
+        "honorificOk": true,
+        "companyText": "株式会社ayanasu",
+        "fonts": {
+          "title": "29.3333px",
+          "customer": "21.3333px",
+          "company": "18.6667px",
+          "address": "12.6667px",
+          "contact": "12.6667px",
+          "metaDt": "13.3333px",
+          "metaDd": "14.6667px",
+          "doc": "12px"
+        },
+        "letterSpacing": "16.1333px"
+      },
+      "ok": true
+    },
+    {
+      "record": "815",
+      "reportType": "store_delivery",
+      "button": "店舗納品書",
+      "shot": "print-v163-app19-815-store-delivery.png",
+      "version": "163",
+      "printed": {
+        "h1Text": "納 品 書",
+        "customerText": "木本晴子 様",
+        "honorificOk": true,
+        "companyText": "株式会社ayanasu",
+        "fonts": {
+          "title": "29.3333px",
+          "customer": "21.3333px",
+          "company": "18.6667px",
+          "address": "12.6667px",
+          "contact": "12.6667px",
+          "metaDt": "13.3333px",
+          "metaDd": "14.6667px",
+          "doc": "12px"
+        },
+        "letterSpacing": "16.1333px"
+      },
+      "ok": true
+    }
+  ],
+  "ok": true
+}
