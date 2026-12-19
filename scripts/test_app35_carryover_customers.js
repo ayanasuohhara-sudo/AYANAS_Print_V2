@@ -257,7 +257,7 @@ const CASES = [
     },
 ];
 
-assert('PaymentCreateV2 2.1.0 loaded', P && P.VERSION === '2.1.0');
+assert('PaymentCreateV2 2.1.1 loaded', P && P.VERSION === '2.1.1');
 
 CASES.forEach((item) => {
     const latest = latestIssued(item.code);
@@ -615,7 +615,8 @@ CASES.forEach((item) => {
     );
     assert(
         'B003 past unpaid is not added onto the new invoice number',
-        b003Notice.text.includes('重ねて加算しません')
+        b003Notice.text.includes('請求単位の未収は減らしません')
+            && b003Notice.customerNet === 0
             && b003Notice.billedAmount === 0
     );
 
@@ -638,7 +639,7 @@ CASES.forEach((item) => {
     assert('A318 zero-sales carry invoice billed amount is not 0', a318Notice.billedAmount === 387893);
     assert(
         'A318 notice separates monthly sales 0 from billed amount',
-        a318Notice.text.includes('当月税込売上 0円')
+        a318Notice.text.includes('当月税込売上は 0円')
             && a318Notice.text.includes('請求後残高 387,893円')
     );
     assert('A318 customer unpaid remains visible', a318Notice.unpaidTotal === 387893);

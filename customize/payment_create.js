@@ -4,7 +4,7 @@
     /**
      * 入金管理 App 21（V2）
      * payment_create.js — 充当集計・請求書 App 35 同期
-     * PAYMENT_JS_VERSION: 2.1.0
+     * PAYMENT_JS_VERSION: 2.1.1
      *
      * グローバル名 PaymentCreateV2（AYANAS Invoice プラグインの PaymentCreate と衝突しない）
      *
@@ -17,7 +17,7 @@
      * - 再計算は常に絶対値（加算差分ではない）→ 再編集でも二重計上しない
      */
 
-    const PAYMENT_JS_VERSION = '2.1.0';
+    const PAYMENT_JS_VERSION = '2.1.1';
 
     const PaymentCreateV2 = {};
 
@@ -1153,15 +1153,16 @@
 
     };
 
-    /** 請求後残高 = 前回請求額 − 今回入金額 ＋ 今回請求額 */
+    /** 請求後残高 = 前回請求残高 − 今回入金額 ＋ 当月税込売上 */
     PaymentCreateV2.calculateInvoiceHeaderBalance = (carryOver, invoiceAmount, paymentAmount) => (
         toNumber(carryOver) - toNumber(paymentAmount) + toNumber(invoiceAmount)
     );
 
     /**
      * computeInvoiceHeaderRefresh の結果を請求書レコードへ反映（絶対上書き）。
-     * carry_over … 直前請求済の税込請求額（印刷の前回御請求額）
-     * payment_amount … その請求への入金充当合計
+     * carry_over … 前回請求残高
+     * payment_amount … 請求対象期間内の入金。発行後の充当では上書きしない
+     * invoice_amount … 当月税込売上
      * balance … carry_over − payment_amount + invoice_amount
      */
     PaymentCreateV2.applyInvoiceHeaderRefreshToRecord = (record, refresh) => {
@@ -1491,6 +1492,62 @@
 
     };
 
+    /**
+     * 請求単位の未収と、顧客単位の差引残高を分ける。
+     * 未充当入金は請求の未収を減らさない。顧客差引残高 = 請求未収合計 − 未充当。
+     */
+    PaymentCreateV2.computeCustomerBalances = (invoiceRecords, paymentRecords, customerCode) => {
+
+        const code = String(customerCode ?? '').trim();
+        let invoiceUnpaidTotal = 0;
+
+        (invoiceRecords || []).forEach((invoiceRecord) => {
+
+            const status = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.invoiceStatus) ?? '').trim();
+            const invoiceCustomer = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.customerCode) ?? '').trim();
+
+            if (!isIssuedInvoiceStatus(status)) {
+                return;
+            }
+
+            if (code && invoiceCustomer && invoiceCustomer !== code) {
+                return;
+            }
+
+            invoiceUnpaidTotal += PaymentCreateV2.computeInvoiceOpenBalance(invoiceRecord, paymentRecords);
+
+        });
+
+        let unallocated = 0;
+
+        (paymentRecords || []).forEach((paymentRecord) => {
+
+            if (paymentIsCancelled(paymentRecord)) {
+                return;
+            }
+
+            const paymentCustomer = String(getFieldValue(paymentRecord, PAYMENT_FIELDS.customerCode) ?? '').trim();
+
+            if (code && paymentCustomer && paymentCustomer !== code) {
+                return;
+            }
+
+            const parts = paymentAllocationParts(paymentRecord);
+            const writeoff = paymentWriteoffAmount(paymentRecord);
+            const leftover = Math.max(writeoff - parts.allocated - parts.blank, 0);
+
+            unallocated += parts.blank + leftover;
+
+        });
+
+        return {
+            invoiceUnpaidTotal,
+            unallocated,
+            customerNet: invoiceUnpaidTotal - unallocated,
+        };
+
+    };
+
     PaymentCreateV2.buildAllocationRowFromInvoice = (invoiceRecord, paymentRecords, excludePaymentRecordId) => {
 
         const invoiceNo = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.invoiceNo)).trim();
@@ -1779,6 +1836,51 @@
 
         if (invoiceNos.size === 0 && unallocatedRows === 0) {
             errors.push('充当明細に今回充当額が 1 行以上必要です。');
+        }
+
+        return errors;
+
+    };
+
+    /**
+     * 後から未充当を既存請求へ付けるときの検査。
+     * 請求番号を入れた行だけを見る。空の請求番号は未充当のまま残す。
+     */
+    PaymentCreateV2.validateAllocationTargets = async (record) => {
+
+        const errors = [];
+        const customerCode = String(getFieldValue(record, PAYMENT_FIELDS.customerCode) ?? '').trim();
+        const table = record[PAYMENT_FIELDS.allocationTable];
+        const rows = Array.isArray(table?.value) ? table.value : [];
+
+        for (let index = 0; index < rows.length; index += 1) {
+
+            const rowValue = rows[index]?.value ?? {};
+            const invoiceNo = String(rowValue[ALLOCATION_FIELDS.invoiceNo]?.value ?? '').trim();
+            const allocation = toNumber(rowValue[ALLOCATION_FIELDS.allocationAmount]?.value);
+
+            if (!invoiceNo || allocation <= 0) {
+                continue;
+            }
+
+            const invoiceRecord = await PaymentCreateV2.fetchInvoiceRecordByNo(invoiceNo);
+
+            if (!invoiceRecord) {
+                errors.push(`充当明細 ${index + 1} 行目: 請求番号 ${invoiceNo} の請求書がありません。`);
+                continue;
+            }
+
+            const invoiceCustomer = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.customerCode) ?? '').trim();
+            const invoiceStatus = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.invoiceStatus) ?? '').trim();
+
+            if (customerCode && invoiceCustomer && invoiceCustomer !== customerCode) {
+                errors.push(`充当明細 ${index + 1} 行目: 請求番号 ${invoiceNo} は別の請求先です。`);
+            }
+
+            if (!isIssuedInvoiceStatus(invoiceStatus)) {
+                errors.push(`充当明細 ${index + 1} 行目: 請求番号 ${invoiceNo} は発行済みではありません。`);
+            }
+
         }
 
         return errors;

@@ -843,9 +843,11 @@
         PaymentCreateV2.removeZeroAllocationRows(record);
 
         const errors = PaymentCreateV2.validateRecord(record);
+        const targetErrors = await PaymentCreateV2.validateAllocationTargets(record);
+        const allErrors = errors.concat(targetErrors);
 
-        if (errors.length > 0) {
-            event.error = errors.join('\n');
+        if (allErrors.length > 0) {
+            event.error = allErrors.join('\n');
             return event;
         }
 

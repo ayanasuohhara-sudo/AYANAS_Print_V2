@@ -393,7 +393,7 @@
     };
 
     /**
-     * 請求後残高 = 前回請求残高 − 今回入金額 ＋ 今回請求額（= carry + invoice − payment）
+     * 請求後残高 = 前回請求残高 − 今回入金額 ＋ 当月税込売上（= carry + invoice − payment）
      * balance は App35 計算フィールドのため API では更新しない。
      */
     InvoiceHeaderRefresh.buildRecordUpdate = (summaryTotal, headerRefresh) => {

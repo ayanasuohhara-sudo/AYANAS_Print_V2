@@ -4,7 +4,7 @@
     /**
      * 請求書 App 35 — 前回請求額・入金の自動引き継ぎ
      * 前提: payment_create.js を先に読み込む（PaymentCreateV2）
-     * INVOICE_BALANCE_JS_VERSION: 1.2.1
+     * INVOICE_BALANCE_JS_VERSION: 1.2.2
      *
      * トリガー:
      * - 新規作成・編集・詳細画面表示（customer_code あり）
@@ -15,7 +15,7 @@
      * - InvoiceCreate / BulkInvoiceCreate が存在する場合は一括作成の 0 固定をパッチ
      */
 
-    const INVOICE_BALANCE_JS_VERSION = '1.2.1';
+    const INVOICE_BALANCE_JS_VERSION = '1.2.2';
     const INVOICE_APP_ID = 35;
     const REFRESH_BUTTON_ID = 'ayanas-invoice-balance-refresh-button';
     const NOTICE_ID = 'ayanas-invoice-customer-balance-notice';
@@ -217,9 +217,14 @@
 
         });
 
-        const unallocated = sumCustomerUnallocated(paymentRecords, customerCode);
+        const balances = PaymentCreateV2.computeCustomerBalances(
+            billedInvoices,
+            paymentRecords,
+            customerCode
+        );
+        const unallocated = balances.unallocated;
         const lines = [
-            `この請求の帳票今回請求額は請求後残高 ${formatYen(billedAmount)} です。フィールド「今回請求額」は当月税込売上 ${formatYen(monthlySales)} です。`,
+            `この請求の帳票今回請求額は請求後残高 ${formatYen(billedAmount)} です。当月税込売上は ${formatYen(monthlySales)} です。`,
         ];
 
         if (paymentStatus === '入金済' && (unpaidTotal > 0 || unallocated > 0 || monthlySales === 0)) {
@@ -230,16 +235,18 @@
 
         if (unpaid.length > 0) {
             lines.push(
-                `請求先の未収 ${formatYen(unpaidTotal)}: `
+                `請求単位の未収 ${formatYen(unpaidTotal)}: `
                 + unpaid.map((row) => `${row.invoiceNo} ${formatYen(row.open)}`).join('、')
             );
         } else {
-            lines.push('請求先の未収請求はありません。');
+            lines.push('請求単位の未収はありません。');
         }
 
         if (unallocated > 0) {
-            lines.push(`未充当入金 ${formatYen(unallocated)}。過去の未収はこの請求番号へ重ねて加算しません。`);
+            lines.push(`未充当入金 ${formatYen(unallocated)}。請求単位の未収は減らしません。`);
         }
+
+        lines.push(`顧客単位の差引残高 ${formatYen(balances.customerNet)}。`);
 
         if (invoiceNo) {
             lines.push(`表示中の請求番号: ${invoiceNo}`);
@@ -253,6 +260,7 @@
             unpaid,
             unpaidTotal,
             unallocated,
+            customerNet: balances.customerNet,
             text: lines.join('\n'),
             lines,
         };
@@ -365,7 +373,7 @@
             const notice = await renderCustomerBalanceNotice(record);
 
             if (!options.silent) {
-                const lines = ['発行済みの請求書です。保存済みの前回請求残高・今回入金額・今回請求額は変更しません。'];
+                const lines = ['発行済みの請求書です。保存済みの前回請求残高・今回入金額・当月税込売上・請求後残高は変更しません。'];
 
                 if (notice?.text) {
                     lines.push(notice.text);

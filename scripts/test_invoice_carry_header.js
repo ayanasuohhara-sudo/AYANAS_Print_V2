@@ -85,7 +85,7 @@ const pay = (id, allocations) => ({
 
 // --- version / status policy ---
 assert('PaymentCreateV2 loaded', !!P);
-assert('version 2.1.0', P.VERSION === '2.1.0');
+assert('version 2.1.1', P.VERSION === '2.1.1');
 assert('billed includes 請求済', P.isBilledInvoiceStatus('請求済'));
 assert('billed includes legacy 確定', P.isBilledInvoiceStatus('確定'));
 assert('作成中 is unconfirmed', P.isUnconfirmedInvoiceStatus('作成中'));
@@ -377,7 +377,7 @@ assert('取消 is not billed', !P.isBilledInvoiceStatus('取消'));
         { filename: 'invoice_balance_desktop.js' }
     );
     assert('InvoiceBalanceDesktop exported', !!balSandbox.InvoiceBalanceDesktop);
-    assert('balance desktop version 1.2.1', balSandbox.InvoiceBalanceDesktop.VERSION === '1.2.1');
+    assert('balance desktop version 1.2.2', balSandbox.InvoiceBalanceDesktop.VERSION === '1.2.2');
     assert(
         'balance desktop can build customer notice',
         typeof balSandbox.InvoiceBalanceDesktop.buildCustomerBalanceNotice === 'function'
