@@ -537,6 +537,10 @@
             layout.recipientMode = 'general';
         }
 
+        if (printOptions.showCarryWhenZeroSales) {
+            layout.showCarryWhenZeroSales = true;
+        }
+
         return layout;
 
     };

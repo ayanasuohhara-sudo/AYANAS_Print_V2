@@ -486,7 +486,7 @@ ${buildDetailRowsHtml(details, options)}
         const paymentAmount = summary.paymentAmount ?? 0;
 
         const carryForwardAmount = carryOver - paymentAmount;
-        const adjustmentAmount = toNumber(summary.adjustmentAmount ?? summary.discountAmount);
+        const adjustmentAmount = 0;
 
         let currentBillingAmount = summary.currentBillingAmount
             ?? summary.invoiceAmount
@@ -570,8 +570,12 @@ ${buildDetailRowsHtml(details, options)}
 
     const buildAmountOverviewHtml = (summary, layout = {}) => {
 
+        const carryForward = (summary.carryOver ?? 0) - (summary.paymentAmount ?? 0);
+        const zeroSalesWithCarry = (summary.total ?? 0) === 0
+            && (summary.invoiceAmount ?? 0) === 0
+            && Math.abs(carryForward) > 0.0001;
         const showCarryOver = layout.carryOverMode !== 'none'
-            && layout.recipientMode !== 'general';
+            && (layout.recipientMode !== 'general' || zeroSalesWithCarry);
 
         const amounts = resolveSummaryAmounts(summary, {
             includeCarryForwardInCurrentBilling: showCarryOver,
@@ -591,7 +595,7 @@ ${buildDetailRowsHtml(details, options)}
     <table class="invoice-summary invoice-summary--overview invoice-summary--overview-carry-combined">
         <tbody>
             <tr>
-                ${carryCell('前回御請求額', amounts.carryOver)}
+                ${carryCell(amounts.carryOver < 0 ? '前受・過入金' : '前回御請求額', amounts.carryOver < 0 ? Math.abs(amounts.carryOver) : amounts.carryOver)}
                 ${carryCell('御入金額', amounts.paymentAmount)}
                 ${carryCell('繰越額', amounts.carryForwardAmount)}
                 ${carryCell('調整額', amounts.adjustmentAmount)}

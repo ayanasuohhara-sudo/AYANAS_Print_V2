@@ -4,19 +4,20 @@
     /**
      * 入金管理 App 21（V2）
      * payment_create.js — 充当集計・請求書 App 35 同期
-     * PAYMENT_JS_VERSION: 2.0.17
+     * PAYMENT_JS_VERSION: 2.1.1
      *
      * グローバル名 PaymentCreateV2（AYANAS Invoice プラグインの PaymentCreate と衝突しない）
      *
      * 請求書ヘッダー繰越（App35）規約:
-     * - carry_over … 直前「請求済」(legacy「確定」含む) の税込請求額（gross）。残高ではない
-     * - payment_amount … その直前請求への App21 充当合計（cash+fee+discount）。請求対象期間では絞らない
+     * - carry_over … billing_from 前日時点の前回請求残高（未収合計 − 締切以前の未充当）
+     * - payment_amount … billing_from から billing_to までの今回入金額（現金+手数料+値引）
      * - 繰越額 … carry_over − payment_amount
-     * - balance … carry_over − payment_amount + 今回請求額
+     * - balance … carry_over − payment_amount + invoice_amount（当月税込売上）
+     * - 発行済み（請求済 / 確定）の帳票金額は再計算で上書きしない
      * - 再計算は常に絶対値（加算差分ではない）→ 再編集でも二重計上しない
      */
 
-    const PAYMENT_JS_VERSION = '2.0.17';
+    const PAYMENT_JS_VERSION = '2.1.1';
 
     const PaymentCreateV2 = {};
 
@@ -81,6 +82,8 @@
         carryOver: 'carry_over',
         lastInvoiceAmount: 'last_invoice_amount',
         displayLastInvoiceAmount: 'display_last_invoice_amount',
+        billingFrom: 'billing_from',
+        billingTo: 'billing_to',
     };
 
     const INVOICE_STATUS_BILLED = '請求済';
@@ -98,6 +101,8 @@
         INVOICE_STATUS_BILLED,
         INVOICE_STATUS_CONFIRMED_LEGACY,
     ];
+
+    const ISSUED_INVOICE_STATUSES = BILLED_INVOICE_STATUSES;
 
     const UNCONFIRMED_INVOICE_STATUSES = [
         INVOICE_STATUS_CREATING,
@@ -236,7 +241,7 @@
         const target = toNumber(billingTarget);
 
         if (target <= 0) {
-            return settled > 0 ? PAYMENT_STATUS_PARTIAL : PAYMENT_STATUS_UNPAID;
+            return PAYMENT_STATUS_PAID;
         }
 
         if (settled <= 0) {
@@ -332,9 +337,14 @@
 
         const fields = [
             '$id',
+            PAYMENT_FIELDS.paymentNo,
             PAYMENT_FIELDS.paymentDate,
             PAYMENT_FIELDS.paymentRecordStatus,
             PAYMENT_FIELDS.customerCode,
+            PAYMENT_FIELDS.paymentAmount,
+            PAYMENT_FIELDS.fee,
+            PAYMENT_FIELDS.discountAmount,
+            PAYMENT_FIELDS.writeoffAmount,
             PAYMENT_FIELDS.allocationTable,
         ];
 
@@ -389,14 +399,19 @@
             '$id',
             INVOICE_FIELDS.invoiceNo,
             INVOICE_FIELDS.invoiceDate,
+            INVOICE_FIELDS.invoiceStatus,
             INVOICE_FIELDS.invoiceAmount,
             INVOICE_FIELDS.total,
             INVOICE_FIELDS.paymentAmount,
             INVOICE_FIELDS.discountAmount,
             INVOICE_FIELDS.paymentStatus,
+            INVOICE_FIELDS.billingFrom,
+            INVOICE_FIELDS.billingTo,
         ];
 
-        return fetchAllRecords(INVOICE_APP_ID, query, fields);
+        const records = await fetchAllRecords(INVOICE_APP_ID, query, fields);
+
+        return PaymentCreateV2.sortInvoicesOldestFirst(records);
 
     };
 
@@ -420,7 +435,13 @@
         const billed = await PaymentCreateV2.fetchBilledInvoicesForCustomer(customerCode);
         const paymentRecords = await PaymentCreateV2.fetchAllActivePaymentRecords();
 
-        return billed.filter((invoiceRecord) => {
+        return PaymentCreateV2.sortInvoicesOldestFirst(billed.filter((invoiceRecord) => {
+
+            const target = PaymentCreateV2.getBillingTarget(invoiceRecord);
+
+            if (target <= 0) {
+                return false;
+            }
 
             const open = PaymentCreateV2.computeInvoiceOpenBalance(
                 invoiceRecord,
@@ -428,15 +449,9 @@
                 excludePaymentRecordId
             );
 
-            if (open > 0.0001) {
-                return true;
-            }
+            return open > 0.0001;
 
-            const status = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.paymentStatus)).trim();
-
-            return status === PAYMENT_STATUS_UNPAID || status === PAYMENT_STATUS_PARTIAL || status === '';
-
-        });
+        }));
 
     };
 
@@ -508,11 +523,13 @@
     PaymentCreateV2.computeHeaderAmounts = ({
         priorBillingTarget = 0,
         paymentOnPriorInvoice = 0,
+        carryOver: carryOverInput,
+        periodPayment,
         currentInvoiceAmount = 0,
     } = {}) => {
 
-        const carryOver = toNumber(priorBillingTarget);
-        const paymentAmount = toNumber(paymentOnPriorInvoice);
+        const carryOver = toNumber(carryOverInput ?? priorBillingTarget);
+        const paymentAmount = toNumber(periodPayment ?? paymentOnPriorInvoice);
         const invoiceAmount = toNumber(currentInvoiceAmount);
         const carryForwardAmount = carryOver - paymentAmount;
         const balance = carryOver - paymentAmount + invoiceAmount;
@@ -595,6 +612,10 @@
             INVOICE_FIELDS.paymentAmount,
             INVOICE_FIELDS.discountAmount,
             INVOICE_FIELDS.paymentStatus,
+            INVOICE_FIELDS.carryOver,
+            INVOICE_FIELDS.balance,
+            INVOICE_FIELDS.billingFrom,
+            INVOICE_FIELDS.billingTo,
         ]);
 
     };
@@ -702,20 +723,359 @@
         note: '新規得意先または請求済請求なし → 繰越0',
     });
 
+    const isIssuedInvoiceStatus = (status) => (
+        ISSUED_INVOICE_STATUSES.includes(String(status ?? '').trim())
+    );
+
+    PaymentCreateV2.isIssuedInvoiceStatus = isIssuedInvoiceStatus;
+
+    const dayBefore = (isoDate) => {
+
+        const text = String(isoDate ?? '').trim();
+        const match = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+
+        if (!match) {
+            return '';
+        }
+
+        const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+        date.setUTCDate(date.getUTCDate() - 1);
+
+        return date.toISOString().slice(0, 10);
+
+    };
+
+    const invoicePeriodEnd = (invoiceRecord) => (
+        String(getFieldValue(invoiceRecord, INVOICE_FIELDS.billingTo) ?? '').trim()
+        || String(getFieldValue(invoiceRecord, INVOICE_FIELDS.invoiceDate) ?? '').trim()
+    );
+
+    const invoicePeriodStart = (invoiceRecord) => (
+        String(getFieldValue(invoiceRecord, INVOICE_FIELDS.billingFrom) ?? '').trim()
+        || String(getFieldValue(invoiceRecord, INVOICE_FIELDS.invoiceDate) ?? '').trim()
+    );
+
+    PaymentCreateV2.sortInvoicesOldestFirst = (invoiceRecords) => (
+        (invoiceRecords || []).slice().sort((a, b) => {
+            const endA = invoicePeriodEnd(a);
+            const endB = invoicePeriodEnd(b);
+
+            if (endA !== endB) {
+                return endA < endB ? -1 : 1;
+            }
+
+            const dateA = String(getFieldValue(a, INVOICE_FIELDS.invoiceDate) ?? '').trim();
+            const dateB = String(getFieldValue(b, INVOICE_FIELDS.invoiceDate) ?? '').trim();
+
+            if (dateA !== dateB) {
+                return dateA < dateB ? -1 : 1;
+            }
+
+            const noA = String(getFieldValue(a, INVOICE_FIELDS.invoiceNo) ?? '').trim();
+            const noB = String(getFieldValue(b, INVOICE_FIELDS.invoiceNo) ?? '').trim();
+
+            if (noA === noB) {
+                return 0;
+            }
+
+            return noA < noB ? -1 : 1;
+        })
+    );
+
+    const paymentIsCancelled = (paymentRecord) => (
+        String(getFieldValue(paymentRecord, PAYMENT_FIELDS.paymentRecordStatus) || RECORD_STATUS_ACTIVE).trim()
+        === RECORD_STATUS_CANCEL
+    );
+
+    const allocationRowAmount = (rowValue) => {
+
+        const cash = toNumber(rowValue?.[ALLOCATION_FIELDS.cashAllocation]?.value);
+        const fee = toNumber(rowValue?.[ALLOCATION_FIELDS.feeAllocation]?.value);
+        const discount = toNumber(rowValue?.[ALLOCATION_FIELDS.discountAllocation]?.value);
+        const split = cash + fee + discount;
+
+        if (split !== 0) {
+            return split;
+        }
+
+        return toNumber(rowValue?.[ALLOCATION_FIELDS.allocationAmount]?.value);
+
+    };
+
+    const paymentWriteoffAmount = (paymentRecord) => {
+
+        const writeoff = toNumber(getFieldValue(paymentRecord, PAYMENT_FIELDS.writeoffAmount));
+
+        if (writeoff !== 0) {
+            return writeoff;
+        }
+
+        const header = toNumber(getFieldValue(paymentRecord, PAYMENT_FIELDS.paymentAmount))
+            + toNumber(getFieldValue(paymentRecord, PAYMENT_FIELDS.fee))
+            + toNumber(getFieldValue(paymentRecord, PAYMENT_FIELDS.discountAmount));
+
+        if (header !== 0) {
+            return header;
+        }
+
+        const table = paymentRecord?.[PAYMENT_FIELDS.allocationTable];
+        const rows = Array.isArray(table?.value) ? table.value : [];
+
+        return rows.reduce((sum, row) => sum + allocationRowAmount(row?.value), 0);
+
+    };
+
+    const paymentAllocationParts = (paymentRecord) => {
+
+        const table = paymentRecord?.[PAYMENT_FIELDS.allocationTable];
+        const rows = Array.isArray(table?.value) ? table.value : [];
+        let allocated = 0;
+        let blank = 0;
+
+        rows.forEach((row) => {
+            const amount = allocationRowAmount(row?.value);
+            const invoiceNo = String(row?.value?.[ALLOCATION_FIELDS.invoiceNo]?.value ?? '').trim();
+
+            if (!invoiceNo) {
+                blank += amount;
+                return;
+            }
+
+            allocated += amount;
+        });
+
+        return { allocated, blank };
+
+    };
+
+    PaymentCreateV2.periodsOverlap = (left, right) => {
+
+        const leftStart = invoicePeriodStart(left);
+        const leftEnd = invoicePeriodEnd(left);
+        const rightStart = invoicePeriodStart(right);
+        const rightEnd = invoicePeriodEnd(right);
+
+        if (!leftStart || !leftEnd || !rightStart || !rightEnd) {
+            return false;
+        }
+
+        return leftStart <= rightEnd && rightStart <= leftEnd;
+
+    };
+
+    PaymentCreateV2.findOverlappingInvoice = (invoiceRecords, candidate, excludeInvoiceNo = '') => {
+
+        const exclude = String(excludeInvoiceNo ?? '').trim();
+
+        return (invoiceRecords || []).find((invoiceRecord) => {
+            const status = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.invoiceStatus) ?? '').trim();
+            const invoiceNo = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.invoiceNo) ?? '').trim();
+
+            if (status === INVOICE_STATUS_CANCEL) {
+                return false;
+            }
+
+            if (exclude && invoiceNo === exclude) {
+                return false;
+            }
+
+            return PaymentCreateV2.periodsOverlap(invoiceRecord, candidate);
+        }) ?? null;
+
+    };
+
+    /**
+     * 帳票金額。発行済みレコードは書き換えず、次回請求の繰越計算に使う。
+     * 前回請求残高 = billing_from 前日までの先行請求未収 − 同日までの未充当
+     * 今回入金額 = billing_from から billing_to までの取消以外の入金
+     */
+    PaymentCreateV2.computeStatementSnapshot = (invoiceRecords, paymentRecords, options = {}) => {
+
+        const customerCode = String(options.customerCode ?? '').trim();
+        const billingFrom = String(options.billingFrom ?? '').trim();
+        const billingTo = String(options.billingTo ?? '').trim();
+        const excludeInvoiceNo = String(options.excludeInvoiceNo ?? '').trim();
+        const invoiceAmount = toNumber(options.invoiceAmount);
+        const cutoff = dayBefore(billingFrom);
+
+        const prior = [];
+        let unpaidTotal = 0;
+        let overlapInvoiceNo = '';
+
+        (invoiceRecords || []).forEach((invoiceRecord) => {
+
+            const status = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.invoiceStatus) ?? '').trim();
+            const invoiceNo = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.invoiceNo) ?? '').trim();
+            const invoiceCustomer = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.customerCode) ?? '').trim();
+
+            if (customerCode && invoiceCustomer && invoiceCustomer !== customerCode) {
+                return;
+            }
+
+            if (excludeInvoiceNo && invoiceNo === excludeInvoiceNo) {
+                return;
+            }
+
+            if (status === INVOICE_STATUS_CANCEL || !isBilledInvoiceStatus(status)) {
+                return;
+            }
+
+            const periodEnd = invoicePeriodEnd(invoiceRecord);
+
+            if (!billingFrom || !periodEnd || periodEnd >= billingFrom) {
+                if (billingFrom && PaymentCreateV2.periodsOverlap(invoiceRecord, {
+                    billing_from: { value: billingFrom },
+                    billing_to: { value: billingTo || billingFrom },
+                    invoice_date: { value: billingFrom },
+                })) {
+                    overlapInvoiceNo = invoiceNo;
+                }
+                return;
+            }
+
+            const target = PaymentCreateV2.getBillingTarget(invoiceRecord);
+            let settled = 0;
+
+            (paymentRecords || []).forEach((paymentRecord) => {
+
+                if (paymentIsCancelled(paymentRecord)) {
+                    return;
+                }
+
+                const paymentCustomer = String(getFieldValue(paymentRecord, PAYMENT_FIELDS.customerCode) ?? '').trim();
+
+                if (customerCode && paymentCustomer && paymentCustomer !== customerCode) {
+                    return;
+                }
+
+                const paymentDate = String(getFieldValue(paymentRecord, PAYMENT_FIELDS.paymentDate) ?? '').trim();
+
+                if (!paymentDate || (cutoff && paymentDate > cutoff)) {
+                    return;
+                }
+
+                const table = paymentRecord?.[PAYMENT_FIELDS.allocationTable];
+                const rows = Array.isArray(table?.value) ? table.value : [];
+
+                rows.forEach((row) => {
+                    const rowInvoiceNo = String(row?.value?.[ALLOCATION_FIELDS.invoiceNo]?.value ?? '').trim();
+
+                    if (rowInvoiceNo === invoiceNo) {
+                        settled += allocationRowAmount(row?.value);
+                    }
+                });
+
+            });
+
+            const unpaid = target - settled;
+            unpaidTotal += unpaid;
+            prior.push({ invoiceNo, unpaid, target, settled, periodEnd });
+
+        });
+
+        let unallocatedBefore = 0;
+        let periodPayment = 0;
+        let unallocatedInPeriod = 0;
+
+        (paymentRecords || []).forEach((paymentRecord) => {
+
+            if (paymentIsCancelled(paymentRecord)) {
+                return;
+            }
+
+            const paymentCustomer = String(getFieldValue(paymentRecord, PAYMENT_FIELDS.customerCode) ?? '').trim();
+
+            if (customerCode && paymentCustomer && paymentCustomer !== customerCode) {
+                return;
+            }
+
+            const paymentDate = String(getFieldValue(paymentRecord, PAYMENT_FIELDS.paymentDate) ?? '').trim();
+
+            if (!paymentDate) {
+                return;
+            }
+
+            const parts = paymentAllocationParts(paymentRecord);
+            const writeoff = paymentWriteoffAmount(paymentRecord);
+            const leftover = Math.max(writeoff - parts.allocated - parts.blank, 0);
+            const unallocated = parts.blank + leftover;
+
+            if (cutoff && paymentDate <= cutoff) {
+                unallocatedBefore += unallocated;
+            }
+
+            if (billingFrom && billingTo && paymentDate >= billingFrom && paymentDate <= billingTo) {
+                periodPayment += writeoff;
+                unallocatedInPeriod += unallocated;
+            }
+
+        });
+
+        const carryOver = unpaidTotal - unallocatedBefore;
+        const amounts = PaymentCreateV2.computeHeaderAmounts({
+            carryOver,
+            periodPayment,
+            currentInvoiceAmount: invoiceAmount,
+        });
+
+        return {
+            carryOver,
+            paymentAmount: periodPayment,
+            periodPayment,
+            invoiceAmount,
+            balance: amounts.balance,
+            currentBillingAmount: amounts.currentBillingAmount,
+            carryForwardAmount: amounts.carryForwardAmount,
+            unallocatedBefore,
+            unallocatedInPeriod,
+            advanceAmount: carryOver < 0 ? Math.abs(carryOver) : 0,
+            prior,
+            overlapInvoiceNo,
+            cutoff,
+            billingFrom,
+            billingTo,
+        };
+
+    };
+
+    PaymentCreateV2.allowsZeroSalesInvoice = (snapshot) => {
+
+        if (!snapshot) {
+            return false;
+        }
+
+        const carryForward = toNumber(snapshot.carryOver) - toNumber(snapshot.paymentAmount);
+
+        return Math.abs(carryForward) > 0.0001
+            || toNumber(snapshot.advanceAmount) > 0.0001
+            || toNumber(snapshot.unallocatedBefore) > 0.0001
+            || toNumber(snapshot.unallocatedInPeriod) > 0.0001;
+
+    };
+
+    PaymentCreateV2.buildInvoiceCollectionUpdate = (invoiceRecord, paymentRecords) => {
+
+        const invoiceNo = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.invoiceNo) ?? '').trim();
+        const billingTarget = PaymentCreateV2.getBillingTarget(invoiceRecord);
+        const totals = PaymentCreateV2.aggregateInvoiceFromPayments(paymentRecords, invoiceNo, null);
+        const settled = totals.cash + totals.fee + totals.discount;
+        const paymentStatus = billingTarget <= 0
+            ? PAYMENT_STATUS_PAID
+            : PaymentCreateV2.derivePaymentStatus(settled, billingTarget);
+
+        return {
+            [INVOICE_FIELDS.discountAmount]: { value: String(totals.discount) },
+            [INVOICE_FIELDS.paymentStatus]: { value: paymentStatus },
+        };
+
+    };
+
     /**
      * 請求書ヘッダー用の繰越・入金を App21/35 から再集計（絶対再計算）。
-     *
-     * 入金範囲:
-     *   App21 の充当行で invoice_no = 直前請求済請求番号 のもののみ。
-     *   請求対象期間（billing_from/to）や締日では絞らない（期間混同防止）。
-     *   同一充当の二重計上なし（行単位の cash+fee+discount 合計）。
-     *
-     * 未確定の前回請求:
-     *   作成中/未請求は繰越ソースに使わない。より新しい未確定があれば
-     *   skippedUnconfirmedPrior=true（確定済み直前があればそちらを使用）。
+     * 発行済み請求の保存値は、呼び出し側で上書きしない。
      *
      * @param {string} customerCode
-     * @param {{ excludeInvoiceNo?: string }} options 編集中の請求番号（自分自身を除外）
+     * @param {{ excludeInvoiceNo?: string, billingFrom?: string, billingTo?: string, invoiceAmount?: number }} options
      */
     PaymentCreateV2.computeInvoiceHeaderRefresh = async (customerCode, options = {}) => {
 
@@ -731,6 +1091,17 @@
             PaymentCreateV2.fetchAllActivePaymentRecords(),
         ]);
 
+        const billingFrom = String(options.billingFrom ?? '').trim();
+        const billingTo = String(options.billingTo ?? '').trim();
+        const invoiceAmount = toNumber(options.invoiceAmount);
+        const snapshot = PaymentCreateV2.computeStatementSnapshot(customerInvoices, paymentRecords, {
+            customerCode: code,
+            billingFrom,
+            billingTo,
+            excludeInvoiceNo,
+            invoiceAmount,
+        });
+
         const lastInvoice = PaymentCreateV2.selectPriorBilledInvoice(
             customerInvoices,
             excludeInvoiceNo
@@ -741,84 +1112,38 @@
             excludeInvoiceNo
         );
 
-        let priorPaymentTotal = 0;
-        let carryOverNet = 0;
+        let note = `前回請求残高 ${snapshot.carryOver}、今回入金額 ${snapshot.paymentAmount}`;
 
-        customerInvoices.forEach((invoiceRecord) => {
-
-            if (!isBilledInvoiceStatus(getFieldValue(invoiceRecord, INVOICE_FIELDS.invoiceStatus))) {
-                return;
-            }
-
-            const invoiceNo = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.invoiceNo)).trim();
-
-            if (excludeInvoiceNo && invoiceNo === excludeInvoiceNo) {
-                return;
-            }
-
-            const totals = PaymentCreateV2.aggregateInvoiceFromPayments(
-                paymentRecords,
-                invoiceNo,
-                null
-            );
-
-            priorPaymentTotal += sumSettledFromTotals(totals);
-            carryOverNet += PaymentCreateV2.computeInvoiceOpenBalance(
-                invoiceRecord,
-                paymentRecords,
-                null
-            );
-
-        });
-
-        const displayLastInvoiceAmount = lastInvoice
-            ? PaymentCreateV2.getBillingTarget(lastInvoice)
-            : 0;
-
-        const lastInvoiceNo = lastInvoice
-            ? String(getFieldValue(lastInvoice, INVOICE_FIELDS.invoiceNo)).trim()
-            : '';
-        const lastInvoiceDate = lastInvoice
-            ? String(getFieldValue(lastInvoice, INVOICE_FIELDS.invoiceDate)).trim()
-            : '';
-        const lastInvoiceStatus = lastInvoice
-            ? String(getFieldValue(lastInvoice, INVOICE_FIELDS.invoiceStatus)).trim()
-            : '';
-
-        let paymentOnLastInvoice = 0;
-
-        if (lastInvoiceNo) {
-            const totals = PaymentCreateV2.aggregateInvoiceFromPayments(
-                paymentRecords,
-                lastInvoiceNo,
-                null
-            );
-            paymentOnLastInvoice = sumSettledFromTotals(totals);
-        }
-
-        let note = '';
-
-        if (!lastInvoice) {
-            note = unconfirmed
-                ? `前回請求が未確定（${getFieldValue(unconfirmed, INVOICE_FIELDS.invoiceNo)}）のため繰越0。確定後に再取得してください。`
-                : '前回の請求済請求なし → 繰越0';
-        } else if (unconfirmed) {
-            note = `未確定の請求（${getFieldValue(unconfirmed, INVOICE_FIELDS.invoiceNo)}）をスキップし、直前の請求済 ${lastInvoiceNo} を使用`;
-        } else {
-            note = `直前請求済 ${lastInvoiceNo} の税込請求額を carry_over、その充当合計を payment_amount`;
+        if (!billingFrom || !billingTo) {
+            note = '請求対象期間（billing_from / billing_to）が未設定のため繰越を計算できない';
+        } else if (snapshot.overlapInvoiceNo) {
+            note = `同一期間の請求 ${snapshot.overlapInvoiceNo} と重なるため、その請求は繰越に含めない`;
         }
 
         return {
-            displayLastInvoiceAmount,
-            lastInvoiceAmount: displayLastInvoiceAmount,
-            priorPaymentTotal,
-            paymentOnLastInvoice,
-            carryOverNet,
-            priorInvoiceNo: lastInvoiceNo,
-            priorInvoiceDate: lastInvoiceDate,
-            priorInvoiceStatus: lastInvoiceStatus,
+            displayLastInvoiceAmount: snapshot.carryOver,
+            lastInvoiceAmount: snapshot.carryOver,
+            priorPaymentTotal: snapshot.paymentAmount,
+            paymentOnLastInvoice: snapshot.paymentAmount,
+            carryOver: snapshot.carryOver,
+            paymentAmount: snapshot.paymentAmount,
+            carryOverNet: snapshot.carryOver,
+            unallocatedBefore: snapshot.unallocatedBefore,
+            unallocatedInPeriod: snapshot.unallocatedInPeriod,
+            advanceAmount: snapshot.advanceAmount,
+            prior: snapshot.prior,
+            overlapInvoiceNo: snapshot.overlapInvoiceNo,
+            priorInvoiceNo: lastInvoice
+                ? String(getFieldValue(lastInvoice, INVOICE_FIELDS.invoiceNo)).trim()
+                : '',
+            priorInvoiceDate: lastInvoice
+                ? String(getFieldValue(lastInvoice, INVOICE_FIELDS.invoiceDate)).trim()
+                : '',
+            priorInvoiceStatus: lastInvoice
+                ? String(getFieldValue(lastInvoice, INVOICE_FIELDS.invoiceStatus)).trim()
+                : '',
             priorSource: lastInvoice ? 'billed' : 'none',
-            paymentScope: 'allocations_to_prior_billed_invoice',
+            paymentScope: 'period_payments_and_cutoff_unpaid',
             skippedUnconfirmedPrior: Boolean(unconfirmed),
             unconfirmedInvoiceNo: unconfirmed
                 ? String(getFieldValue(unconfirmed, INVOICE_FIELDS.invoiceNo)).trim()
@@ -828,52 +1153,55 @@
 
     };
 
-    /** 請求後残高 = 前回請求額 − 今回入金額 ＋ 今回請求額 */
+    /** 請求後残高 = 前回請求残高 − 今回入金額 ＋ 当月税込売上 */
     PaymentCreateV2.calculateInvoiceHeaderBalance = (carryOver, invoiceAmount, paymentAmount) => (
         toNumber(carryOver) - toNumber(paymentAmount) + toNumber(invoiceAmount)
     );
 
     /**
      * computeInvoiceHeaderRefresh の結果を請求書レコードへ反映（絶対上書き）。
-     * carry_over … 直前請求済の税込請求額（印刷の前回御請求額）
-     * payment_amount … その請求への入金充当合計
+     * carry_over … 前回請求残高
+     * payment_amount … 請求対象期間内の入金。発行後の充当では上書きしない
+     * invoice_amount … 当月税込売上
      * balance … carry_over − payment_amount + invoice_amount
      */
     PaymentCreateV2.applyInvoiceHeaderRefreshToRecord = (record, refresh) => {
 
+        const issued = isIssuedInvoiceStatus(getFieldValue(record, INVOICE_FIELDS.invoiceStatus));
         const invoiceAmount = PaymentCreateV2.getBillingTarget(record);
-        const displayAmount = toNumber(
-            refresh?.displayLastInvoiceAmount ?? refresh?.lastInvoiceAmount
-        );
-        const paymentTotal = toNumber(refresh?.paymentOnLastInvoice);
+        const carryOver = issued
+            ? toNumber(getFieldValue(record, INVOICE_FIELDS.carryOver))
+            : toNumber(refresh?.carryOver ?? refresh?.displayLastInvoiceAmount);
+        const paymentAmount = issued
+            ? toNumber(getFieldValue(record, INVOICE_FIELDS.paymentAmount))
+            : toNumber(refresh?.paymentAmount ?? refresh?.paymentOnLastInvoice);
         const amounts = PaymentCreateV2.computeHeaderAmounts({
-            priorBillingTarget: displayAmount,
-            paymentOnPriorInvoice: paymentTotal,
+            carryOver,
+            periodPayment: paymentAmount,
             currentInvoiceAmount: invoiceAmount,
         });
 
-        setNumberField(record, INVOICE_FIELDS.carryOver, amounts.carryOver);
-        setNumberField(record, INVOICE_FIELDS.paymentAmount, amounts.paymentAmount);
+        if (!issued) {
+            setNumberField(record, INVOICE_FIELDS.carryOver, amounts.carryOver);
+            setNumberField(record, INVOICE_FIELDS.paymentAmount, amounts.paymentAmount);
 
-        if (record[INVOICE_FIELDS.displayLastInvoiceAmount]) {
-            setNumberField(record, INVOICE_FIELDS.displayLastInvoiceAmount, displayAmount);
-        }
-
-        if (record[INVOICE_FIELDS.lastInvoiceAmount]) {
-            setNumberField(record, INVOICE_FIELDS.lastInvoiceAmount, displayAmount);
-        }
-
-        if (record[INVOICE_FIELDS.balance]) {
-            setNumberField(record, INVOICE_FIELDS.balance, amounts.balance);
+            if (record[INVOICE_FIELDS.balance]) {
+                setNumberField(record, INVOICE_FIELDS.balance, amounts.balance);
+            }
         }
 
         return {
             carryOver: amounts.carryOver,
             paymentAmount: amounts.paymentAmount,
-            displayLastInvoiceAmount: displayAmount,
-            lastInvoiceAmount: displayAmount,
+            displayLastInvoiceAmount: amounts.carryOver,
+            lastInvoiceAmount: amounts.carryOver,
             carryOverNet: toNumber(refresh?.carryOverNet),
-            balance: amounts.balance,
+            unallocatedBefore: toNumber(refresh?.unallocatedBefore),
+            unallocatedInPeriod: toNumber(refresh?.unallocatedInPeriod),
+            advanceAmount: toNumber(refresh?.advanceAmount),
+            balance: issued
+                ? toNumber(getFieldValue(record, INVOICE_FIELDS.balance))
+                : amounts.balance,
             carryForwardAmount: amounts.carryForwardAmount,
             currentBillingAmount: amounts.currentBillingAmount,
             priorInvoiceNo: refresh?.priorInvoiceNo || '',
@@ -882,6 +1210,7 @@
             priorSource: refresh?.priorSource || 'none',
             skippedUnconfirmedPrior: Boolean(refresh?.skippedUnconfirmedPrior),
             unconfirmedInvoiceNo: refresh?.unconfirmedInvoiceNo || '',
+            issuedPreserved: issued,
             note: refresh?.note || '',
         };
 
@@ -902,25 +1231,24 @@
             ?? payload[INVOICE_FIELDS.total]?.value
         );
         const displayAmount = toNumber(
-            refresh?.displayLastInvoiceAmount ?? refresh?.lastInvoiceAmount
+            refresh?.carryOver ?? refresh?.displayLastInvoiceAmount ?? refresh?.lastInvoiceAmount
         );
-        const paymentTotal = toNumber(refresh?.paymentOnLastInvoice);
+        const paymentTotal = toNumber(refresh?.paymentAmount ?? refresh?.paymentOnLastInvoice);
         const amounts = PaymentCreateV2.computeHeaderAmounts({
-            priorBillingTarget: displayAmount,
-            paymentOnPriorInvoice: paymentTotal,
+            carryOver: displayAmount,
+            periodPayment: paymentTotal,
             currentInvoiceAmount: invoiceAmount,
         });
 
         payload[INVOICE_FIELDS.carryOver] = { value: String(amounts.carryOver) };
         payload[INVOICE_FIELDS.paymentAmount] = { value: String(amounts.paymentAmount) };
-        payload[INVOICE_FIELDS.balance] = { value: String(amounts.balance) };
-
-        if (payload[INVOICE_FIELDS.displayLastInvoiceAmount]
-            || refresh?.displayLastInvoiceAmount !== undefined) {
-            payload[INVOICE_FIELDS.displayLastInvoiceAmount] = {
-                value: String(displayAmount),
-            };
-        }
+        delete payload[INVOICE_FIELDS.balance];
+        delete payload[INVOICE_FIELDS.displayLastInvoiceAmount];
+        delete payload[INVOICE_FIELDS.accountsReceivable];
+        delete payload[INVOICE_FIELDS.collectionStatus];
+        delete payload[INVOICE_FIELDS.paymentBalance];
+        delete payload[INVOICE_FIELDS.paymentDate];
+        delete payload[INVOICE_FIELDS.lastPaymentDate];
 
         return {
             payload,
@@ -945,7 +1273,19 @@
 
         const refresh = await PaymentCreateV2.computeInvoiceHeaderRefresh(
             customerCode,
-            options
+            {
+                ...options,
+                billingFrom: options.billingFrom
+                    ?? payload?.[INVOICE_FIELDS.billingFrom]?.value
+                    ?? '',
+                billingTo: options.billingTo
+                    ?? payload?.[INVOICE_FIELDS.billingTo]?.value
+                    ?? '',
+                invoiceAmount: options.invoiceAmount
+                    ?? payload?.[INVOICE_FIELDS.invoiceAmount]?.value
+                    ?? payload?.[INVOICE_FIELDS.total]?.value
+                    ?? 0,
+            }
         );
 
         return PaymentCreateV2.applyInvoiceHeaderRefreshToRestPayload(payload, refresh);
@@ -961,8 +1301,19 @@
             ?? ''
         ).trim();
 
+        if (isIssuedInvoiceStatus(getFieldValue(record, INVOICE_FIELDS.invoiceStatus))) {
+            return PaymentCreateV2.applyInvoiceHeaderRefreshToRecord(record, {
+                carryOver: getFieldValue(record, INVOICE_FIELDS.carryOver),
+                paymentAmount: getFieldValue(record, INVOICE_FIELDS.paymentAmount),
+                note: '発行済みのため帳票金額は保存値のまま',
+            });
+        }
+
         const refresh = await PaymentCreateV2.computeInvoiceHeaderRefresh(customerCode, {
             excludeInvoiceNo,
+            billingFrom: getFieldValue(record, INVOICE_FIELDS.billingFrom),
+            billingTo: getFieldValue(record, INVOICE_FIELDS.billingTo),
+            invoiceAmount: PaymentCreateV2.getBillingTarget(record),
         });
 
         return PaymentCreateV2.applyInvoiceHeaderRefreshToRecord(record, refresh);
@@ -988,10 +1339,9 @@
 
         rows.forEach((row) => {
 
-            const invoiceNo = String(row?.value?.[ALLOCATION_FIELDS.invoiceNo]?.value ?? '').trim();
             const amount = toNumber(row?.value?.[ALLOCATION_FIELDS.allocationAmount]?.value);
 
-            if (!invoiceNo || amount === 0) {
+            if (amount === 0) {
                 return;
             }
 
@@ -1142,6 +1492,62 @@
 
     };
 
+    /**
+     * 請求単位の未収と、顧客単位の差引残高を分ける。
+     * 未充当入金は請求の未収を減らさない。顧客差引残高 = 請求未収合計 − 未充当。
+     */
+    PaymentCreateV2.computeCustomerBalances = (invoiceRecords, paymentRecords, customerCode) => {
+
+        const code = String(customerCode ?? '').trim();
+        let invoiceUnpaidTotal = 0;
+
+        (invoiceRecords || []).forEach((invoiceRecord) => {
+
+            const status = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.invoiceStatus) ?? '').trim();
+            const invoiceCustomer = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.customerCode) ?? '').trim();
+
+            if (!isIssuedInvoiceStatus(status)) {
+                return;
+            }
+
+            if (code && invoiceCustomer && invoiceCustomer !== code) {
+                return;
+            }
+
+            invoiceUnpaidTotal += PaymentCreateV2.computeInvoiceOpenBalance(invoiceRecord, paymentRecords);
+
+        });
+
+        let unallocated = 0;
+
+        (paymentRecords || []).forEach((paymentRecord) => {
+
+            if (paymentIsCancelled(paymentRecord)) {
+                return;
+            }
+
+            const paymentCustomer = String(getFieldValue(paymentRecord, PAYMENT_FIELDS.customerCode) ?? '').trim();
+
+            if (code && paymentCustomer && paymentCustomer !== code) {
+                return;
+            }
+
+            const parts = paymentAllocationParts(paymentRecord);
+            const writeoff = paymentWriteoffAmount(paymentRecord);
+            const leftover = Math.max(writeoff - parts.allocated - parts.blank, 0);
+
+            unallocated += parts.blank + leftover;
+
+        });
+
+        return {
+            invoiceUnpaidTotal,
+            unallocated,
+            customerNet: invoiceUnpaidTotal - unallocated,
+        };
+
+    };
+
     PaymentCreateV2.buildAllocationRowFromInvoice = (invoiceRecord, paymentRecords, excludePaymentRecordId) => {
 
         const invoiceNo = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.invoiceNo)).trim();
@@ -1247,6 +1653,46 @@
      * 今回消込額（入金＋手数料＋値引き）と充当額合計を一致させる。
      * 手数料だけ後から載った場合など、部分充当が残っているときも再按分する。
      */
+    PaymentCreateV2.manualAllocationIsConsistent = (record) => {
+
+        const writeoff = PaymentCreateV2.computeWriteoffAmount(record);
+        const allocationTotal = PaymentCreateV2.sumAllocationAmount(record);
+
+        if (writeoff <= 0 || Math.abs(writeoff - allocationTotal) > 0.0001) {
+            return false;
+        }
+
+        const table = record[PAYMENT_FIELDS.allocationTable];
+        const rows = Array.isArray(table?.value) ? table.value : [];
+        const invoiceNos = new Set();
+
+        for (const row of rows) {
+
+            const rowValue = row?.value ?? {};
+            const invoiceNo = String(rowValue[ALLOCATION_FIELDS.invoiceNo]?.value ?? '').trim();
+            const allocation = toNumber(rowValue[ALLOCATION_FIELDS.allocationAmount]?.value);
+            const balanceBefore = toNumber(rowValue[ALLOCATION_FIELDS.balanceBefore]?.value);
+
+            if (allocation <= 0) {
+                continue;
+            }
+
+            if (!invoiceNo) {
+                continue;
+            }
+
+            if (invoiceNos.has(invoiceNo) || allocation > balanceBefore + 0.0001) {
+                return false;
+            }
+
+            invoiceNos.add(invoiceNo);
+
+        }
+
+        return allocationTotal > 0;
+
+    };
+
     PaymentCreateV2.syncAllocationAmountsWithWriteoff = (record) => {
 
         const writeoff = PaymentCreateV2.computeWriteoffAmount(record);
@@ -1258,14 +1704,15 @@
         const allocationTotal = PaymentCreateV2.sumAllocationAmount(record);
         const needsResuggest = Math.abs(writeoff - allocationTotal) > 0.0001;
 
-        if (needsResuggest) {
+        // 手入力済みの充当は、合計がずれても充当案で置き換えない。
+        if (needsResuggest && allocationTotal <= 0) {
             PaymentCreateV2.suggestAllocationAmounts(record);
         }
 
         PaymentCreateV2.splitWriteoffToRows(record);
         PaymentCreateV2.applyHeaderCalculations(record);
 
-        return needsResuggest;
+        return false;
 
     };
 
@@ -1317,7 +1764,7 @@
             const invoiceNo = String(row?.value?.[ALLOCATION_FIELDS.invoiceNo]?.value ?? '').trim();
             const amount = toNumber(row?.value?.[ALLOCATION_FIELDS.allocationAmount]?.value);
 
-            return invoiceNo !== '' && amount !== 0;
+            return amount !== 0;
 
         });
 
@@ -1352,6 +1799,7 @@
         const table = record[PAYMENT_FIELDS.allocationTable];
         const rows = Array.isArray(table?.value) ? table.value : [];
         const invoiceNos = new Set();
+        let unallocatedRows = 0;
 
         rows.forEach((row, index) => {
 
@@ -1361,6 +1809,11 @@
             const balanceBefore = toNumber(rowValue[ALLOCATION_FIELDS.balanceBefore]?.value);
 
             if (!invoiceNo) {
+                if (allocation > 0) {
+                    unallocatedRows += 1;
+                    return;
+                }
+
                 errors.push(`充当明細 ${index + 1} 行目: 請求番号が空です。`);
                 return;
             }
@@ -1381,8 +1834,53 @@
 
         });
 
-        if (invoiceNos.size === 0) {
+        if (invoiceNos.size === 0 && unallocatedRows === 0) {
             errors.push('充当明細に今回充当額が 1 行以上必要です。');
+        }
+
+        return errors;
+
+    };
+
+    /**
+     * 後から未充当を既存請求へ付けるときの検査。
+     * 請求番号を入れた行だけを見る。空の請求番号は未充当のまま残す。
+     */
+    PaymentCreateV2.validateAllocationTargets = async (record) => {
+
+        const errors = [];
+        const customerCode = String(getFieldValue(record, PAYMENT_FIELDS.customerCode) ?? '').trim();
+        const table = record[PAYMENT_FIELDS.allocationTable];
+        const rows = Array.isArray(table?.value) ? table.value : [];
+
+        for (let index = 0; index < rows.length; index += 1) {
+
+            const rowValue = rows[index]?.value ?? {};
+            const invoiceNo = String(rowValue[ALLOCATION_FIELDS.invoiceNo]?.value ?? '').trim();
+            const allocation = toNumber(rowValue[ALLOCATION_FIELDS.allocationAmount]?.value);
+
+            if (!invoiceNo || allocation <= 0) {
+                continue;
+            }
+
+            const invoiceRecord = await PaymentCreateV2.fetchInvoiceRecordByNo(invoiceNo);
+
+            if (!invoiceRecord) {
+                errors.push(`充当明細 ${index + 1} 行目: 請求番号 ${invoiceNo} の請求書がありません。`);
+                continue;
+            }
+
+            const invoiceCustomer = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.customerCode) ?? '').trim();
+            const invoiceStatus = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.invoiceStatus) ?? '').trim();
+
+            if (customerCode && invoiceCustomer && invoiceCustomer !== customerCode) {
+                errors.push(`充当明細 ${index + 1} 行目: 請求番号 ${invoiceNo} は別の請求先です。`);
+            }
+
+            if (!isIssuedInvoiceStatus(invoiceStatus)) {
+                errors.push(`充当明細 ${index + 1} 行目: 請求番号 ${invoiceNo} は発行済みではありません。`);
+            }
+
         }
 
         return errors;
@@ -1471,33 +1969,7 @@
             return;
         }
 
-        const billingTarget = PaymentCreateV2.getBillingTarget(invoiceRecord);
-        const totals = PaymentCreateV2.aggregateInvoiceFromPayments(paymentRecords, normalized, null);
-        const paidCash = totals.cash + totals.fee;
-        const paidDiscount = totals.discount;
-        const settled = paidCash + paidDiscount;
-        const openBalance = Math.max(billingTarget - settled, 0);
-        const carryOver = toNumber(getFieldValue(invoiceRecord, INVOICE_FIELDS.carryOver));
-        const paymentStatus = PaymentCreateV2.derivePaymentStatus(settled, billingTarget);
-        const collectionStatus = PaymentCreateV2.deriveCollectionStatus(openBalance, settled);
-        const lastPaymentDate = PaymentCreateV2.findLatestPaymentDateForInvoice(paymentRecords, normalized);
-
-        const recordBody = {
-            [INVOICE_FIELDS.paymentAmount]: { value: String(paidCash) },
-            [INVOICE_FIELDS.discountAmount]: { value: String(paidDiscount) },
-            [INVOICE_FIELDS.paymentStatus]: { value: paymentStatus },
-            [INVOICE_FIELDS.paymentBalance]: { value: String(openBalance) },
-            [INVOICE_FIELDS.accountsReceivable]: { value: String(openBalance) },
-            [INVOICE_FIELDS.collectionStatus]: { value: collectionStatus },
-        };
-
-        // balance は App 35 で計算フィールドのため API 更新しない（carryOver 等は kintone 側式）
-        void carryOver;
-
-        if (lastPaymentDate) {
-            recordBody[INVOICE_FIELDS.paymentDate] = { value: lastPaymentDate };
-            recordBody[INVOICE_FIELDS.lastPaymentDate] = { value: lastPaymentDate };
-        }
+        const recordBody = PaymentCreateV2.buildInvoiceCollectionUpdate(invoiceRecord, paymentRecords);
 
         await kintone.api(kintone.api.url('/k/v1/record', true), 'PUT', {
             app: INVOICE_APP_ID,

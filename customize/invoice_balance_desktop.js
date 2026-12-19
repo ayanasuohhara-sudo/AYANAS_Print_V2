@@ -4,10 +4,10 @@
     /**
      * 請求書 App 35 — 前回請求額・入金の自動引き継ぎ
      * 前提: payment_create.js を先に読み込む（PaymentCreateV2）
-     * INVOICE_BALANCE_JS_VERSION: 1.1.3
+     * INVOICE_BALANCE_JS_VERSION: 1.2.2
      *
      * トリガー:
-     * - 新規作成・編集画面表示（customer_code あり）
+     * - 新規作成・編集・詳細画面表示（customer_code あり）
      * - 請求先コード変更
      * - 未請求データ取込完了後
      * - 請求書作成ボタン実行直前
@@ -15,9 +15,10 @@
      * - InvoiceCreate / BulkInvoiceCreate が存在する場合は一括作成の 0 固定をパッチ
      */
 
-    const INVOICE_BALANCE_JS_VERSION = '1.1.3';
+    const INVOICE_BALANCE_JS_VERSION = '1.2.2';
     const INVOICE_APP_ID = 35;
     const REFRESH_BUTTON_ID = 'ayanas-invoice-balance-refresh-button';
+    const NOTICE_ID = 'ayanas-invoice-customer-balance-notice';
     const IMPORT_BUTTON_ID = 'ayanas-invoice-import-button';
     const CREATE_BUTTON_ID = 'ayanas-invoice-create-button';
 
@@ -92,6 +93,224 @@
 
     };
 
+    const toNumber = (value) => {
+
+        const number = Number(value);
+
+        return Number.isFinite(number) ? number : 0;
+
+    };
+
+    const formatYen = (value) => `${toNumber(value).toLocaleString('ja-JP')}円`;
+
+    const paymentIsCancelled = (paymentRecord) => (
+        String(getFieldValue(paymentRecord, PaymentCreateV2.PAYMENT_FIELDS.paymentRecordStatus) ?? '').trim() === '取消'
+    );
+
+    const allocationRowAmount = (rowValue) => {
+
+        const fields = PaymentCreateV2.ALLOCATION_FIELDS;
+        const explicit = toNumber(getFieldValue(rowValue, fields.allocationAmount));
+
+        if (explicit) {
+            return explicit;
+        }
+
+        return toNumber(getFieldValue(rowValue, fields.cashAllocation))
+            + toNumber(getFieldValue(rowValue, fields.feeAllocation))
+            + toNumber(getFieldValue(rowValue, fields.discountAllocation));
+
+    };
+
+    const sumCustomerUnallocated = (paymentRecords, customerCode) => {
+
+        const paymentFields = PaymentCreateV2.PAYMENT_FIELDS;
+        const allocationFields = PaymentCreateV2.ALLOCATION_FIELDS;
+        let total = 0;
+
+        (paymentRecords || []).forEach((paymentRecord) => {
+
+            if (paymentIsCancelled(paymentRecord)) {
+                return;
+            }
+
+            const paymentCustomer = String(getFieldValue(paymentRecord, paymentFields.customerCode) ?? '').trim();
+
+            if (customerCode && paymentCustomer && paymentCustomer !== customerCode) {
+                return;
+            }
+
+            const rows = Array.isArray(paymentRecord?.[paymentFields.allocationTable]?.value)
+                ? paymentRecord[paymentFields.allocationTable].value
+                : [];
+            let allocated = 0;
+            let blank = 0;
+
+            rows.forEach((row) => {
+                const amount = allocationRowAmount(row?.value);
+                const invoiceNo = String(row?.value?.[allocationFields.invoiceNo]?.value ?? '').trim();
+
+                if (!invoiceNo) {
+                    blank += amount;
+                    return;
+                }
+
+                allocated += amount;
+            });
+
+            const writeoff = toNumber(getFieldValue(paymentRecord, paymentFields.writeoffAmount))
+                || (
+                    toNumber(getFieldValue(paymentRecord, paymentFields.paymentAmount))
+                    + toNumber(getFieldValue(paymentRecord, paymentFields.fee))
+                    + toNumber(getFieldValue(paymentRecord, paymentFields.discountAmount))
+                );
+
+            total += blank + Math.max(writeoff - allocated - blank, 0);
+
+        });
+
+        return total;
+
+    };
+
+    const billedAmountOf = (record) => {
+
+        const fields = PaymentCreateV2.INVOICE_FIELDS;
+        return PaymentCreateV2.getBillingTarget(record)
+            + toNumber(getFieldValue(record, fields.carryOver))
+            - toNumber(getFieldValue(record, fields.paymentAmount));
+
+    };
+
+    const buildCustomerBalanceNotice = (record, billedInvoices, paymentRecords) => {
+
+        const fields = PaymentCreateV2.INVOICE_FIELDS;
+        const customerCode = getCustomerCode(record);
+        const invoiceNo = String(getFieldValue(record, fields.invoiceNo) ?? '').trim();
+        const monthlySales = PaymentCreateV2.getBillingTarget(record);
+        const billedAmount = billedAmountOf(record);
+        const paymentStatus = String(getFieldValue(record, fields.paymentStatus) ?? '').trim();
+        const unpaid = [];
+        let unpaidTotal = 0;
+
+        PaymentCreateV2.sortInvoicesOldestFirst(billedInvoices || []).forEach((invoiceRecord) => {
+
+            const status = String(getFieldValue(invoiceRecord, fields.invoiceStatus) ?? '').trim();
+
+            if (!PaymentCreateV2.isIssuedInvoiceStatus(status)) {
+                return;
+            }
+
+            const open = PaymentCreateV2.computeInvoiceOpenBalance(invoiceRecord, paymentRecords);
+            const priorNo = String(getFieldValue(invoiceRecord, fields.invoiceNo) ?? '').trim();
+
+            if (open <= 0) {
+                return;
+            }
+
+            unpaidTotal += open;
+            unpaid.push({
+                invoiceNo: priorNo,
+                open,
+                paymentStatus: String(getFieldValue(invoiceRecord, fields.paymentStatus) ?? '').trim(),
+            });
+
+        });
+
+        const balances = PaymentCreateV2.computeCustomerBalances(
+            billedInvoices,
+            paymentRecords,
+            customerCode
+        );
+        const unallocated = balances.unallocated;
+        const lines = [
+            `この請求の帳票今回請求額は請求後残高 ${formatYen(billedAmount)} です。当月税込売上は ${formatYen(monthlySales)} です。`,
+        ];
+
+        if (paymentStatus === '入金済' && (unpaidTotal > 0 || unallocated > 0 || monthlySales === 0)) {
+            lines.push('入金確認の「入金済」はこの請求の当月売上に対する状態です。請求先全体の完済ではありません。');
+        } else if (paymentStatus) {
+            lines.push(`この請求の入金確認: ${paymentStatus}`);
+        }
+
+        if (unpaid.length > 0) {
+            lines.push(
+                `請求単位の未収 ${formatYen(unpaidTotal)}: `
+                + unpaid.map((row) => `${row.invoiceNo} ${formatYen(row.open)}`).join('、')
+            );
+        } else {
+            lines.push('請求単位の未収はありません。');
+        }
+
+        if (unallocated > 0) {
+            lines.push(`未充当入金 ${formatYen(unallocated)}。請求単位の未収は減らしません。`);
+        }
+
+        lines.push(`顧客単位の差引残高 ${formatYen(balances.customerNet)}。`);
+
+        if (invoiceNo) {
+            lines.push(`表示中の請求番号: ${invoiceNo}`);
+        }
+
+        return {
+            customerCode,
+            billedAmount,
+            monthlySales,
+            paymentStatus,
+            unpaid,
+            unpaidTotal,
+            unallocated,
+            customerNet: balances.customerNet,
+            text: lines.join('\n'),
+            lines,
+        };
+
+    };
+
+    const renderCustomerBalanceNotice = async (record) => {
+
+        assertPaymentModule();
+
+        const customerCode = getCustomerCode(record || {});
+
+        if (!customerCode || typeof document === 'undefined') {
+            return null;
+        }
+
+        const [billedInvoices, paymentRecords] = await Promise.all([
+            PaymentCreateV2.fetchBilledInvoicesForCustomer(customerCode),
+            PaymentCreateV2.fetchAllActivePaymentRecords(),
+        ]);
+        const notice = buildCustomerBalanceNotice(record, billedInvoices, paymentRecords);
+        const host = kintone.app.record.getHeaderMenuSpaceElement?.()
+            || document.body;
+
+        if (!host) {
+            return notice;
+        }
+
+        let element = document.getElementById(NOTICE_ID);
+
+        if (!element) {
+            element = document.createElement('div');
+            element.id = NOTICE_ID;
+            element.style.margin = '8px 0';
+            element.style.padding = '8px 12px';
+            element.style.border = '1px solid #c5c5c5';
+            element.style.background = '#fff8e5';
+            element.style.whiteSpace = 'pre-wrap';
+            element.style.lineHeight = '1.5';
+            host.appendChild(element);
+        }
+
+        element.textContent = notice.text;
+
+        return notice;
+
+    };
+
+    InvoiceBalanceDesktop.buildCustomerBalanceNotice = buildCustomerBalanceNotice;
+
     const applyRefreshToScreen = (applied) => {
 
         const fields = PaymentCreateV2.INVOICE_FIELDS;
@@ -148,6 +367,23 @@
 
         const { record } = kintone.app.record.get();
         const customerCode = getCustomerCode(record);
+        const invoiceStatus = String(record?.invoice_status?.value ?? '').trim();
+
+        if (PaymentCreateV2.isIssuedInvoiceStatus(invoiceStatus)) {
+            const notice = await renderCustomerBalanceNotice(record);
+
+            if (!options.silent) {
+                const lines = ['発行済みの請求書です。保存済みの前回請求残高・今回入金額・当月税込売上・請求後残高は変更しません。'];
+
+                if (notice?.text) {
+                    lines.push(notice.text);
+                }
+
+                window.alert(lines.join('\n'));
+            }
+
+            return null;
+        }
 
         if (!customerCode) {
             if (options.silent) {
@@ -169,14 +405,23 @@
 
             applyRefreshToScreen(applied);
 
+            const refreshedRecord = kintone.app.record.get().record ?? record;
+            const notice = await renderCustomerBalanceNotice(refreshedRecord);
+
             if (!options.silent) {
                 const lines = [
                     '入金・前回請求を再取得しました。',
-                    `前回請求額（carry_over）: ${applied.carryOver}`,
-                    `今回入金額（直前請求への充当）: ${applied.paymentAmount}`,
+                    `前回請求残高（carry_over）: ${applied.carryOver}`,
+                    `今回入金額（期間内）: ${applied.paymentAmount}`,
                     `繰越額: ${applied.carryForwardAmount ?? (applied.carryOver - applied.paymentAmount)}`,
-                    `未回収残高（参考）: ${applied.carryOverNet ?? 0}`,
+                    `前受・過入金: ${applied.advanceAmount ?? 0}`,
+                    `未充当入金（締切以前）: ${applied.unallocatedBefore ?? 0}`,
+                    `未充当入金（期間内）: ${applied.unallocatedInPeriod ?? 0}`,
                 ];
+
+                if (notice?.text) {
+                    lines.push(notice.text);
+                }
 
                 if (applied.priorInvoiceNo) {
                     lines.push(
@@ -622,13 +867,41 @@
         }, 0);
 
         const customerCode = getCustomerCode(event.record || {});
+        const invoiceStatus = String(event.record?.invoice_status?.value ?? '').trim();
+        const issued = PaymentCreateV2.isIssuedInvoiceStatus(invoiceStatus);
 
-        if (customerCode && !isApplying) {
+        if (customerCode && !isApplying && !issued) {
             window.setTimeout(() => {
                 void runBalanceRefresh({ silent: true }).catch((error) => {
                     console.warn('[invoice_balance_desktop] show refresh', error);
                 });
             }, 300);
+        } else if (customerCode) {
+            window.setTimeout(() => {
+                void renderCustomerBalanceNotice(event.record || {}).catch((error) => {
+                    console.warn('[invoice_balance_desktop] customer balance notice', error);
+                });
+            }, 0);
+        }
+
+        return event;
+
+    };
+
+    const onDetailShow = (event) => {
+
+        if (!isInvoiceApp()) {
+            return event;
+        }
+
+        const customerCode = getCustomerCode(event.record || {});
+
+        if (customerCode) {
+            window.setTimeout(() => {
+                void renderCustomerBalanceNotice(event.record || {}).catch((error) => {
+                    console.warn('[invoice_balance_desktop] customer balance notice', error);
+                });
+            }, 0);
         }
 
         return event;
@@ -638,6 +911,12 @@
     const onCustomerChange = (event) => {
 
         if (!isInvoiceApp() || isApplying) {
+            return event;
+        }
+
+        const invoiceStatus = String(event.record?.invoice_status?.value ?? '').trim();
+
+        if (PaymentCreateV2.isIssuedInvoiceStatus(invoiceStatus)) {
             return event;
         }
 
@@ -659,6 +938,8 @@
         'app.record.create.show',
         'app.record.edit.show',
     ], onShow);
+
+    kintone.events.on(['app.record.detail.show'], onDetailShow);
 
     kintone.events.on([
         'app.record.create.change.customer_code',
