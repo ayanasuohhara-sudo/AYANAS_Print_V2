@@ -4,7 +4,7 @@
     /**
      * 入金管理 App 21（V2）
      * payment_desktop.js — 画面イベント・未入金請求取得・請求書同期
-     * PAYMENT_DESKTOP_VERSION: 2.1.6
+     * PAYMENT_DESKTOP_VERSION: 2.1.7
      */
 
     if (typeof PaymentCreateV2 === 'undefined') {
@@ -21,7 +21,7 @@
         return;
     }
 
-    const PAYMENT_DESKTOP_VERSION = '2.1.6';
+    const PAYMENT_DESKTOP_VERSION = '2.1.7';
 
     const PAYMENT_APP_ID = PaymentCreateV2.getPaymentAppId();
 
@@ -361,6 +361,8 @@
 
     let historyRequestId = 0;
     let historyActiveTab = 'invoice';
+    let historySelectionEnabled = false;
+    let historySelectionState = null;
 
     const escapeHistoryText = (value) => String(value ?? '')
         .replace(/&/g, '&amp;')
@@ -450,12 +452,137 @@
 
     };
 
+    const historyFieldBlank = (record, fieldCode) => {
+        const value = record?.[fieldCode]?.value;
+        return value == null || String(value).trim() === '';
+    };
+
+    const historyAllocationInvoiceNos = (record) => {
+        const nos = new Set();
+        historyAllocationRows(record).forEach((row) => {
+            const invoiceNo = String(row?.value?.[AF.invoiceNo]?.value ?? '').trim();
+            if (invoiceNo) {
+                nos.add(invoiceNo);
+            }
+        });
+        return nos;
+    };
+
+    const invoiceSelectionDecision = (invoiceRecord, paymentRecords, customerCode, excludePaymentRecordId, selectedNos) => {
+
+        const invoiceNo = historyFieldText(invoiceRecord, 'invoice_no');
+        const invoiceCustomer = historyFieldText(invoiceRecord, 'customer_code');
+        const status = historyFieldText(invoiceRecord, 'invoice_status');
+        const carryText = historyFieldText(invoiceRecord, 'carry_over');
+        const carryNote = carryText !== '' && historyNumber(carryText) !== 0
+            ? '請求後残高は繰越を含むため、充当可能額には使いません。'
+            : '';
+
+        if (!invoiceNo) {
+            return { selectable: false, amount: '', reason: '請求番号がないため、選択できません。', carryNote };
+        }
+
+        if (status !== '請求済' && status !== '確定') {
+            return { selectable: false, amount: '', reason: '発行済みではないため、選択できません。', carryNote };
+        }
+
+        if (!customerCode || !invoiceCustomer) {
+            return { selectable: false, amount: '', reason: '取引先を確認できないため、選択できません。', carryNote };
+        }
+
+        if (invoiceCustomer !== customerCode) {
+            return { selectable: false, amount: '', reason: '画面の取引先と違う請求のため、選択できません。', carryNote };
+        }
+
+        if (historyFieldBlank(invoiceRecord, 'invoice_amount') && historyFieldBlank(invoiceRecord, 'total')) {
+            return { selectable: false, amount: '', reason: '回収対象額を確認できないため、選択できません。', carryNote };
+        }
+
+        if (!Array.isArray(paymentRecords)) {
+            return { selectable: false, amount: '', reason: '充当済みの金額を確認できないため、選択できません。', carryNote };
+        }
+
+        const missingAllocation = paymentRecords.some((paymentRecord) => !Array.isArray(paymentRecord?.[F.allocationTable]?.value));
+
+        if (missingAllocation) {
+            return { selectable: false, amount: '', reason: '充当明細を確認できないため、選択できません。', carryNote };
+        }
+
+        const amount = PaymentCreateV2.computeInvoiceOpenBalance(
+            invoiceRecord,
+            paymentRecords,
+            excludePaymentRecordId
+        );
+
+        if (selectedNos && selectedNos.has(invoiceNo)) {
+            return { selectable: false, amount: String(amount), reason: 'この請求は既に充当明細にあります。', carryNote };
+        }
+
+        if (!(amount > 0)) {
+            return { selectable: false, amount: String(amount), reason: 'この請求に充当できる未収はありません。', carryNote };
+        }
+
+        return { selectable: true, amount: String(amount), reason: '', carryNote };
+
+    };
+
+    const buildHistorySelectionState = async (invoiceRecords, customerCode) => {
+
+        if (!historySelectionEnabled) {
+            return null;
+        }
+
+        const record = kintone.app.record.get().record;
+        const excludeId = getRecordId(record);
+        let paymentRecords = null;
+        let loadError = '';
+
+        try {
+            paymentRecords = await PaymentCreateV2.fetchAllActivePaymentRecords();
+        } catch (error) {
+            loadError = '充当済みの金額を取得できないため、選択できません。';
+            console.error('[payment_desktop] selection payments', error);
+        }
+
+        const selectedNos = historyAllocationInvoiceNos(record);
+        const decisions = {};
+
+        (invoiceRecords || []).forEach((invoiceRecord) => {
+            const invoiceNo = historyFieldText(invoiceRecord, 'invoice_no');
+            if (loadError) {
+                decisions[invoiceNo] = {
+                    selectable: false,
+                    amount: '',
+                    reason: loadError,
+                    carryNote: '',
+                };
+                return;
+            }
+            decisions[invoiceNo] = invoiceSelectionDecision(
+                invoiceRecord,
+                paymentRecords,
+                customerCode,
+                excludeId,
+                selectedNos
+            );
+        });
+
+        return {
+            customerCode,
+            invoiceRecords,
+            paymentRecords,
+            decisions,
+        };
+
+    };
+
     const renderInvoiceHistoryTable = (records) => {
 
         if (!records.length) {
             return '<p data-history-empty="invoice">請求履歴はありません。</p>';
         }
 
+        const selection = historySelectionEnabled ? historySelectionState : null;
         const rows = records.map((item) => {
 
             const recordId = historyFieldText(item, '$id');
@@ -477,6 +604,14 @@
             const statusCell = unpaid || partial
                 ? `<strong>${escapeHistoryText(payStatus)}</strong>`
                 : escapeHistoryText(payStatus);
+            const decision = selection?.decisions?.[invoiceNo];
+            const selectionCells = selection
+                ? `<td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(decision?.amount ?? '')}</td>
+                <td style="border:1px solid #ddd;padding:4px;">${decision?.selectable
+                    ? `<button type="button" data-history-select="${escapeHistoryText(invoiceNo)}">充当先に選択</button>`
+                    : `<span data-history-select-blocked="${escapeHistoryText(invoiceNo)}">${escapeHistoryText(decision?.reason || '選択できません。')}</span>`}
+                    ${decision?.carryNote ? `<span>${escapeHistoryText(decision.carryNote)}</span>` : ''}</td>`
+                : '';
 
             return `<tr${rowStyle}>
                 <td style="border:1px solid #ddd;padding:4px;">${escapeHistoryText(historyFieldText(item, 'invoice_date'))}</td>
@@ -487,9 +622,15 @@
                 <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(historyFieldText(item, 'invoice_amount'))}</td>
                 <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(historyFieldText(item, 'balance'))}</td>
                 <td style="border:1px solid #ddd;padding:4px;">${statusCell}</td>
+                ${selectionCells}
             </tr>`;
 
         }).join('');
+
+        const selectionHeaders = selection
+            ? `<th style="border:1px solid #ddd;padding:4px;text-align:right;">充当可能額</th>
+                        <th style="border:1px solid #ddd;padding:4px;">選択</th>`
+            : '';
 
         return `<div style="overflow-x:auto;max-width:100%;">
             <table style="width:100%;max-width:920px;border-collapse:collapse;font-size:12px;">
@@ -503,11 +644,124 @@
                         <th style="border:1px solid #ddd;padding:4px;text-align:right;">当月税込売上</th>
                         <th style="border:1px solid #ddd;padding:4px;text-align:right;">請求後残高</th>
                         <th style="border:1px solid #ddd;padding:4px;">入金確認</th>
+                        ${selectionHeaders}
                     </tr>
                 </thead>
                 <tbody>${rows}</tbody>
             </table>
+            ${selection ? '<p data-history-select-message="1"></p>' : ''}
         </div>`;
+
+    };
+
+    const showHistorySelectMessage = (message) => {
+        const panel = document.getElementById(PANEL_HISTORY_ID);
+        const target = panel && panel.querySelector ? panel.querySelector('[data-history-select-message]') : null;
+        if (target) {
+            target.textContent = message;
+        }
+    };
+
+    const selectHistoryInvoice = async (invoiceNo) => {
+
+        if (!historySelectionEnabled || !historySelectionState) {
+            return;
+        }
+
+        const record = kintone.app.record.get().record;
+        const customerCode = String(record?.[F.customerCode]?.value ?? '').trim();
+
+        if (customerCode !== historySelectionState.customerCode) {
+            showHistorySelectMessage('取引先が変わったため、選択できません。');
+            return;
+        }
+
+        const invoiceRecord = (historySelectionState.invoiceRecords || []).find((item) => (
+            historyFieldText(item, 'invoice_no') === invoiceNo
+        ));
+
+        if (!invoiceRecord) {
+            showHistorySelectMessage('請求を確認できないため、選択できません。');
+            return;
+        }
+
+        let paymentRecords = historySelectionState.paymentRecords;
+
+        try {
+            paymentRecords = await PaymentCreateV2.fetchAllActivePaymentRecords();
+        } catch (error) {
+            console.error('[payment_desktop] selection refresh', error);
+            showHistorySelectMessage('充当済みの金額を取得できないため、選択できません。');
+            return;
+        }
+
+        const decision = invoiceSelectionDecision(
+            invoiceRecord,
+            paymentRecords,
+            customerCode,
+            getRecordId(record),
+            historyAllocationInvoiceNos(record)
+        );
+
+        if (!decision.selectable) {
+            showHistorySelectMessage(decision.reason);
+            return;
+        }
+
+        if (!record[F.allocationTable] || !Array.isArray(record[F.allocationTable].value)) {
+            showHistorySelectMessage('充当明細を確認できないため、選択できません。');
+            return;
+        }
+
+        const built = PaymentCreateV2.buildAllocationRowFromInvoice(
+            invoiceRecord,
+            paymentRecords,
+            getRecordId(record)
+        );
+        built.value[AF.allocationAmount] = { type: 'NUMBER', value: '' };
+
+        const rows = record[F.allocationTable].value;
+        const blankIndex = rows.findIndex((row) => {
+            const rowInvoice = String(row?.value?.[AF.invoiceNo]?.value ?? '').trim();
+            const rowAmount = String(row?.value?.[AF.allocationAmount]?.value ?? '').trim();
+            return !rowInvoice && !rowAmount;
+        });
+
+        if (blankIndex >= 0) {
+            const rowId = rows[blankIndex]?.id;
+            rows[blankIndex] = rowId ? { id: rowId, value: built.value } : built;
+        } else {
+            rows.push(built);
+        }
+
+        applyRecordToScreen(record, { includeAllocationTable: true });
+        historySelectionState = await buildHistorySelectionState(historySelectionState.invoiceRecords, customerCode);
+        showHistorySelectMessage(`${invoiceNo} を充当明細へ入れました。今回充当額は入力してください。`);
+
+        const panel = document.getElementById(PANEL_HISTORY_ID);
+        const body = panel && panel.querySelector ? panel.querySelector('[data-history-body]') : null;
+        if (body && historyActiveTab !== 'payment') {
+            body.innerHTML = renderInvoiceHistoryTable(historySelectionState.invoiceRecords);
+            bindHistorySelectionButtons(panel);
+            showHistorySelectMessage(`${invoiceNo} を充当明細へ入れました。今回充当額は入力してください。`);
+        }
+
+    };
+
+    const bindHistorySelectionButtons = (panel) => {
+
+        if (!historySelectionEnabled || !panel || !panel.querySelectorAll) {
+            return;
+        }
+
+        Array.prototype.forEach.call(panel.querySelectorAll('[data-history-select]'), (button) => {
+            if (!button || typeof button.addEventListener !== 'function') {
+                return;
+            }
+            button.addEventListener('click', () => {
+                void selectHistoryInvoice(button.getAttribute('data-history-select'));
+            });
+        });
 
     };
 
@@ -708,6 +962,10 @@
                 ? renderPaymentHistoryTable(paymentRecords)
                 : renderInvoiceHistoryTable(invoiceRecords);
 
+            if (historyActiveTab !== 'payment') {
+                bindHistorySelectionButtons(container);
+            }
+
         };
 
         Array.prototype.forEach.call(tabButtons, (button) => {
@@ -735,7 +993,7 @@
                 fetchCustomerHistoryRecords(
                     INVOICE_APP_ID,
                     `customer_code = "${escaped}" order by invoice_date desc, invoice_no desc`,
-                    ['$id', 'invoice_date', 'invoice_no', 'billing_from', 'billing_to', 'carry_over', 'payment_amount', 'invoice_amount', 'balance', 'payment_status', 'invoice_status']
+                    ['$id', 'invoice_date', 'invoice_no', 'billing_from', 'billing_to', 'carry_over', 'payment_amount', 'invoice_amount', 'total', 'balance', 'payment_status', 'invoice_status', 'customer_code']
                 ),
                 fetchCustomerHistoryRecords(
                     PAYMENT_APP_ID,
@@ -759,6 +1017,7 @@
                 return status === '請求済' || status === '確定';
             });
             paymentRecords = payments;
+            historySelectionState = await buildHistorySelectionState(invoiceRecords, code);
             loadState = 'ready';
             showActiveTab();
 
@@ -1103,6 +1362,7 @@
 
     const onShow = (event) => {
 
+        historySelectionEnabled = true;
         hideInternalColumns(event);
         ensureHeaderButtons();
 
@@ -1417,6 +1677,9 @@
     };
 
     const onDetailShow = (event) => {
+
+        historySelectionEnabled = false;
+        historySelectionState = null;
 
         window.setTimeout(() => {
             void renderCurrentUnpaidPanel(event.record).catch((error) => {
