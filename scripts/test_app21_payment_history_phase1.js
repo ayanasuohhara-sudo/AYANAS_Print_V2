@@ -248,6 +248,9 @@ const blankPayment = (customer) => toPayment(['', customer, '', '', '有効', ''
 const makeEnv = () => {
     const root = new Node('div');
     root.id = 'record-gaia';
+    const headerSpace = new Node('div');
+    headerSpace.id = 'header-space';
+    root.appendChild(headerSpace);
     const handlers = [];
     const writes = [];
     const queries = [];
@@ -289,7 +292,7 @@ const makeEnv = () => {
                 record: {
                     get: () => ({ record: current }),
                     set: ({ record }) => { current = Object.assign(current, record); },
-                    getHeaderMenuSpaceElement: () => null,
+                    getHeaderMenuSpaceElement: () => headerSpace,
                     getFieldElement: () => null,
                     setFieldShown() {},
                 },
@@ -365,6 +368,10 @@ const makeEnv = () => {
         queries,
         fire,
         panelText,
+        unpaidText() {
+            const panel = document.getElementById('payment-v2-current-unpaid-panel');
+            return panel ? panel.textContent : '';
+        },
         setRecord(record) { current = record; },
         setDelay(code) { delayFor = code; },
         setFail(value) { fail = value; },
@@ -405,7 +412,9 @@ const waitFor = async (predicate, label) => {
 
 (async () => {
     const source = fs.readFileSync(path.join(ROOT, 'customize/payment_desktop.js'), 'utf8');
-    assert('desktop version is 2.1.5', source.includes("PAYMENT_DESKTOP_VERSION = '2.1.5'"));
+    assert('desktop version is 2.1.6', source.includes("PAYMENT_DESKTOP_VERSION = '2.1.6'"));
+    assert('detail show reuses the history renderer', /const onDetailShow[\s\S]{0,500}renderHistoryPanel/.test(source));
+    assert('detail show does not add a second history renderer', (source.match(/const renderHistoryPanel/g) || []).length === 1);
     assert('create version stays 2.1.4', fs.readFileSync(path.join(ROOT, 'customize/payment_create.js'), 'utf8').includes("PAYMENT_JS_VERSION = '2.1.4'"));
     assert('phase 2 button is absent', !source.includes('選択した請求へ充当'));
     assert('phase 3 button is absent', !source.includes('古い未収から充当'));
@@ -514,6 +523,34 @@ const waitFor = async (predicate, label) => {
     await new Promise((resolve) => setTimeout(resolve, 180));
     assert('late A700 response does not replace B003', stale.panelHtmlHas('2610-025') && !stale.panelHtmlHas('2612-001'), stale.panelText());
     assert('stale test stayed read-only', stale.writes.length === 0);
+
+    const detailCases = [
+        ['B003', '39', '2610-025', 'P2610-014'],
+        ['A700', '2', '2612-001', 'P2609-001'],
+        ['A336', '9', '2610-006', 'P2609-008'],
+        ['A336', '30', '2610-006', 'P2610-007'],
+    ];
+    for (const [customer, recordId, invoiceNo, paymentNo] of detailCases) {
+        const detail = makeEnv();
+        const record = blankPayment(customer);
+        record.$id = field(recordId);
+        detail.setRecord(record);
+        await detail.fire('app.record.detail.show');
+        await waitFor(() => detail.panelHtmlHas(invoiceNo), customer + ' detail invoice ' + detail.panelText());
+        assert(customer + ' record ' + recordId + ' detail shows invoice history', detail.panelHtmlHas(invoiceNo), detail.panelText());
+        assert(customer + ' record ' + recordId + ' detail shows refresh', detail.panelHtmlHas('履歴を更新'));
+        detail.clickTab('payment');
+        await waitFor(() => detail.panelHtmlHas(paymentNo), customer + ' detail payment ' + detail.panelText());
+        assert(customer + ' record ' + recordId + ' detail shows payment history', detail.panelHtmlHas(paymentNo), detail.panelText());
+        detail.clickRefresh();
+        detail.clickTab('invoice');
+        await waitFor(() => detail.panelHtmlHas(invoiceNo), customer + ' detail refresh ' + detail.panelText());
+        assert(customer + ' record ' + recordId + ' detail refresh stays on the same customer', detail.panelHtmlHas(invoiceNo) && !detail.panelHtmlHas(customer === 'B003' ? '2612-001' : '2610-025'));
+        await waitFor(() => detail.unpaidText().includes('現在未収（保存しない）'), customer + ' unpaid ' + detail.unpaidText());
+        assert(customer + ' record ' + recordId + ' detail keeps current unpaid', detail.unpaidText().includes('現在未収（保存しない）'), detail.unpaidText());
+        assert(customer + ' record ' + recordId + ' detail stayed read-only', detail.writes.length === 0, JSON.stringify(detail.writes));
+        assert(customer + ' record ' + recordId + ' detail history queries are customer scoped', detail.queries.filter((item) => item.query.includes('customer_code')).every((item) => item.query.includes('customer_code = "' + customer + '"')));
+    }
 
     if (failed) {
         console.error(failed + ' failed');
