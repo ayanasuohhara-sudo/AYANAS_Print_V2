@@ -4,7 +4,7 @@
     /**
      * 入金管理 App 21（V2）
      * payment_desktop.js — 画面イベント・未入金請求取得・請求書同期
-     * PAYMENT_DESKTOP_VERSION: 2.1.4
+     * PAYMENT_DESKTOP_VERSION: 2.1.5
      */
 
     if (typeof PaymentCreateV2 === 'undefined') {
@@ -21,7 +21,7 @@
         return;
     }
 
-    const PAYMENT_DESKTOP_VERSION = '2.1.4';
+    const PAYMENT_DESKTOP_VERSION = '2.1.5';
 
     const PAYMENT_APP_ID = PaymentCreateV2.getPaymentAppId();
 
@@ -41,6 +41,8 @@
     const BUTTON_FETCH_ID = 'payment-v2-fetch-open-invoices';
     const BUTTON_SUGGEST_ID = 'payment-v2-suggest-allocation';
     const PANEL_HISTORY_ID = 'payment-v2-history-panel';
+    const INVOICE_APP_ID = PaymentCreateV2.getInvoiceAppId();
+    const HISTORY_PAGE_SIZE = 500;
 
     let invoiceNosBeforeEdit = [];
     let invoiceNosBeforeDelete = [];
@@ -357,110 +359,420 @@
 
     };
 
-    const renderHistoryPanel = async (customerCode) => {
+    let historyRequestId = 0;
+    let historyActiveTab = 'invoice';
 
-        const existing = document.getElementById(PANEL_HISTORY_ID);
+    const escapeHistoryText = (value) => String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
 
-        if (existing) {
-            existing.remove();
+    const historyFieldText = (record, fieldCode) => {
+        const value = record?.[fieldCode]?.value;
+        if (value === null || value === undefined) {
+            return '';
+        }
+        return String(value);
+    };
+
+    const fetchCustomerHistoryRecords = async (appId, query, fields) => {
+
+        const records = [];
+        let offset = 0;
+
+        while (true) {
+
+            const response = await kintone.api(kintone.api.url('/k/v1/records', true), 'GET', {
+                app: appId,
+                query: `${query} limit ${HISTORY_PAGE_SIZE} offset ${offset}`,
+                fields,
+            });
+            const chunk = Array.isArray(response?.records) ? response.records : [];
+
+            records.push(...chunk);
+
+            if (chunk.length < HISTORY_PAGE_SIZE) {
+                break;
+            }
+
+            offset += HISTORY_PAGE_SIZE;
+
         }
 
+        return records;
+
+    };
+
+    const placeHistoryPanel = (container) => {
+
+        const anchorCodes = [F.allocationDiff, F.allocationTotal, F.writeoffAmount, F.customerCode];
+
+        for (let index = 0; index < anchorCodes.length; index += 1) {
+
+            const fieldElement = kintone.app.record.getFieldElement
+                ? kintone.app.record.getFieldElement(anchorCodes[index])
+                : null;
+
+            if (!fieldElement || !fieldElement.parentNode) {
+                continue;
+            }
+
+            const row = fieldElement.parentNode;
+            const host = row.parentNode;
+
+            if (host && host.insertBefore) {
+                host.insertBefore(container, row.nextSibling);
+                return;
+            }
+
+        }
+
+        const recordGaia = document.querySelector ? document.querySelector('#record-gaia') : null;
+
+        if (recordGaia && recordGaia.appendChild) {
+            recordGaia.appendChild(container);
+        }
+
+    };
+
+    const historyLink = (href, label) => (
+        `<a href="${escapeHistoryText(href)}" target="_blank" rel="noopener noreferrer">${escapeHistoryText(label)}</a>`
+    );
+
+    const renderHistoryMessage = (container, message) => {
+
+        const body = container.querySelector('[data-history-body]');
+
+        if (body) {
+            body.textContent = message;
+        }
+
+    };
+
+    const renderInvoiceHistoryTable = (records) => {
+
+        if (!records.length) {
+            return '<p data-history-empty="invoice">請求履歴はありません。</p>';
+        }
+
+        const rows = records.map((item) => {
+
+            const recordId = historyFieldText(item, '$id');
+            const invoiceNo = historyFieldText(item, 'invoice_no');
+            const periodFrom = historyFieldText(item, 'billing_from');
+            const periodTo = historyFieldText(item, 'billing_to');
+            const period = periodFrom || periodTo ? `${periodFrom}〜${periodTo}` : '';
+            const numberCell = recordId
+                ? historyLink(`/k/${INVOICE_APP_ID}/show#record=${recordId}`, invoiceNo)
+                : escapeHistoryText(invoiceNo);
+            const payStatus = historyFieldText(item, 'payment_status');
+            const unpaid = payStatus === '未入金';
+            const partial = payStatus === '一部入金';
+            const rowStyle = unpaid
+                ? ' data-invoice-payment-status="未入金" style="background:#fff3e0;border-left:4px solid #ef6c00;"'
+                : partial
+                    ? ' data-invoice-payment-status="一部入金" style="background:#e3f2fd;border-left:4px solid #1565c0;"'
+                    : '';
+            const statusCell = unpaid || partial
+                ? `<strong>${escapeHistoryText(payStatus)}</strong>`
+                : escapeHistoryText(payStatus);
+
+            return `<tr${rowStyle}>
+                <td style="border:1px solid #ddd;padding:4px;">${escapeHistoryText(historyFieldText(item, 'invoice_date'))}</td>
+                <td style="border:1px solid #ddd;padding:4px;">${numberCell}</td>
+                <td style="border:1px solid #ddd;padding:4px;">${escapeHistoryText(period)}</td>
+                <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(historyFieldText(item, 'carry_over'))}</td>
+                <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(historyFieldText(item, 'payment_amount'))}</td>
+                <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(historyFieldText(item, 'invoice_amount'))}</td>
+                <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(historyFieldText(item, 'balance'))}</td>
+                <td style="border:1px solid #ddd;padding:4px;">${statusCell}</td>
+            </tr>`;
+
+        }).join('');
+
+        return `<div style="overflow-x:auto;max-width:100%;">
+            <table style="width:100%;max-width:920px;border-collapse:collapse;font-size:12px;">
+                <thead>
+                    <tr>
+                        <th style="border:1px solid #ddd;padding:4px;">請求日</th>
+                        <th style="border:1px solid #ddd;padding:4px;">請求番号</th>
+                        <th style="border:1px solid #ddd;padding:4px;">請求対象期間</th>
+                        <th style="border:1px solid #ddd;padding:4px;text-align:right;">前回請求残高</th>
+                        <th style="border:1px solid #ddd;padding:4px;text-align:right;">今回入金額</th>
+                        <th style="border:1px solid #ddd;padding:4px;text-align:right;">当月税込売上</th>
+                        <th style="border:1px solid #ddd;padding:4px;text-align:right;">請求後残高</th>
+                        <th style="border:1px solid #ddd;padding:4px;">入金確認</th>
+                    </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+            </table>
+        </div>`;
+
+    };
+
+    const historyNumber = (value) => {
+        const number = Number(value);
+        return Number.isFinite(number) ? number : 0;
+    };
+
+    const historyAllocationRows = (record) => {
+        const table = record?.[F.allocationTable];
+        return Array.isArray(table?.value) ? table.value : [];
+    };
+
+    const historyPaymentAllocationView = (record) => {
+
+        const invoiceNos = [];
+        const allocationAmounts = [];
+        let allocatedToInvoice = 0;
+        let blankAllocated = 0;
+
+        historyAllocationRows(record).forEach((row) => {
+            const rowValue = row?.value || {};
+            const invoiceNo = String(rowValue?.[AF.invoiceNo]?.value ?? '').trim();
+            const amountText = String(rowValue?.[AF.allocationAmount]?.value ?? '').trim();
+            const amount = historyNumber(amountText);
+
+            if (!invoiceNo) {
+                blankAllocated += amount;
+                return;
+            }
+
+            invoiceNos.push(escapeHistoryText(invoiceNo));
+            allocationAmounts.push(escapeHistoryText(amountText));
+            allocatedToInvoice += amount;
+        });
+
+        const writeoffText = historyFieldText(record, F.writeoffAmount);
+        const writeoff = writeoffText !== ''
+            ? historyNumber(writeoffText)
+            : historyNumber(historyFieldText(record, F.paymentAmount))
+                + historyNumber(historyFieldText(record, F.fee))
+                + historyNumber(historyFieldText(record, F.discountAmount));
+        const remainder = writeoff - allocatedToInvoice - blankAllocated;
+        const unallocated = blankAllocated + (remainder > 0 ? remainder : 0);
+
+        return {
+            invoiceNos: invoiceNos.join('<br/>'),
+            allocationAmounts: allocationAmounts.join('<br/>'),
+            unallocated: String(unallocated),
+        };
+
+    };
+
+    const renderPaymentHistoryTable = (records) => {
+
+        if (!records.length) {
+            return '<p data-history-empty="payment">入金履歴はありません。</p>';
+        }
+
+        const rows = records.map((item) => {
+
+            const recordId = historyFieldText(item, '$id');
+            const paymentNo = historyFieldText(item, F.paymentNo);
+            const status = historyFieldText(item, F.paymentRecordStatus);
+            const cancelled = status === '取消';
+            const allocation = historyPaymentAllocationView(item);
+            const numberCell = recordId
+                ? historyLink(`/k/${PAYMENT_APP_ID}/show#record=${recordId}`, paymentNo)
+                : escapeHistoryText(paymentNo);
+            const statusCell = cancelled
+                ? '<strong data-payment-cancelled="1">取消</strong>'
+                : escapeHistoryText(status);
+
+            return `<tr${cancelled ? ' data-payment-cancelled-row="1" style="background:#f3f3f3;"' : ''}>
+                <td style="border:1px solid #ddd;padding:4px;">${escapeHistoryText(historyFieldText(item, F.paymentDate))}</td>
+                <td style="border:1px solid #ddd;padding:4px;">${numberCell}${cancelled ? ' <strong>取消</strong>' : ''}</td>
+                <td style="border:1px solid #ddd;padding:4px;">${escapeHistoryText(historyFieldText(item, F.paymentMethod))}</td>
+                <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(historyFieldText(item, F.paymentAmount))}</td>
+                <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(historyFieldText(item, F.fee))}</td>
+                <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(historyFieldText(item, F.discountAmount))}</td>
+                <td style="border:1px solid #ddd;padding:4px;">${allocation.invoiceNos}</td>
+                <td style="border:1px solid #ddd;padding:4px;text-align:right;">${allocation.allocationAmounts}</td>
+                <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(allocation.unallocated)}</td>
+                <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(historyFieldText(item, F.displayBalanceAfter))}</td>
+                <td style="border:1px solid #ddd;padding:4px;">${statusCell}</td>
+            </tr>`;
+
+        }).join('');
+
+        return `<div style="overflow-x:auto;max-width:100%;">
+            <table style="width:100%;max-width:920px;border-collapse:collapse;font-size:12px;">
+                <thead>
+                    <tr>
+                        <th style="border:1px solid #ddd;padding:4px;">入金日</th>
+                        <th style="border:1px solid #ddd;padding:4px;">入金番号</th>
+                        <th style="border:1px solid #ddd;padding:4px;">方法</th>
+                        <th style="border:1px solid #ddd;padding:4px;text-align:right;">入金額</th>
+                        <th style="border:1px solid #ddd;padding:4px;text-align:right;">手数料</th>
+                        <th style="border:1px solid #ddd;padding:4px;text-align:right;">値引</th>
+                        <th style="border:1px solid #ddd;padding:4px;">充当先請求番号</th>
+                        <th style="border:1px solid #ddd;padding:4px;text-align:right;">充当額</th>
+                        <th style="border:1px solid #ddd;padding:4px;text-align:right;">未充当額</th>
+                        <th style="border:1px solid #ddd;padding:4px;text-align:right;">入金後残高</th>
+                        <th style="border:1px solid #ddd;padding:4px;">状態</th>
+                    </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+            </table>
+        </div>`;
+
+    };
+
+    const liveHistoryCustomerCode = () => String(
+        kintone.app.record.get()?.record?.[F.customerCode]?.value ?? ''
+    ).trim();
+
+    const renderHistoryPanel = async (customerCode) => {
+
         const code = String(customerCode ?? '').trim();
+        const liveCode = liveHistoryCustomerCode();
 
         if (!code) {
+            if (liveCode) {
+                return;
+            }
+
+            historyRequestId += 1;
+
+            const emptyPanel = document.getElementById(PANEL_HISTORY_ID);
+
+            if (emptyPanel && emptyPanel.remove) {
+                emptyPanel.remove();
+            }
+
             return;
         }
 
-        const query = `${F.customerCode} = "${code.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}" order by ${F.paymentDate} desc, $id desc limit 20`;
-        const response = await kintone.api(kintone.api.url('/k/v1/records', true), 'GET', {
-            app: PAYMENT_APP_ID,
-            query,
-            fields: [
-                F.paymentDate,
-                F.paymentMethod,
-                F.paymentAmount,
-                F.fee,
-                F.discountAmount,
-                F.displayBalanceAfter,
-                F.clientName,
-                F.paymentNo,
-                F.paymentRecordStatus,
-            ],
-        });
+        if (liveCode && liveCode !== code) {
+            return;
+        }
+
+        const requestId = historyRequestId + 1;
+        historyRequestId = requestId;
+
+        const existing = document.getElementById(PANEL_HISTORY_ID);
+
+        if (existing && existing.remove) {
+            existing.remove();
+        }
 
         const container = document.createElement('div');
 
         container.id = PANEL_HISTORY_ID;
-        container.style.margin = '16px 0';
-        container.style.padding = '12px';
+        container.setAttribute('data-history-customer', code);
+        container.style.margin = '12px 0';
+        container.style.padding = '10px';
         container.style.border = '1px solid #ccc';
         container.style.background = '#fafafa';
+        container.style.maxWidth = '960px';
+        container.style.boxSizing = 'border-box';
 
-        const title = document.createElement('h3');
+        container.innerHTML = `
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+                <button type="button" data-history-tab="invoice">請求履歴</button>
+                <button type="button" data-history-tab="payment">入金履歴</button>
+                <button type="button" data-history-refresh="1">履歴を更新</button>
+            </div>
+            <div data-history-body="1">読み込み中です。</div>`;
 
-        title.textContent = '直近の入金履歴（参照）';
-        title.style.margin = '0 0 8px';
-        title.style.fontSize = '14px';
-        container.appendChild(title);
+        placeHistoryPanel(container);
+        renderHistoryMessage(container, '読み込み中です。');
 
-        const table = document.createElement('table');
+        const tabButtons = container.querySelectorAll ? container.querySelectorAll('[data-history-tab]') : [];
+        const refreshButton = container.querySelector ? container.querySelector('[data-history-refresh]') : null;
+        let invoiceRecords = [];
+        let paymentRecords = [];
+        let loadState = 'loading';
 
-        table.style.width = '100%';
-        table.style.borderCollapse = 'collapse';
-        table.style.fontSize = '12px';
+        const showActiveTab = () => {
 
-        table.innerHTML = `
-            <thead>
-                <tr>
-                    <th style="border:1px solid #ddd;padding:4px;">入金日</th>
-                    <th style="border:1px solid #ddd;padding:4px;">入金番号</th>
-                    <th style="border:1px solid #ddd;padding:4px;">方法</th>
-                    <th style="border:1px solid #ddd;padding:4px;text-align:right;">入金額</th>
-                    <th style="border:1px solid #ddd;padding:4px;text-align:right;">手数料</th>
-                    <th style="border:1px solid #ddd;padding:4px;text-align:right;">値引</th>
-                    <th style="border:1px solid #ddd;padding:4px;text-align:right;">入金後残高</th>
-                    <th style="border:1px solid #ddd;padding:4px;">お客様名</th>
-                </tr>
-            </thead>
-            <tbody></tbody>`;
-
-        const tbody = table.querySelector('tbody');
-
-        response.records.forEach((item) => {
-
-            const tr = document.createElement('tr');
-            const status = item[F.paymentRecordStatus]?.value ?? '';
-
-            if (status === '取消') {
-                tr.style.opacity = '0.55';
+            if (loadState === 'loading') {
+                renderHistoryMessage(container, '読み込み中です。');
+                return;
             }
 
-            tr.innerHTML = `
-                <td style="border:1px solid #ddd;padding:4px;">${item[F.paymentDate]?.value ?? ''}</td>
-                <td style="border:1px solid #ddd;padding:4px;">${item[F.paymentNo]?.value ?? ''}</td>
-                <td style="border:1px solid #ddd;padding:4px;">${item[F.paymentMethod]?.value ?? ''}</td>
-                <td style="border:1px solid #ddd;padding:4px;text-align:right;">${item[F.paymentAmount]?.value ?? ''}</td>
-                <td style="border:1px solid #ddd;padding:4px;text-align:right;">${item[F.fee]?.value ?? ''}</td>
-                <td style="border:1px solid #ddd;padding:4px;text-align:right;">${item[F.discountAmount]?.value ?? ''}</td>
-                <td style="border:1px solid #ddd;padding:4px;text-align:right;">${item[F.displayBalanceAfter]?.value ?? ''}</td>
-                <td style="border:1px solid #ddd;padding:4px;">${item[F.clientName]?.value ?? ''}</td>`;
+            if (loadState === 'error') {
+                renderHistoryMessage(container, '履歴を取得できませんでした。権限と通信を確認してください。');
+                return;
+            }
 
-            tbody.appendChild(tr);
+            const body = container.querySelector('[data-history-body]');
 
+            if (!body) {
+                return;
+            }
+
+            body.innerHTML = historyActiveTab === 'payment'
+                ? renderPaymentHistoryTable(paymentRecords)
+                : renderInvoiceHistoryTable(invoiceRecords);
+
+        };
+
+        Array.prototype.forEach.call(tabButtons, (button) => {
+            if (!button || typeof button.addEventListener !== 'function') {
+                return;
+            }
+            button.addEventListener('click', () => {
+                historyActiveTab = button.getAttribute('data-history-tab') === 'payment' ? 'payment' : 'invoice';
+                showActiveTab();
+            });
         });
 
-        if (response.records.length === 0) {
-            const tr = document.createElement('tr');
-            tr.innerHTML = '<td colspan="8" style="padding:8px;">入金履歴がありません。</td>';
-            tbody.appendChild(tr);
+        if (refreshButton && typeof refreshButton.addEventListener === 'function') {
+            refreshButton.addEventListener('click', () => {
+                const current = kintone.app.record.get().record;
+                void renderHistoryPanel(current?.[F.customerCode]?.value);
+            });
         }
 
-        container.appendChild(table);
+        const escaped = code.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 
-        const recordGaia = document.querySelector('#record-gaia');
+        try {
 
-        if (recordGaia) {
-            recordGaia.appendChild(container);
+            const [invoices, payments] = await Promise.all([
+                fetchCustomerHistoryRecords(
+                    INVOICE_APP_ID,
+                    `customer_code = "${escaped}" order by invoice_date desc, invoice_no desc`,
+                    ['$id', 'invoice_date', 'invoice_no', 'billing_from', 'billing_to', 'carry_over', 'payment_amount', 'invoice_amount', 'balance', 'payment_status', 'invoice_status']
+                ),
+                fetchCustomerHistoryRecords(
+                    PAYMENT_APP_ID,
+                    `${F.customerCode} = "${escaped}" order by ${F.paymentDate} desc, $id desc`,
+                    ['$id', F.paymentDate, F.paymentNo, F.paymentMethod, F.paymentAmount, F.fee, F.discountAmount, F.writeoffAmount, F.displayBalanceAfter, F.paymentRecordStatus, F.allocationTable]
+                ),
+            ]);
+
+            if (requestId !== historyRequestId) {
+                return;
+            }
+
+            const currentCode = String(kintone.app.record.get().record?.[F.customerCode]?.value ?? '').trim();
+
+            if (currentCode !== code) {
+                return;
+            }
+
+            invoiceRecords = invoices.filter((item) => {
+                const status = historyFieldText(item, 'invoice_status');
+                return status === '請求済' || status === '確定';
+            });
+            paymentRecords = payments;
+            loadState = 'ready';
+            showActiveTab();
+
+        } catch (error) {
+
+            console.error('[payment_desktop] history', error);
+
+            if (requestId !== historyRequestId) {
+                return;
+            }
+
+            loadState = 'error';
+            showActiveTab();
+
         }
 
     };
