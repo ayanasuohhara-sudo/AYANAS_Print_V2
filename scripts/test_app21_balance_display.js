@@ -415,7 +415,7 @@ const fire = async (desktop, type) => {
     const P = loadCreate(readOnlyApi);
     assert('version is 2.1.4', P.VERSION === '2.1.4', P.VERSION);
     const desktopSource = fs.readFileSync(path.join(ROOT, 'customize/payment_desktop.js'), 'utf8');
-    assert('desktop version is 2.1.8', desktopSource.includes("PAYMENT_DESKTOP_VERSION = '2.1.8'"));
+    assert('desktop version is 2.1.9', desktopSource.includes("PAYMENT_DESKTOP_VERSION = '2.1.9'"));
 
     const fresh = payment({
         id: '',
@@ -697,7 +697,8 @@ const fire = async (desktop, type) => {
     const mismatched = await fire(desktop, 'app.record.edit.submit');
     assert(
         'mismatched invoice refuses save with a clear error',
-        String(mismatched.error || '').includes('選択中の取引先 B003 の請求ではありません。保存できません。'),
+        String(mismatched.error || '').includes('選択中の取引先 B003 の請求ではありません。保存できません。')
+            || String(mismatched.error || '').includes('取引先が表示時の C900 から B003 に変わっています。'),
         mismatched.error
     );
     assert('mismatched save does not write', desktop.writes.length === 0, JSON.stringify(desktop.writes));

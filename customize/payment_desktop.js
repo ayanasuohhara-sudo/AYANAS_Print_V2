@@ -4,7 +4,7 @@
     /**
      * 入金管理 App 21（V2）
      * payment_desktop.js — 画面イベント・未入金請求取得・請求書同期
-     * PAYMENT_DESKTOP_VERSION: 2.1.8
+     * PAYMENT_DESKTOP_VERSION: 2.1.9
      */
 
     if (typeof PaymentCreateV2 === 'undefined') {
@@ -21,7 +21,7 @@
         return;
     }
 
-    const PAYMENT_DESKTOP_VERSION = '2.1.8';
+    const PAYMENT_DESKTOP_VERSION = '2.1.9';
 
     const PAYMENT_APP_ID = PaymentCreateV2.getPaymentAppId();
 
@@ -751,6 +751,7 @@
         }
 
         applyRecordToScreen(record, { includeAllocationTable: true });
+        await captureOldestDisplaySnapshot(kintone.app.record.get().record);
         historySelectionState = await buildHistorySelectionState(historySelectionState.invoiceRecords, customerCode);
         showHistorySelectMessage(`${invoiceNo} を充当明細へ入れました。今回充当額は入力してください。`);
 
@@ -1499,6 +1500,11 @@
             includeAllocationTable: hasAllocationRows(record),
         });
 
+        if (oldestDisplaySnapshot && oldestFieldText(record, F.customerCode) === oldestDisplaySnapshot.customerCode) {
+            oldestDisplaySnapshot.writeoff = PaymentCreateV2.computeWriteoffAmount(record);
+            oldestDisplaySnapshot.allocations = snapshotAllocationRows(record);
+        }
+
     };
 
     const onCustomerOrAmountChange = (event) => {
@@ -1646,16 +1652,27 @@
                 signature: JSON.stringify(paymentRecord?.[F.allocationTable]?.value ?? []),
             }))
             .sort((left, right) => left.id.localeCompare(right.id));
-        const unpaid = PaymentCreateV2.sortInvoicesOldestFirst(invoices).map((invoiceRecord) => ({
-            invoiceNo: oldestFieldText(invoiceRecord, 'invoice_no'),
-            status: oldestFieldText(invoiceRecord, 'invoice_status'),
-            open: PaymentCreateV2.computeInvoiceOpenBalance(invoiceRecord, payments, excludeId),
-        }));
+        const unpaid = [];
+
+        for (const invoiceRecord of PaymentCreateV2.sortInvoicesOldestFirst(invoices)) {
+            const invoiceNo = oldestFieldText(invoiceRecord, 'invoice_no');
+            const fetched = invoiceNo ? await PaymentCreateV2.fetchInvoiceRecordByNo(invoiceNo) : null;
+            const totals = PaymentCreateV2.aggregateInvoiceFromPayments(payments, invoiceNo, excludeId);
+
+            unpaid.push({
+                invoiceNo,
+                status: oldestFieldText(fetched || invoiceRecord, 'invoice_status'),
+                customerCode: oldestFieldText(fetched || invoiceRecord, 'customer_code') || customerCode,
+                open: PaymentCreateV2.computeInvoiceOpenBalance(fetched || invoiceRecord, payments, excludeId),
+                allocated: totals.cash + totals.fee + totals.discount,
+            });
+        }
 
         oldestDisplaySnapshot = {
             customerCode,
             excludeId,
             writeoff: PaymentCreateV2.computeWriteoffAmount(record),
+            allocations: snapshotAllocationRows(record),
             payments: customerPayments,
             unpaid,
         };
@@ -1663,6 +1680,11 @@
         return oldestDisplaySnapshot;
 
     };
+
+    const snapshotAllocationRows = (record) => (record?.[F.allocationTable]?.value ?? []).map((row) => ({
+        invoiceNo: String(row?.value?.[AF.invoiceNo]?.value ?? '').trim(),
+        amount: String(row?.value?.[AF.allocationAmount]?.value ?? '').trim(),
+    }));
 
     const formatOldestUnpaid = (unpaid) => (unpaid || [])
         .map((item) => `${item.invoiceNo} ${item.open}`)
@@ -1675,21 +1697,31 @@
         }
 
         const customerCode = oldestFieldText(record, F.customerCode);
-
-        if (!customerCode || customerCode !== oldestDisplaySnapshot.customerCode) {
-            return '';
-        }
-
         const differences = [];
+
+        if (customerCode !== oldestDisplaySnapshot.customerCode) {
+            differences.push(`取引先が表示時の ${oldestDisplaySnapshot.customerCode} から ${customerCode || '空'} に変わっています。`);
+        }
 
         const excludeId = getRecordId(record);
         const invoices = await PaymentCreateV2.fetchBilledInvoicesForCustomer(customerCode || oldestDisplaySnapshot.customerCode);
         const payments = await PaymentCreateV2.fetchAllActivePaymentRecords();
-        const latestUnpaid = PaymentCreateV2.sortInvoicesOldestFirst(invoices).map((invoiceRecord) => ({
-            invoiceNo: oldestFieldText(invoiceRecord, 'invoice_no'),
-            status: oldestFieldText(invoiceRecord, 'invoice_status'),
-            open: PaymentCreateV2.computeInvoiceOpenBalance(invoiceRecord, payments, excludeId),
-        }));
+        const latestUnpaid = [];
+
+        for (const invoiceRecord of PaymentCreateV2.sortInvoicesOldestFirst(invoices)) {
+            const invoiceNo = oldestFieldText(invoiceRecord, 'invoice_no');
+            const fetched = invoiceNo ? await PaymentCreateV2.fetchInvoiceRecordByNo(invoiceNo) : null;
+            const source = fetched || invoiceRecord;
+            const totals = PaymentCreateV2.aggregateInvoiceFromPayments(payments, invoiceNo, excludeId);
+
+            latestUnpaid.push({
+                invoiceNo,
+                status: oldestFieldText(source, 'invoice_status'),
+                customerCode: oldestFieldText(source, 'customer_code'),
+                open: PaymentCreateV2.computeInvoiceOpenBalance(source, payments, excludeId),
+                allocated: totals.cash + totals.fee + totals.discount,
+            });
+        }
         const latestByNo = {};
 
         latestUnpaid.forEach((item) => {
@@ -1710,6 +1742,18 @@
 
             if (Number(latest.open) !== Number(item.open)) {
                 differences.push(`請求 ${item.invoiceNo} の未収が表示時の ${item.open} から ${latest.open} に変わっています。`);
+            }
+
+            if (latest.customerCode && item.customerCode && latest.customerCode !== item.customerCode) {
+                differences.push(`請求 ${item.invoiceNo} の取引先が ${item.customerCode} から ${latest.customerCode} に変わっています。`);
+            }
+
+            if (latest.customerCode && customerCode && latest.customerCode !== customerCode) {
+                differences.push(`請求 ${item.invoiceNo} は取引先 ${customerCode} の請求ではありません。`);
+            }
+
+            if (Number(latest.allocated) !== Number(item.allocated)) {
+                differences.push(`請求 ${item.invoiceNo} の充当済額が表示時の ${item.allocated} から ${latest.allocated} に変わっています。`);
             }
         });
 
@@ -1733,8 +1777,21 @@
 
         const writeoff = PaymentCreateV2.computeWriteoffAmount(record);
 
-        if (Number(writeoff) !== Number(oldestDisplaySnapshot.writeoff) && oldestDisplaySnapshot.writeoff != null) {
-            // 画面で利用者が金額を直した場合は、保存直前の画面値を正とする。外部差分だけを止める。
+        if (Number(writeoff) !== Number(oldestDisplaySnapshot.writeoff)) {
+            differences.push(`消込額が表示時の ${oldestDisplaySnapshot.writeoff} から ${writeoff} に変わっています。`);
+        }
+
+        const allocationTotal = PaymentCreateV2.sumAllocationAmount(record);
+
+        if (Math.abs(writeoff - allocationTotal) > 0.0001) {
+            differences.push(`消込額 ${writeoff} と充当額合計 ${allocationTotal} が一致しません。`);
+        }
+
+        const currentAllocations = snapshotAllocationRows(record);
+        const shownAllocations = oldestDisplaySnapshot.allocations || [];
+
+        if (JSON.stringify(currentAllocations) !== JSON.stringify(shownAllocations)) {
+            differences.push(`充当額が表示時から変わっています。表示時: ${JSON.stringify(shownAllocations)} 保存直前: ${JSON.stringify(currentAllocations)}`);
         }
 
         (record[F.allocationTable]?.value ?? []).forEach((row) => {
@@ -1834,7 +1891,7 @@
             PaymentCreateV2.splitWriteoffToRows(record);
             await refreshCalculations(record, excludeId);
             applyRecordToScreen(record, { includeAllocationTable: true });
-            await captureOldestDisplaySnapshot(record);
+            await captureOldestDisplaySnapshot(kintone.app.record.get().record);
 
         } catch (error) {
 

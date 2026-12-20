@@ -352,7 +352,7 @@ const openCreate = async (env, customer, amount, fee, discount) => {
 
 (async () => {
     const source = fs.readFileSync(path.join(ROOT, 'customize/payment_desktop.js'), 'utf8');
-    assert('desktop version is 2.1.8', source.includes("PAYMENT_DESKTOP_VERSION = '2.1.8'"));
+    assert('desktop version is 2.1.9', source.includes("PAYMENT_DESKTOP_VERSION = '2.1.9'"));
     assert('create version stays 2.1.4', fs.readFileSync(path.join(ROOT, 'customize/payment_create.js'), 'utf8').includes("PAYMENT_JS_VERSION = '2.1.4'"));
     assert('oldest button label is present', source.includes('古い未収から充当'));
     assert('pre-save message names the missing cross-app lock', source.includes('同時保存の競合は残ります'));
@@ -437,6 +437,34 @@ const openCreate = async (env, customer, amount, fee, discount) => {
     status.invoices[7][4] = '取消';
     const statusSubmit = await status.fire('app.record.create.submit', status.getRecord());
     assert('invoice status change before save stops the save', String(statusSubmit.error || '').includes('2610-099'), statusSubmit.error);
+
+    const customerSave = makeEnv();
+    await openCreate(customerSave, 'C001', '10000');
+    customerSave.getRecord().customer_code.value = 'B003';
+    const customerSubmit = await customerSave.fire('app.record.create.submit', customerSave.getRecord());
+    assert('customer change before save stops the save', String(customerSubmit.error || '').includes('取引先が表示時の C001 から B003 に変わっています'), customerSubmit.error);
+
+    const clearing = makeEnv();
+    await openCreate(clearing, 'C001', '10000');
+    clearing.getRecord().payment_amount.value = '8000';
+    const clearingSubmit = await clearing.fire('app.record.create.submit', clearing.getRecord());
+    assert('clearing amount change before save stops the save', String(clearingSubmit.error || '').includes('消込額が表示時の 10000 から 8000 に変わっています'), clearingSubmit.error);
+
+    const allocationChange = makeEnv();
+    await openCreate(allocationChange, 'C001', '10000');
+    allocationChange.clickOldest();
+    await waitFor(() => allocationChange.rows().some((row) => row.amount === '10000'), 'allocation before edit');
+    allocationChange.getRecord().payment_allocation.value[0].value.allocation_amount.value = '4000';
+    const allocationSubmit = await allocationChange.fire('app.record.create.submit', allocationChange.getRecord());
+    assert('allocation amount change before save stops the save', String(allocationSubmit.error || '').includes('充当額が表示時から変わっています'), allocationSubmit.error);
+
+    const prevented = makeEnv();
+    await openCreate(prevented, 'C001', '10000');
+    prevented.payments.push(['88', 'C001', '2026-12-20', 'P2612-088', '有効', '4000', '0', '0', '振込']);
+    prevented.allocations[88] = [{ invoice: '2610-099', amount: '4000' }];
+    prevented.clickOldest();
+    await waitFor(() => prevented.alerts.length > 0 || prevented.rows().some((row) => row.invoice === '2610-099'), 'double allocation prevention');
+    assert('double-allocation prevention allocates only the remaining 6000', prevented.rows().some((row) => row.invoice === '2610-099' && row.amount === '6000') && !prevented.rows().some((row) => row.amount === '10000'), JSON.stringify(prevented.rows()));
 
     const stable = makeEnv();
     await openCreate(stable, 'C001', '10000');

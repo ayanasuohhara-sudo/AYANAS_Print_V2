@@ -412,7 +412,7 @@ const waitFor = async (predicate, label) => {
 
 (async () => {
     const source = fs.readFileSync(path.join(ROOT, 'customize/payment_desktop.js'), 'utf8');
-    assert('desktop version is 2.1.8', source.includes("PAYMENT_DESKTOP_VERSION = '2.1.8'"));
+    assert('desktop version is 2.1.9', source.includes("PAYMENT_DESKTOP_VERSION = '2.1.9'"));
     assert('detail show reuses the history renderer', /const onDetailShow[\s\S]{0,500}renderHistoryPanel/.test(source));
     assert('detail show does not add a second history renderer', (source.match(/const renderHistoryPanel/g) || []).length === 1);
     assert('create version stays 2.1.4', fs.readFileSync(path.join(ROOT, 'customize/payment_create.js'), 'utf8').includes("PAYMENT_JS_VERSION = '2.1.4'"));

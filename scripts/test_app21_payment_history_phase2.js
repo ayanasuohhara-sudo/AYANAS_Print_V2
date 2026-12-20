@@ -384,7 +384,7 @@ const allocatedNos = (env) => env.allocationRows()
 
 (async () => {
     const source = fs.readFileSync(path.join(ROOT, 'customize/payment_desktop.js'), 'utf8');
-    assert('desktop version is 2.1.8', source.includes("PAYMENT_DESKTOP_VERSION = '2.1.8'"));
+    assert('desktop version is 2.1.9', source.includes("PAYMENT_DESKTOP_VERSION = '2.1.9'"));
     assert('create version stays 2.1.4', fs.readFileSync(path.join(ROOT, 'customize/payment_create.js'), 'utf8').includes("PAYMENT_JS_VERSION = '2.1.4'"));
     assert('selection button label is 充当先に選択', source.includes('充当先に選択'));
     assert('phase 3 button label is present', source.includes('古い未収から充当'));
