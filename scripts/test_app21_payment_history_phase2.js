@@ -384,10 +384,10 @@ const allocatedNos = (env) => env.allocationRows()
 
 (async () => {
     const source = fs.readFileSync(path.join(ROOT, 'customize/payment_desktop.js'), 'utf8');
-    assert('desktop version is 2.1.7', source.includes("PAYMENT_DESKTOP_VERSION = '2.1.7'"));
+    assert('desktop version is 2.1.10', source.includes("PAYMENT_DESKTOP_VERSION = '2.1.10'"));
     assert('create version stays 2.1.4', fs.readFileSync(path.join(ROOT, 'customize/payment_create.js'), 'utf8').includes("PAYMENT_JS_VERSION = '2.1.4'"));
     assert('selection button label is 充当先に選択', source.includes('充当先に選択'));
-    assert('phase 3 button is absent', !source.includes('古い未収から充当'));
+    assert('phase 3 button label is present', source.includes('古い未収から充当'));
     assert('selection does not call suggestAllocationAmounts', !/selectHistoryInvoice[\s\S]{0,1800}suggestAllocationAmounts/.test(source));
 
     const b003 = makeEnv();

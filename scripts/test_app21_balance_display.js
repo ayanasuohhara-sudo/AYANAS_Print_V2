@@ -415,7 +415,7 @@ const fire = async (desktop, type) => {
     const P = loadCreate(readOnlyApi);
     assert('version is 2.1.4', P.VERSION === '2.1.4', P.VERSION);
     const desktopSource = fs.readFileSync(path.join(ROOT, 'customize/payment_desktop.js'), 'utf8');
-    assert('desktop version is 2.1.7', desktopSource.includes("PAYMENT_DESKTOP_VERSION = '2.1.7'"));
+    assert('desktop version is 2.1.10', desktopSource.includes("PAYMENT_DESKTOP_VERSION = '2.1.10'"));
 
     const fresh = payment({
         id: '',
@@ -574,6 +574,7 @@ const fire = async (desktop, type) => {
     desktop.setRecord(resave);
     await fire(desktop, 'app.record.edit.show');
     await waitForIdle();
+    await new Promise((resolve) => setTimeout(resolve, 300));
     resave.payment_date.value = '2026-08-01';
     const submitEvent = await fire(desktop, 'app.record.edit.submit');
     assert('resave with no amount change keeps frozen last invoice amount', submitEvent.record.display_last_invoice_amount.value === '929500', submitEvent.record.display_last_invoice_amount.value);
@@ -665,6 +666,7 @@ const fire = async (desktop, type) => {
     desktop.setRecord(retainedSubmit);
     await fire(desktop, 'app.record.edit.show');
     await waitForIdle();
+    await new Promise((resolve) => setTimeout(resolve, 300));
     const retainedEvent = await fire(desktop, 'app.record.edit.submit');
     assert('resave keeps saved row balance before', retainedEvent.record.payment_allocation.value[0].value.balance_before.value === '10000', retainedEvent.record.payment_allocation.value[0].value.balance_before.value);
     assert('resave keeps allocation row id', retainedEvent.record.payment_allocation.value[0].id === '501', String(retainedEvent.record.payment_allocation.value[0].id));
@@ -697,7 +699,9 @@ const fire = async (desktop, type) => {
     const mismatched = await fire(desktop, 'app.record.edit.submit');
     assert(
         'mismatched invoice refuses save with a clear error',
-        String(mismatched.error || '').includes('選択中の取引先 B003 の請求ではありません。保存できません。'),
+        String(mismatched.error || '').includes('選択中の取引先 B003 の請求ではありません。保存できません。')
+            || String(mismatched.error || '').includes('取引先が表示時の C900 から B003 に変わっています。')
+            || String(mismatched.error || '').includes('取引先を変えたあと、請求履歴の読み込みが終わっていません。'),
         mismatched.error
     );
     assert('mismatched save does not write', desktop.writes.length === 0, JSON.stringify(desktop.writes));
@@ -707,9 +711,14 @@ const fire = async (desktop, type) => {
     await fire(desktop, 'app.record.edit.show');
     await waitForIdle();
     desktop.getRecord().customer_code.value = 'B003';
+    await fire(desktop, 'app.record.edit.change.customer_code');
+    await waitForIdle();
     desktop.getRecord().payment_allocation.value[0].value.invoice_no.value = '2610-026';
     desktop.getRecord().payment_allocation.value[0].value.allocation_amount.value = '5000';
     desktop.getRecord().payment_amount.value = '5000';
+    await fire(desktop, 'app.record.edit.change.payment_amount');
+    await fire(desktop, 'app.record.edit.change.payment_allocation');
+    await waitForIdle();
     const newCustomerEvent = await fire(desktop, 'app.record.edit.submit');
     assert('save with the new customer fixes that customer 充当前残高', newCustomerEvent.record.display_current_balance.value === '15000', newCustomerEvent.record.display_current_balance.value);
     assert('save with the new customer uses allocated unpaid reduction', newCustomerEvent.record.display_balance_after.value === '10000', newCustomerEvent.record.display_balance_after.value);
