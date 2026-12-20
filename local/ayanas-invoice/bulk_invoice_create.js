@@ -197,6 +197,8 @@
 
         const invoiceNo = await InvoiceCreate.generateUniqueInvoiceNo(invoiceDate);
 
+        const savedClosingDate = await InvoiceCreate.resolveLiveSavedClosingDate(job.executionLabel);
+
         const recordPayload = InvoiceCreate.buildMonthlyInvoiceRecord({
 
             customerCode,
@@ -205,7 +207,7 @@
 
             closingYm,
 
-            closingDate: job.executionLabel,
+            closingDate: savedClosingDate,
 
             billingFrom: resolvedBillingFrom,
 

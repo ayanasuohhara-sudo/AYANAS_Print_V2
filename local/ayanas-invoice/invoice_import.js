@@ -758,7 +758,7 @@
                     customer_code: customerCode,
                     customer_name: context.customerName,
                     closing_ym: context.closingYm,
-                    closing_date: context.closingDate,
+                    closing_date: await InvoiceCalc.resolveLiveSavedClosingDate(context.closingDate),
                     billing_from: context.billingFrom,
                     billing_to: context.billingTo,
                     period_label: context.periodLabel,
@@ -783,7 +783,7 @@
                 customer_code: customerCode,
                 customer_name: context.customerName,
                 closing_ym: context.closingYm,
-                closing_date: context.closingDate,
+                closing_date: await InvoiceCalc.resolveLiveSavedClosingDate(context.closingDate),
                 billing_from: context.billingFrom,
                 billing_to: context.billingTo,
                 period_label: context.periodLabel,
@@ -828,7 +828,7 @@
 
         return {
             header: {
-                closing_date: closingDate,
+                closing_date: await InvoiceCalc.resolveLiveSavedClosingDate(closingDate),
                 closing_ym: period.closingYm,
                 customer_code: customerCode,
                 customer_name: customer.customer_name,

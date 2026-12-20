@@ -212,11 +212,13 @@
         const closingYm = formatClosingYmFromDate(deliveryDate);
         const invoiceNo = await InvoiceNumber.generateUniqueInvoiceNo(invoiceDate);
 
+        const savedClosingDate = await InvoiceCalc.resolveLiveSavedClosingDate(CLOSING.ONCE);
+
         const recordPayload = InvoiceCalc.buildMonthlyInvoiceRecord({
             customerCode,
             customerName,
             closingYm,
-            closingDate: CLOSING.ONCE,
+            closingDate: savedClosingDate,
             billingFrom: deliveryDate,
             billingTo: deliveryDate,
             details,
