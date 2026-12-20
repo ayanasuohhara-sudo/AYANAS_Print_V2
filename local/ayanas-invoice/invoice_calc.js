@@ -47,6 +47,25 @@
         escapeQueryValue,
     } = InvoiceUtils;
 
+    const fetchLiveCustomerClosingOptions = async () => {
+
+        const response = await kintoneApi(
+            kintone.api.url('/k/v1/app/form/fields', true),
+            'GET',
+            {
+                app: InvoiceConfig.getAppId('CUSTOMER'),
+            }
+        );
+
+        const field = response?.properties?.[CUSTOMER_FIELDS.closingDate];
+
+        return Object.values(field?.options || {})
+            .sort((left, right) => Number(left.index) - Number(right.index))
+            .map((option) => String(option.label ?? '').trim())
+            .filter((label) => label !== '');
+
+    };
+
     const mapClosingLabelsToKintoneValues = async (labels) => {
 
         const normalizedTargets = [...new Set(
@@ -59,15 +78,20 @@
             return [];
         }
 
-        const fetchOptions = typeof InvoiceUtils.fetchCustomerClosingOptions === 'function'
-            ? InvoiceUtils.fetchCustomerClosingOptions.bind(InvoiceUtils)
-            : null;
+        let options = [];
 
-        if (!fetchOptions) {
-            return normalizedTargets;
+        try {
+            options = await fetchLiveCustomerClosingOptions();
+        } catch (error) {
+            console.warn('[AYANAS Invoice] closing_date live options fetch failed; query skipped', error);
+            return [];
         }
 
-        const options = await fetchOptions();
+        if (options.length === 0) {
+            console.warn('[AYANAS Invoice] closing_date live options empty; query skipped');
+            return [];
+        }
+
         const resolved = [];
 
         normalizedTargets.forEach((target) => {
@@ -79,8 +103,7 @@
                 return;
             }
 
-            console.warn(`[AYANAS Invoice] closing_date option not found for "${target}", using as-is`);
-            resolved.push(target);
+            console.warn(`[AYANAS Invoice] closing_date option not found for "${target}"; not added to query`);
 
         });
 

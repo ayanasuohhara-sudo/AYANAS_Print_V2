@@ -4,7 +4,7 @@
     /**
      * 入金管理 App 21（V2）
      * payment_create.js — 充当集計・請求書 App 35 同期
-     * PAYMENT_JS_VERSION: 2.1.1
+     * PAYMENT_JS_VERSION: 2.1.2
      *
      * グローバル名 PaymentCreateV2（AYANAS Invoice プラグインの PaymentCreate と衝突しない）
      *
@@ -17,7 +17,7 @@
      * - 再計算は常に絶対値（加算差分ではない）→ 再編集でも二重計上しない
      */
 
-    const PAYMENT_JS_VERSION = '2.1.1';
+    const PAYMENT_JS_VERSION = '2.1.2';
 
     const PaymentCreateV2 = {};
 
@@ -88,14 +88,26 @@
 
     const INVOICE_STATUS_BILLED = '請求済';
     /**
-     * App 35 現行: 未請求 / 請求済 / 取消。
-     * legacy Invoice プラグイン由来の「確定」も請求確定済みとして扱う（繰越ソース）。
+     * App 35 現行の請求状態: 未請求 / 請求済 / 取消。
+     * 検索に載せてよいのは、このドロップダウンに存在する値だけ。
+     * 「確定」「作成中」は選択肢に無い。records 検索へ入れると GAIA_IQ10 になる。
+     * 取得済みレコードの判定では、legacy「確定」も請求済として扱う。
      * 「作成中」「未請求」は未確定 → 繰越ソースにしない。
      */
     const INVOICE_STATUS_CONFIRMED_LEGACY = '確定';
     const INVOICE_STATUS_CANCEL = '取消';
     const INVOICE_STATUS_UNBILLED = '未請求';
     const INVOICE_STATUS_CREATING = '作成中';
+
+    const APP35_INVOICE_STATUS_OPTIONS = [
+        INVOICE_STATUS_UNBILLED,
+        INVOICE_STATUS_BILLED,
+        INVOICE_STATUS_CANCEL,
+    ];
+
+    const QUERY_BILLED_INVOICE_STATUSES = [
+        INVOICE_STATUS_BILLED,
+    ];
 
     const BILLED_INVOICE_STATUSES = [
         INVOICE_STATUS_BILLED,
@@ -214,7 +226,8 @@
 
     PaymentCreateV2.buildBilledInvoiceStatusCondition = () => {
 
-        const labels = BILLED_INVOICE_STATUSES
+        const labels = QUERY_BILLED_INVOICE_STATUSES
+            .filter((status) => APP35_INVOICE_STATUS_OPTIONS.includes(status))
             .map((status) => `"${escapeQueryValue(status)}"`)
             .join(', ');
 
@@ -1321,6 +1334,8 @@
     };
 
     PaymentCreateV2.BILLED_INVOICE_STATUSES = BILLED_INVOICE_STATUSES;
+    PaymentCreateV2.QUERY_BILLED_INVOICE_STATUSES = QUERY_BILLED_INVOICE_STATUSES;
+    PaymentCreateV2.APP35_INVOICE_STATUS_OPTIONS = APP35_INVOICE_STATUS_OPTIONS;
     PaymentCreateV2.UNCONFIRMED_INVOICE_STATUSES = UNCONFIRMED_INVOICE_STATUSES;
     PaymentCreateV2.isBilledInvoiceStatus = isBilledInvoiceStatus;
     PaymentCreateV2.isUnconfirmedInvoiceStatus = isUnconfirmedInvoiceStatus;

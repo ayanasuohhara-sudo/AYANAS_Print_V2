@@ -159,7 +159,10 @@ const makeSandbox = (appId) => {
                 records = records.filter((row) => row.invoice_no.value === no[1]);
             }
             if (/invoice_status in/.test(query)) {
-                records = records.filter((row) => ['請求済', '確定'].includes(row.invoice_status.value));
+                if (/"確定"|"作成中"/.test(query)) {
+                    throw new Error('The item of "確定" does not exist in the "請求状態" field.');
+                }
+                records = records.filter((row) => row.invoice_status.value === '請求済');
             }
             return { records, record: records[0] };
         },
