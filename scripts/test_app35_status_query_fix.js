@@ -260,6 +260,194 @@ const load = (sandbox, rel) => {
         closingQueries[0] && closingQueries[0].body.query
     );
 
+    const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/fixtures/app35-carryover-named-customers.json'), 'utf8'));
+    const field = (value) => ({ value: value == null ? '' : String(value) });
+    const invoiceRecords = fixture.invoices.map((row) => ({
+        $id: field(row.id),
+        invoice_no: field(row.no),
+        invoice_date: field(row.date),
+        invoice_status: field(row.status),
+        customer_code: field(row.customer),
+        invoice_amount: field(row.amount),
+        total: field(row.total),
+        carry_over: field(row.carry),
+        payment_amount: field(row.pay),
+        discount_amount: field(row.discount),
+        balance: field(row.balance),
+        payment_status: field(row.payStatus),
+        billing_from: field(row.from),
+        billing_to: field(row.to),
+    }));
+    const paymentRecords = fixture.payments.map((row) => ({
+        $id: field(row.id),
+        payment_no: field(row.no),
+        payment_date: field(row.date),
+        customer_code: field(row.customer),
+        payment_amount: field(row.amount),
+        fee: field(row.fee),
+        discount_amount: field(row.discount),
+        writeoff_amount: field(row.writeoff),
+        payment_record_status: field(row.status),
+        payment_method: field('振込'),
+        display_balance_after: field('0'),
+        payment_allocation: {
+            value: (row.alloc || []).map((alloc) => ({
+                value: {
+                    invoice_no: field(alloc.invoice_no),
+                    cash_allocation: field(alloc.cash),
+                    fee_allocation: field(alloc.fee),
+                    discount_allocation: field(alloc.discount),
+                    allocation_amount: field(alloc.allocation),
+                },
+            })),
+        },
+    }));
+    const blankPayment = () => ({
+        payment_no: field(''),
+        payment_date: field(''),
+        customer_code: field(''),
+        payment_amount: field(''),
+        fee: field('0'),
+        discount_amount: field('0'),
+        writeoff_amount: field('0'),
+        allocation_total: field('0'),
+        allocation_diff: field('0'),
+        display_last_invoice_amount: field('0'),
+        display_current_balance: field('0'),
+        display_balance_after: field('0'),
+        payment_record_status: field('有効'),
+        payment_allocation: { value: [] },
+    });
+
+    const runShow = async (type, record) => {
+        const alerts = [];
+        const queries = [];
+        let current = JSON.parse(JSON.stringify(record));
+        const handlers = [];
+        const sandbox = {
+            console,
+            Number,
+            String,
+            Array,
+            Object,
+            Math,
+            JSON,
+            Date,
+            Error,
+            RegExp,
+            parseInt,
+            parseFloat,
+            isNaN,
+            undefined,
+            URLSearchParams,
+            setTimeout: (fn) => {
+                fn();
+                return 0;
+            },
+            clearTimeout,
+            alert(message) {
+                alerts.push(String(message));
+            },
+            location: { search: '', origin: 'https://example.test' },
+            document: {
+                body: { appendChild() {} },
+                getElementById: () => null,
+                createElement: () => ({
+                    style: {},
+                    appendChild() {},
+                    setAttribute() {},
+                    addEventListener() {},
+                    querySelector: () => ({ appendChild() {} }),
+                    textContent: '',
+                    innerHTML: '',
+                }),
+                querySelector: () => null,
+                addEventListener() {},
+            },
+            kintone: {
+                app: {
+                    getId: () => 21,
+                    record: {
+                        get: () => ({ record: current }),
+                        set: ({ record: patch }) => {
+                            Object.assign(current, patch);
+                        },
+                        getHeaderMenuSpaceElement: () => null,
+                        getSpaceElement: () => null,
+                        getFieldElement: () => null,
+                        setFieldShown() {},
+                    },
+                },
+                events: {
+                    on(types, handler) {
+                        handlers.push({ types: [].concat(types), handler });
+                    },
+                },
+                api: async (url, method, body) => {
+                    const query = String(body?.query || '');
+                    queries.push({ app: body?.app, query, method, url: String(url) });
+                    if (method !== 'GET') {
+                        throw new Error('show test must stay read-only: ' + method);
+                    }
+                    if (/"確定"|"作成中"/.test(query)) {
+                        throw new Error('The item of "確定" does not exist in the "請求状態" field.');
+                    }
+                    if (String(url).includes('/record') && !String(url).includes('/records')) {
+                        const found = paymentRecords.find((row) => row.$id.value === String(body.id));
+                        return { record: found || current };
+                    }
+                    let records = body?.app === 21 ? paymentRecords : invoiceRecords;
+                    const code = /customer_code = "([^"]+)"/.exec(query);
+                    if (code) {
+                        records = records.filter((row) => row.customer_code.value === code[1]);
+                    }
+                    if (/invoice_status in/.test(query)) {
+                        records = records.filter((row) => row.invoice_status.value === '請求済');
+                    }
+                    return { records, record: records[0] };
+                },
+            },
+        };
+        sandbox.window = sandbox;
+        sandbox.self = sandbox;
+        sandbox.global = sandbox;
+        sandbox.kintone.api.url = (p) => p;
+        load(sandbox, 'customize/payment_create.js');
+        load(sandbox, 'customize/payment_desktop.js');
+        const showHandlers = handlers.filter((item) => item.types.includes(type));
+        for (const item of showHandlers) {
+            await item.handler({ type, record: current });
+        }
+        await new Promise((resolve) => setImmediate(resolve));
+        await new Promise((resolve) => setImmediate(resolve));
+        return { alerts, queries, version: sandbox.PaymentCreateV2.VERSION, record: current };
+    };
+
+    const created = await runShow('app.record.create.show', blankPayment());
+    assert('payment create show uses version 2.1.2', created.version === '2.1.2', created.version);
+    assert('payment create show does not alert', created.alerts.length === 0, created.alerts.join(' | '));
+    assert(
+        'payment create show does not query missing invoice status',
+        created.queries.every((item) => !/"確定"|"作成中"/.test(item.query)),
+        JSON.stringify(created.queries)
+    );
+
+    const editSource = paymentRecords.find((row) => row.payment_no.value === 'P2610-014');
+    const edited = await runShow('app.record.edit.show', editSource);
+    const billedQueries = edited.queries.filter((item) => item.query.includes('invoice_status'));
+    assert('P2610-014 edit show does not alert', edited.alerts.length === 0, edited.alerts.join(' | '));
+    assert('P2610-014 edit show runs billed search', billedQueries.length >= 1, String(billedQueries.length));
+    assert(
+        'P2610-014 edit show searches only 請求済',
+        billedQueries.every((item) => item.query.includes('invoice_status in ("請求済")') && !item.query.includes('確定') && !item.query.includes('作成中')),
+        JSON.stringify(billedQueries)
+    );
+    assert(
+        'P2610-014 edit show keeps blank allocation',
+        edited.record.payment_allocation.value[0].value.invoice_no.value === ''
+        && edited.record.payment_allocation.value[0].value.allocation_amount.value === '30800'
+    );
+
     if (failed) {
         console.error('\n' + failed + ' failed');
         process.exit(1);
