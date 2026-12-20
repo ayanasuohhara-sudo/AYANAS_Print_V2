@@ -415,7 +415,7 @@ const fire = async (desktop, type) => {
     const P = loadCreate(readOnlyApi);
     assert('version is 2.1.4', P.VERSION === '2.1.4', P.VERSION);
     const desktopSource = fs.readFileSync(path.join(ROOT, 'customize/payment_desktop.js'), 'utf8');
-    assert('desktop version is 2.1.4', desktopSource.includes("PAYMENT_DESKTOP_VERSION = '2.1.4'"));
+    assert('desktop version is 2.1.5', desktopSource.includes("PAYMENT_DESKTOP_VERSION = '2.1.5'"));
 
     const fresh = payment({
         id: '',
