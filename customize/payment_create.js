@@ -4,7 +4,7 @@
     /**
      * 入金管理 App 21（V2）
      * payment_create.js — 充当集計・請求書 App 35 同期
-     * PAYMENT_JS_VERSION: 2.1.3
+     * PAYMENT_JS_VERSION: 2.1.4
      *
      * グローバル名 PaymentCreateV2（AYANAS Invoice プラグインの PaymentCreate と衝突しない）
      *
@@ -17,7 +17,7 @@
      * - 再計算は常に絶対値（加算差分ではない）→ 再編集でも二重計上しない
      */
 
-    const PAYMENT_JS_VERSION = '2.1.3';
+    const PAYMENT_JS_VERSION = '2.1.4';
 
     const PaymentCreateV2 = {};
 
@@ -1565,6 +1565,116 @@
 
     };
 
+    const ALLOCATION_SNAPSHOT_FIELDS = [
+        ALLOCATION_FIELDS.invoiceRecordId,
+        ALLOCATION_FIELDS.invoiceDate,
+        ALLOCATION_FIELDS.invoiceAmount,
+        ALLOCATION_FIELDS.billingTargetAmount,
+        ALLOCATION_FIELDS.paidTotalBefore,
+        ALLOCATION_FIELDS.discountTotalBefore,
+        ALLOCATION_FIELDS.balanceBefore,
+        ALLOCATION_FIELDS.balanceAfter,
+    ];
+
+    const writeSnapshotNumber = (rowValue, fieldCode, value) => {
+        rowValue[fieldCode] = { type: 'NUMBER', value: String(value) };
+    };
+
+    PaymentCreateV2.captureAllocationRowSnapshots = (record) => {
+
+        const table = record?.[PAYMENT_FIELDS.allocationTable];
+        const rows = Array.isArray(table?.value) ? table.value : [];
+        const saved = {};
+
+        rows.forEach((row) => {
+
+            const rowId = String(row?.id ?? '').trim();
+
+            if (!rowId) {
+                return;
+            }
+
+            const rowValue = row.value ?? {};
+            const snapshot = {
+                invoiceNo: String(rowValue[ALLOCATION_FIELDS.invoiceNo]?.value ?? '').trim(),
+                allocationAmount: String(rowValue[ALLOCATION_FIELDS.allocationAmount]?.value ?? ''),
+                fields: {},
+            };
+
+            ALLOCATION_SNAPSHOT_FIELDS.forEach((fieldCode) => {
+                snapshot.fields[fieldCode] = rowValue[fieldCode]
+                    ? { ...rowValue[fieldCode] }
+                    : null;
+            });
+
+            saved[rowId] = snapshot;
+
+        });
+
+        return saved;
+
+    };
+
+    const restoreSavedAllocationRow = (row, savedRow) => {
+
+        const rowValue = row.value ?? {};
+
+        ALLOCATION_SNAPSHOT_FIELDS.forEach((fieldCode) => {
+            if (savedRow.fields[fieldCode]) {
+                rowValue[fieldCode] = { ...savedRow.fields[fieldCode] };
+            }
+        });
+
+        const allocation = toNumber(rowValue[ALLOCATION_FIELDS.allocationAmount]?.value);
+        const savedAllocation = toNumber(savedRow.allocationAmount);
+
+        if (Math.abs(allocation - savedAllocation) > 0.0001) {
+            const balanceBefore = toNumber(rowValue[ALLOCATION_FIELDS.balanceBefore]?.value);
+            writeSnapshotNumber(
+                rowValue,
+                ALLOCATION_FIELDS.balanceAfter,
+                Math.max(balanceBefore - allocation, 0)
+            );
+        }
+
+        row.value = rowValue;
+
+    };
+
+    const refreshOneAllocationRow = async (row, paymentRecords, excludePaymentRecordId) => {
+
+        const rowValue = row.value ?? {};
+        const invoiceNo = String(rowValue[ALLOCATION_FIELDS.invoiceNo]?.value ?? '').trim();
+
+        if (!invoiceNo) {
+            return;
+        }
+
+        const invoiceRecord = await PaymentCreateV2.fetchInvoiceRecordByNo(invoiceNo);
+        const billingTarget = invoiceRecord
+            ? PaymentCreateV2.getBillingTarget(invoiceRecord)
+            : toNumber(rowValue[ALLOCATION_FIELDS.billingTargetAmount]?.value);
+
+        const totals = PaymentCreateV2.aggregateInvoiceFromPayments(
+            paymentRecords,
+            invoiceNo,
+            excludePaymentRecordId
+        );
+
+        const paidCash = totals.cash + totals.fee;
+        const paidDiscount = totals.discount;
+        const balanceBefore = Math.max(billingTarget - paidCash - paidDiscount, 0);
+        const allocation = toNumber(rowValue[ALLOCATION_FIELDS.allocationAmount]?.value);
+
+        writeSnapshotNumber(rowValue, ALLOCATION_FIELDS.billingTargetAmount, billingTarget);
+        writeSnapshotNumber(rowValue, ALLOCATION_FIELDS.paidTotalBefore, paidCash);
+        writeSnapshotNumber(rowValue, ALLOCATION_FIELDS.discountTotalBefore, paidDiscount);
+        writeSnapshotNumber(rowValue, ALLOCATION_FIELDS.balanceBefore, balanceBefore);
+        writeSnapshotNumber(rowValue, ALLOCATION_FIELDS.balanceAfter, Math.max(balanceBefore - allocation, 0));
+        row.value = rowValue;
+
+    };
+
     PaymentCreateV2.refreshRowSnapshots = async (record, excludePaymentRecordId = null) => {
 
         const paymentRecords = await PaymentCreateV2.fetchAllActivePaymentRecords();
@@ -1572,43 +1682,35 @@
         const rows = Array.isArray(table?.value) ? table.value : [];
 
         for (let index = 0; index < rows.length; index += 1) {
+            await refreshOneAllocationRow(rows[index], paymentRecords, excludePaymentRecordId);
+        }
+
+    };
+
+    /**
+     * 編集時は、請求番号が変わっていない既存行の保存値を残す。
+     * 請求番号を変えた行と、行 ID のない新しい行だけ、この入金を除いて残高を取り直す。
+     * 行オブジェクトと行 ID は作り直さない。
+     */
+    PaymentCreateV2.refreshChangedAllocationRows = async (record, excludePaymentRecordId = null, savedRows = null) => {
+
+        const table = record[PAYMENT_FIELDS.allocationTable];
+        const rows = Array.isArray(table?.value) ? table.value : [];
+        const paymentRecords = await PaymentCreateV2.fetchAllActivePaymentRecords();
+
+        for (let index = 0; index < rows.length; index += 1) {
 
             const row = rows[index];
-            const rowValue = row.value ?? {};
-            const invoiceNo = String(rowValue[ALLOCATION_FIELDS.invoiceNo]?.value ?? '').trim();
+            const rowId = String(row?.id ?? '').trim();
+            const invoiceNo = String(row?.value?.[ALLOCATION_FIELDS.invoiceNo]?.value ?? '').trim();
+            const savedRow = rowId && savedRows ? savedRows[rowId] : null;
 
-            if (!invoiceNo) {
+            if (savedRow && savedRow.invoiceNo === invoiceNo) {
+                restoreSavedAllocationRow(row, savedRow);
                 continue;
             }
 
-            const invoiceRecord = await PaymentCreateV2.fetchInvoiceRecordByNo(invoiceNo);
-            const billingTarget = invoiceRecord
-                ? PaymentCreateV2.getBillingTarget(invoiceRecord)
-                : toNumber(rowValue[ALLOCATION_FIELDS.billingTargetAmount]?.value);
-
-            const totals = PaymentCreateV2.aggregateInvoiceFromPayments(
-                paymentRecords,
-                invoiceNo,
-                excludePaymentRecordId
-            );
-
-            const paidCash = totals.cash + totals.fee;
-            const paidDiscount = totals.discount;
-
-            rowValue[ALLOCATION_FIELDS.billingTargetAmount] = { type: 'NUMBER', value: String(billingTarget) };
-            rowValue[ALLOCATION_FIELDS.paidTotalBefore] = { type: 'NUMBER', value: String(paidCash) };
-            rowValue[ALLOCATION_FIELDS.discountTotalBefore] = { type: 'NUMBER', value: String(paidDiscount) };
-
-            const balanceBefore = Math.max(billingTarget - paidCash - paidDiscount, 0);
-
-            rowValue[ALLOCATION_FIELDS.balanceBefore] = { type: 'NUMBER', value: String(balanceBefore) };
-
-            const allocation = toNumber(rowValue[ALLOCATION_FIELDS.allocationAmount]?.value);
-
-            rowValue[ALLOCATION_FIELDS.balanceAfter] = {
-                type: 'NUMBER',
-                value: String(Math.max(balanceBefore - allocation, 0)),
-            };
+            await refreshOneAllocationRow(row, paymentRecords, excludePaymentRecordId);
 
         }
 
@@ -2031,7 +2133,7 @@
             const invoiceStatus = String(getFieldValue(invoiceRecord, INVOICE_FIELDS.invoiceStatus) ?? '').trim();
 
             if (customerCode && invoiceCustomer && invoiceCustomer !== customerCode) {
-                errors.push(`充当明細 ${index + 1} 行目: 請求番号 ${invoiceNo} は別の請求先です。`);
+                errors.push(`充当明細 ${index + 1} 行目: 請求番号 ${invoiceNo} は選択中の取引先 ${customerCode} の請求ではありません。保存できません。`);
             }
 
             if (!isIssuedInvoiceStatus(invoiceStatus)) {

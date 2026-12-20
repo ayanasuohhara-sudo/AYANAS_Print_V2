@@ -4,6 +4,7 @@
     /**
      * 入金管理 App 21（V2）
      * payment_desktop.js — 画面イベント・未入金請求取得・請求書同期
+     * PAYMENT_DESKTOP_VERSION: 2.1.4
      */
 
     if (typeof PaymentCreateV2 === 'undefined') {
@@ -19,6 +20,8 @@
         console.error('[payment_desktop] PaymentCreateV2.VERSION=', PaymentCreateV2.VERSION);
         return;
     }
+
+    const PAYMENT_DESKTOP_VERSION = '2.1.4';
 
     const PAYMENT_APP_ID = PaymentCreateV2.getPaymentAppId();
 
@@ -45,6 +48,18 @@
     let deferredShowRunning = false;
     let scheduleAutoSaveStarted = false;
     let frozenEditDisplay = null;
+    let frozenEditRows = null;
+    let recordWork = Promise.resolve();
+
+    const enqueueRecordWork = (work) => {
+
+        const run = recordWork.then(work, work);
+
+        recordWork = run.then(() => undefined, () => undefined);
+
+        return run;
+
+    };
 
     const PANEL_CURRENT_UNPAID_ID = 'payment-v2-current-unpaid-panel';
 
@@ -158,7 +173,7 @@
 
     };
 
-    const refreshCalculations = async (record, excludeId = null) => {
+    const refreshCalculationsNow = async (record, excludeId = null) => {
 
         const freeze = isFrozenEditRecord(record);
 
@@ -166,7 +181,9 @@
             await PaymentCreateV2.refreshCustomerDisplayAmounts(record, excludeId);
         }
 
-        if (hasAllocationRows(record)) {
+        if (getRecordId(record) && frozenEditRows) {
+            await PaymentCreateV2.refreshChangedAllocationRows(record, excludeId, frozenEditRows);
+        } else if (hasAllocationRows(record)) {
             await PaymentCreateV2.refreshRowSnapshots(record, excludeId);
         }
 
@@ -196,6 +213,10 @@
         await renderCurrentUnpaidPanel(record);
 
     };
+
+    const refreshCalculations = (record, excludeId = null) => (
+        enqueueRecordWork(() => refreshCalculationsNow(record, excludeId))
+    );
 
     /** ルックアップ欄（取引先コード等）を触らず、計算結果だけ反映する */
     const CALCULATED_HEADER_FIELD_CODES = [
@@ -776,8 +797,10 @@
         if (event.type === 'app.record.edit.show') {
             invoiceNosBeforeEdit = PaymentCreateV2.collectInvoiceNosFromRecord(event.record);
             frozenEditDisplay = PaymentCreateV2.captureDisplayBalances(event.record);
+            frozenEditRows = PaymentCreateV2.captureAllocationRowSnapshots(event.record);
         } else {
             frozenEditDisplay = null;
+            frozenEditRows = null;
         }
 
         const runDeferredShowWork = async () => {
@@ -866,12 +889,16 @@
         const { record } = kintone.app.record.get();
         const excludeId = getRecordId(record);
 
-        await refreshCalculations(record, excludeId);
+        await enqueueRecordWork(async () => {
 
-        if (PaymentCreateV2.autoFillAllocationIfEmpty(record)) {
-            PaymentCreateV2.splitWriteoffToRows(record);
-            PaymentCreateV2.applyHeaderCalculations(record);
-        }
+            await refreshCalculationsNow(record, excludeId);
+
+            if (PaymentCreateV2.autoFillAllocationIfEmpty(record)) {
+                PaymentCreateV2.splitWriteoffToRows(record);
+                PaymentCreateV2.applyHeaderCalculations(record);
+            }
+
+        });
 
         if (isCustomerEvent) {
             await renderHistoryPanel(record[F.customerCode]?.value);
@@ -910,10 +937,16 @@
 
     const prepareSubmit = async (event) => {
 
+        await recordWork;
+
         const record = event.record;
         const excludeId = getRecordId(record);
 
-        await PaymentCreateV2.refreshRowSnapshots(record, excludeId);
+        if (getRecordId(record) && frozenEditRows) {
+            await PaymentCreateV2.refreshChangedAllocationRows(record, excludeId, frozenEditRows);
+        } else {
+            await PaymentCreateV2.refreshRowSnapshots(record, excludeId);
+        }
         PaymentCreateV2.autoFillAllocationIfEmpty(record);
         PaymentCreateV2.splitWriteoffToRows(record);
         PaymentCreateV2.removeZeroAllocationRows(record);
@@ -935,7 +968,7 @@
                 });
             }
 
-        } else if (!getRecordId(record)) {
+        } else if (!getRecordId(record) || (frozenEditDisplay && !isFrozenEditRecord(record))) {
             await PaymentCreateV2.refreshCustomerDisplayAmounts(record, excludeId);
             PaymentCreateV2.applyHeaderCalculations(record);
         } else {
@@ -1119,5 +1152,7 @@
 
     kintone.events.on('app.record.delete.submit', onDeleteSubmit);
     kintone.events.on('app.record.delete.submit.success', onDeleteSuccess);
+
+    console.info(`[payment_desktop] loaded ${PAYMENT_DESKTOP_VERSION}`);
 
 }());

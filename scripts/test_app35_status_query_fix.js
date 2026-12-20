@@ -94,7 +94,7 @@ const load = (sandbox, rel) => {
     const P = payment.sandbox.PaymentCreateV2;
     const condition = P.buildBilledInvoiceStatusCondition();
 
-    assert('payment_create version is 2.1.3', P.VERSION === '2.1.3');
+    assert('payment_create version is 2.1.4', P.VERSION === '2.1.4');
     assert('billed query uses only 請求済', condition === 'invoice_status in ("請求済")', condition);
     assert('billed query does not include 確定', !condition.includes('確定'));
     assert('billed query does not include 作成中', !condition.includes('作成中'));
@@ -424,7 +424,7 @@ const load = (sandbox, rel) => {
     };
 
     const created = await runShow('app.record.create.show', blankPayment());
-    assert('payment create show uses version 2.1.3', created.version === '2.1.3', created.version);
+    assert('payment create show uses version 2.1.4', created.version === '2.1.4', created.version);
     assert('payment create show does not alert', created.alerts.length === 0, created.alerts.join(' | '));
     assert(
         'payment create show does not query missing invoice status',
