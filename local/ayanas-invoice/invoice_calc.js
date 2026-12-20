@@ -111,6 +111,80 @@
 
     };
 
+    const readClosingOptionLabels = (field) => Object.values(field?.options || {})
+        .sort((left, right) => Number(left.index) - Number(right.index))
+        .map((option) => String(option.label ?? '').trim())
+        .filter((label) => label !== '');
+
+    const fetchClosingOptionsForApp = async (appId, fieldCode) => {
+
+        const response = await kintoneApi(
+            kintone.api.url('/k/v1/app/form/fields', true),
+            'GET',
+            {
+                app: appId,
+            }
+        );
+
+        return readClosingOptionLabels(response?.properties?.[fieldCode]);
+
+    };
+
+    InvoiceCalc.fetchLiveInvoiceClosingOptions = async () => {
+
+        const options = await fetchClosingOptionsForApp(
+            InvoiceConfig.getAppId('INVOICE'),
+            INVOICE_FIELDS.closingDate
+        );
+
+        if (options.length === 0) {
+            throw new Error('請求書の締日の選択肢を取得できません。');
+        }
+
+        return options;
+
+    };
+
+    InvoiceCalc.resolveLiveSavedClosingDate = async (label) => {
+
+        const raw = String(label ?? '').trim();
+        const target = normalizeClosingLabel(raw);
+
+        if (!target) {
+            throw new Error(INVOICE_VALIDATION_MESSAGES.closingDate);
+        }
+
+        let invoiceOptions = [];
+        let customerOptions = [];
+
+        try {
+            invoiceOptions = await InvoiceCalc.fetchLiveInvoiceClosingOptions();
+            customerOptions = await fetchClosingOptionsForApp(
+                InvoiceConfig.getAppId('CUSTOMER'),
+                CUSTOMER_FIELDS.closingDate
+            );
+        } catch (error) {
+            throw new Error('締日の選択肢を取得できないため、保存しません。');
+        }
+
+        if (customerOptions.length === 0) {
+            throw new Error('顧客管理の締日の選択肢を取得できないため、保存しません。');
+        }
+
+        const invoiceMatch = invoiceOptions.find((option) => (
+            normalizeClosingLabel(option) === target
+        ));
+
+        if (!invoiceMatch || !customerOptions.includes(invoiceMatch)) {
+            throw new Error(
+                `締日「${raw}」は請求書と顧客管理の選択肢にありません。`
+            );
+        }
+
+        return invoiceMatch;
+
+    };
+
     const resolveTenClosingPeriod = (year, month) => {
 
         const prev = shiftMonth(year, month, -1);

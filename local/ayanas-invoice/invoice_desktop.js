@@ -357,6 +357,21 @@
             InvoiceOpeningBalance.ensureOpeningBalanceDraft(event.record);
         }
 
+        const closingFieldCode = InvoiceCreate.INVOICE_FIELDS.closingDate;
+        const closingField = event.record[closingFieldCode];
+        const closingValue = String(closingField?.value ?? '').trim();
+
+        if (closingValue) {
+            try {
+                closingField.value = await InvoiceCreate.resolveLiveSavedClosingDate(closingValue);
+            } catch (error) {
+                event.error = error instanceof Error
+                    ? error.message
+                    : '締日の選択肢を取得できないため、保存しません。';
+                return event;
+            }
+        }
+
         const validationErrors = InvoiceCreate.validateInvoiceBeforeSave(event.record);
 
         if (validationErrors.length > 0) {

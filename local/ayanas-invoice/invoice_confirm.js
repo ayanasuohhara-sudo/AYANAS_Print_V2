@@ -209,15 +209,24 @@
             [INVOICE_FIELDS.invoiceStatus]: { value: InvoiceConfig.INVOICE_STATUS_CREATING },
         };
 
-        persistFields.forEach((fieldCode) => {
+        for (const fieldCode of persistFields) {
 
             const field = record[fieldCode];
 
-            if (field && Object.prototype.hasOwnProperty.call(field, 'value')) {
-                updateRecord[fieldCode] = { value: field.value };
+            if (!field || !Object.prototype.hasOwnProperty.call(field, 'value')) {
+                continue;
             }
 
-        });
+            if (fieldCode === INVOICE_FIELDS.closingDate) {
+                updateRecord[fieldCode] = {
+                    value: await InvoiceCalc.resolveLiveSavedClosingDate(field.value),
+                };
+                continue;
+            }
+
+            updateRecord[fieldCode] = { value: field.value };
+
+        }
 
         await kintoneApi(
             kintone.api.url('/k/v1/record', true),
