@@ -4,7 +4,7 @@
     /**
      * 入金管理 App 21（V2）
      * payment_desktop.js — 画面イベント・未入金請求取得・請求書同期
-     * PAYMENT_DESKTOP_VERSION: 2.1.5
+     * PAYMENT_DESKTOP_VERSION: 2.1.6
      */
 
     if (typeof PaymentCreateV2 === 'undefined') {
@@ -21,7 +21,7 @@
         return;
     }
 
-    const PAYMENT_DESKTOP_VERSION = '2.1.5';
+    const PAYMENT_DESKTOP_VERSION = '2.1.6';
 
     const PAYMENT_APP_ID = PaymentCreateV2.getPaymentAppId();
 
@@ -1421,6 +1421,9 @@
         window.setTimeout(() => {
             void renderCurrentUnpaidPanel(event.record).catch((error) => {
                 console.error('[payment_desktop] current unpaid', error);
+            });
+            void renderHistoryPanel(event.record?.[F.customerCode]?.value).catch((error) => {
+                console.error('[payment_desktop] history', error);
             });
         }, 0);
 
