@@ -257,7 +257,7 @@ const CASES = [
     },
 ];
 
-assert('PaymentCreateV2 2.1.1 loaded', P && P.VERSION === '2.1.1');
+assert('PaymentCreateV2 2.1.2 loaded', P && P.VERSION === '2.1.2');
 
 CASES.forEach((item) => {
     const latest = latestIssued(item.code);
