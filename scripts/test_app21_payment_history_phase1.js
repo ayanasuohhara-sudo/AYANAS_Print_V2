@@ -412,11 +412,12 @@ const waitFor = async (predicate, label) => {
 
 (async () => {
     const source = fs.readFileSync(path.join(ROOT, 'customize/payment_desktop.js'), 'utf8');
-    assert('desktop version is 2.1.6', source.includes("PAYMENT_DESKTOP_VERSION = '2.1.6'"));
+    assert('desktop version is 2.1.7', source.includes("PAYMENT_DESKTOP_VERSION = '2.1.7'"));
     assert('detail show reuses the history renderer', /const onDetailShow[\s\S]{0,500}renderHistoryPanel/.test(source));
     assert('detail show does not add a second history renderer', (source.match(/const renderHistoryPanel/g) || []).length === 1);
     assert('create version stays 2.1.4', fs.readFileSync(path.join(ROOT, 'customize/payment_create.js'), 'utf8').includes("PAYMENT_JS_VERSION = '2.1.4'"));
-    assert('phase 2 button is absent', !source.includes('選択した請求へ充当'));
+    assert('phase 2 does not use the older button label', !source.includes('選択した請求へ充当'));
+    assert('phase 2 selection button label is present', source.includes('充当先に選択'));
     assert('phase 3 button is absent', !source.includes('古い未収から充当'));
     assert('invoice query is newest first', source.includes('order by invoice_date desc, invoice_no desc'));
     assert('history fetch stays GET', !/fetchCustomerHistoryRecords[\s\S]{0,400}PUT/.test(source));
