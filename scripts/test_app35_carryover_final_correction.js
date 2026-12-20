@@ -120,7 +120,7 @@ const snapshotFor = (code, billingFrom, billingTo, excludeInvoiceNo, invoiceAmou
 );
 
 (async () => {
-    assert('PaymentCreateV2 2.1.2 loaded', P && P.VERSION === '2.1.2');
+    assert('PaymentCreateV2 2.1.3 loaded', P && P.VERSION === '2.1.3');
 
     const a336 = snapshotFor('A336', '2026-09-01', '2026-09-30', '2610-006', 214830);
     assert('A336 September carry is 53900', a336.carryOver === 53900);

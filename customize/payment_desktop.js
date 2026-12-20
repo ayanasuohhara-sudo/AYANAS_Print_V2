@@ -44,6 +44,9 @@
     let isApplyingRecord = false;
     let deferredShowRunning = false;
     let scheduleAutoSaveStarted = false;
+    let frozenEditDisplay = null;
+
+    const PANEL_CURRENT_UNPAID_ID = 'payment-v2-current-unpaid-panel';
 
     const SEED_HEADER_FIELD_CODES = [
         F.paymentDate,
@@ -143,15 +146,54 @@
 
     };
 
+    const isFrozenEditRecord = (record) => {
+
+        if (!frozenEditDisplay || !getRecordId(record)) {
+            return false;
+        }
+
+        const customerCode = String(record?.[F.customerCode]?.value ?? '').trim();
+
+        return customerCode === String(frozenEditDisplay.customerCode ?? '').trim();
+
+    };
+
     const refreshCalculations = async (record, excludeId = null) => {
 
-        await PaymentCreateV2.refreshCustomerDisplayAmounts(record, excludeId);
+        const freeze = isFrozenEditRecord(record);
+
+        if (!freeze) {
+            await PaymentCreateV2.refreshCustomerDisplayAmounts(record, excludeId);
+        }
 
         if (hasAllocationRows(record)) {
             await PaymentCreateV2.refreshRowSnapshots(record, excludeId);
         }
 
-        PaymentCreateV2.applyHeaderCalculations(record);
+        PaymentCreateV2.splitWriteoffToRows(record);
+
+        if (freeze) {
+
+            const allocationUnchanged = PaymentCreateV2.allocationSignatureUnchanged(record, frozenEditDisplay);
+
+            PaymentCreateV2.restoreFrozenDisplayBalances(record, frozenEditDisplay, {
+                restoreBalanceAfter: allocationUnchanged,
+            });
+            PaymentCreateV2.applyHeaderCalculations(record, {
+                preserveBalanceAfter: allocationUnchanged,
+            });
+
+            if (allocationUnchanged) {
+                PaymentCreateV2.restoreFrozenDisplayBalances(record, frozenEditDisplay, {
+                    restoreBalanceAfter: true,
+                });
+            }
+
+        } else {
+            PaymentCreateV2.applyHeaderCalculations(record);
+        }
+
+        await renderCurrentUnpaidPanel(record);
 
     };
 
@@ -259,6 +301,38 @@
             space.appendChild(suggestButton);
 
         }
+
+    };
+
+    const renderCurrentUnpaidPanel = async (record) => {
+
+        const existing = document.getElementById(PANEL_CURRENT_UNPAID_ID);
+
+        if (existing) {
+            existing.remove();
+        }
+
+        const customerCode = String(record?.[F.customerCode]?.value ?? '').trim();
+
+        if (!customerCode) {
+            return;
+        }
+
+        const unpaid = await PaymentCreateV2.computeCustomerCurrentUnpaid(customerCode, record);
+        const space = kintone.app.record.getHeaderMenuSpaceElement
+            ? kintone.app.record.getHeaderMenuSpaceElement()
+            : null;
+
+        if (!space) {
+            return;
+        }
+
+        const panel = document.createElement('div');
+
+        panel.id = PANEL_CURRENT_UNPAID_ID;
+        panel.style.margin = '8px 0';
+        panel.textContent = `現在未収（保存しない）: ${unpaid.invoiceUnpaidTotal}`;
+        space.appendChild(panel);
 
     };
 
@@ -701,6 +775,9 @@
 
         if (event.type === 'app.record.edit.show') {
             invoiceNosBeforeEdit = PaymentCreateV2.collectInvoiceNosFromRecord(event.record);
+            frozenEditDisplay = PaymentCreateV2.captureDisplayBalances(event.record);
+        } else {
+            frozenEditDisplay = null;
         }
 
         const runDeferredShowWork = async () => {
@@ -839,8 +916,31 @@
         await PaymentCreateV2.refreshRowSnapshots(record, excludeId);
         PaymentCreateV2.autoFillAllocationIfEmpty(record);
         PaymentCreateV2.splitWriteoffToRows(record);
-        PaymentCreateV2.applyHeaderCalculations(record);
         PaymentCreateV2.removeZeroAllocationRows(record);
+
+        if (isFrozenEditRecord(record)) {
+
+            const allocationUnchanged = PaymentCreateV2.allocationSignatureUnchanged(record, frozenEditDisplay);
+
+            PaymentCreateV2.restoreFrozenDisplayBalances(record, frozenEditDisplay, {
+                restoreBalanceAfter: allocationUnchanged,
+            });
+            PaymentCreateV2.applyHeaderCalculations(record, {
+                preserveBalanceAfter: allocationUnchanged,
+            });
+
+            if (allocationUnchanged) {
+                PaymentCreateV2.restoreFrozenDisplayBalances(record, frozenEditDisplay, {
+                    restoreBalanceAfter: true,
+                });
+            }
+
+        } else if (!getRecordId(record)) {
+            await PaymentCreateV2.refreshCustomerDisplayAmounts(record, excludeId);
+            PaymentCreateV2.applyHeaderCalculations(record);
+        } else {
+            PaymentCreateV2.applyHeaderCalculations(record);
+        }
 
         const errors = PaymentCreateV2.validateRecord(record);
         const targetErrors = await PaymentCreateV2.validateAllocationTargets(record);
@@ -971,10 +1071,24 @@
 
     };
 
+    const onDetailShow = (event) => {
+
+        window.setTimeout(() => {
+            void renderCurrentUnpaidPanel(event.record).catch((error) => {
+                console.error('[payment_desktop] current unpaid', error);
+            });
+        }, 0);
+
+        return event;
+
+    };
+
     kintone.events.on([
         'app.record.create.show',
         'app.record.edit.show',
     ], onShow);
+
+    kintone.events.on('app.record.detail.show', onDetailShow);
 
     kintone.events.on([
         `app.record.create.change.${F.customerCode}`,

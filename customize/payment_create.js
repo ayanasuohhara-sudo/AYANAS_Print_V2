@@ -4,7 +4,7 @@
     /**
      * 入金管理 App 21（V2）
      * payment_create.js — 充当集計・請求書 App 35 同期
-     * PAYMENT_JS_VERSION: 2.1.2
+     * PAYMENT_JS_VERSION: 2.1.3
      *
      * グローバル名 PaymentCreateV2（AYANAS Invoice プラグインの PaymentCreate と衝突しない）
      *
@@ -17,7 +17,7 @@
      * - 再計算は常に絶対値（加算差分ではない）→ 再編集でも二重計上しない
      */
 
-    const PAYMENT_JS_VERSION = '2.1.2';
+    const PAYMENT_JS_VERSION = '2.1.3';
 
     const PaymentCreateV2 = {};
 
@@ -1410,17 +1410,158 @@
 
     };
 
-    PaymentCreateV2.applyHeaderCalculations = (record) => {
+    /**
+     * 請求へ実際に充てた額。今回充当額を使い、現金・手数料・値引きの分割額は足さない。
+     * 保存時の分割後は、今回充当額 = 現金充当 + 手数料充当 + 値引充当 になる。
+     * 請求番号が空の未充当は含めない。行の入金前残高があるときは、その請求の未収を超えて減らさない。
+     */
+    PaymentCreateV2.computeAllocatedUnpaidReduction = (record) => {
+
+        const table = record?.[PAYMENT_FIELDS.allocationTable];
+        const rows = Array.isArray(table?.value) ? table.value : [];
+        let reduction = 0;
+
+        rows.forEach((row) => {
+
+            const rowValue = row?.value ?? {};
+            const invoiceNo = String(rowValue[ALLOCATION_FIELDS.invoiceNo]?.value ?? '').trim();
+
+            if (!invoiceNo) {
+                return;
+            }
+
+            // 充当額そのものを使う。現金・手数料・値引きの分割額は足さない。
+            // 入金額だけ変えて充当額が同じなら、分割途中でも未収の減額は変えない。
+            let amount = toNumber(rowValue[ALLOCATION_FIELDS.allocationAmount]?.value);
+            const balanceBeforeRaw = rowValue[ALLOCATION_FIELDS.balanceBefore]?.value;
+
+            if (balanceBeforeRaw !== null && balanceBeforeRaw !== undefined && String(balanceBeforeRaw).trim() !== '') {
+                amount = Math.min(amount, Math.max(toNumber(balanceBeforeRaw), 0));
+            }
+
+            if (amount > 0) {
+                reduction += amount;
+            }
+
+        });
+
+        return reduction;
+
+    };
+
+    PaymentCreateV2.buildAllocationSignature = (record) => {
+
+        const table = record?.[PAYMENT_FIELDS.allocationTable];
+        const rows = Array.isArray(table?.value) ? table.value : [];
+
+        return rows.map((row) => {
+
+            const rowValue = row?.value ?? {};
+            const invoiceNo = String(rowValue[ALLOCATION_FIELDS.invoiceNo]?.value ?? '').trim();
+            const amount = toNumber(rowValue[ALLOCATION_FIELDS.allocationAmount]?.value);
+
+            if (amount === 0) {
+                return '';
+            }
+
+            return `${invoiceNo}:${amount}`;
+
+        }).filter(Boolean).join('|');
+
+    };
+
+    PaymentCreateV2.captureDisplayBalances = (record) => ({
+        customerCode: String(getFieldValue(record, PAYMENT_FIELDS.customerCode) ?? '').trim(),
+        lastInvoiceAmount: String(getFieldValue(record, PAYMENT_FIELDS.displayLastInvoiceAmount) ?? ''),
+        currentBalance: String(getFieldValue(record, PAYMENT_FIELDS.displayCurrentBalance) ?? ''),
+        balanceAfter: String(getFieldValue(record, PAYMENT_FIELDS.displayBalanceAfter) ?? ''),
+        allocationSignature: PaymentCreateV2.buildAllocationSignature(record),
+    });
+
+    PaymentCreateV2.restoreFrozenDisplayBalances = (record, frozen, options = {}) => {
+
+        if (!record || !frozen) {
+            return;
+        }
+
+        setNumberField(record, PAYMENT_FIELDS.displayLastInvoiceAmount, toNumber(frozen.lastInvoiceAmount));
+        setNumberField(record, PAYMENT_FIELDS.displayCurrentBalance, toNumber(frozen.currentBalance));
+
+        if (options.restoreBalanceAfter) {
+            setNumberField(record, PAYMENT_FIELDS.displayBalanceAfter, toNumber(frozen.balanceAfter));
+        }
+
+    };
+
+    PaymentCreateV2.allocationSignatureUnchanged = (record, frozen) => (
+        Boolean(frozen)
+        && PaymentCreateV2.buildAllocationSignature(record) === String(frozen.allocationSignature ?? '')
+    );
+
+    /**
+     * 保存済みの充当を含む、今の請求未収。未充当は請求未収を減らさない。
+     * screenRecord があるときは、その入金の画面上の充当で保存済みの同じ入金を置き換える。
+     */
+    PaymentCreateV2.computeCustomerCurrentUnpaid = async (customerCode, screenRecord = null) => {
+
+        const code = String(customerCode ?? '').trim();
+
+        if (!code) {
+            return {
+                invoiceUnpaidTotal: 0,
+                unallocated: 0,
+            };
+        }
+
+        const [invoiceRecords, paymentRecords] = await Promise.all([
+            PaymentCreateV2.fetchBilledInvoicesForCustomer(code),
+            PaymentCreateV2.fetchAllActivePaymentRecords(),
+        ]);
+
+        let recordsForBalance = paymentRecords;
+
+        if (screenRecord) {
+
+            const screenId = String(screenRecord.$id?.value ?? '').trim();
+
+            if (screenId) {
+                recordsForBalance = paymentRecords.map((paymentRecord) => (
+                    String(paymentRecord.$id?.value ?? '') === screenId ? screenRecord : paymentRecord
+                ));
+            } else {
+                recordsForBalance = paymentRecords.concat([screenRecord]);
+            }
+
+        }
+
+        const balances = PaymentCreateV2.computeCustomerBalances(invoiceRecords, recordsForBalance, code);
+
+        return {
+            invoiceUnpaidTotal: balances.invoiceUnpaidTotal,
+            unallocated: balances.unallocated,
+        };
+
+    };
+
+    PaymentCreateV2.applyHeaderCalculations = (record, options = {}) => {
 
         const writeoff = PaymentCreateV2.computeWriteoffAmount(record);
         const allocationTotal = PaymentCreateV2.sumAllocationAmount(record);
         const diff = writeoff - allocationTotal;
         const currentBalance = toNumber(getFieldValue(record, PAYMENT_FIELDS.displayCurrentBalance));
+        const unpaidReduction = PaymentCreateV2.computeAllocatedUnpaidReduction(record);
 
         setNumberField(record, PAYMENT_FIELDS.writeoffAmount, writeoff);
         setNumberField(record, PAYMENT_FIELDS.allocationTotal, allocationTotal);
         setNumberField(record, PAYMENT_FIELDS.allocationDiff, diff);
-        setNumberField(record, PAYMENT_FIELDS.displayBalanceAfter, Math.max(currentBalance - writeoff, 0));
+
+        if (!options.preserveBalanceAfter) {
+            setNumberField(
+                record,
+                PAYMENT_FIELDS.displayBalanceAfter,
+                Math.max(currentBalance - unpaidReduction, 0)
+            );
+        }
 
     };
 
@@ -1503,6 +1644,7 @@
         });
 
         setNumberField(record, PAYMENT_FIELDS.displayCurrentBalance, openTotal);
+        PaymentCreateV2.splitWriteoffToRows(record);
         PaymentCreateV2.applyHeaderCalculations(record);
 
     };
