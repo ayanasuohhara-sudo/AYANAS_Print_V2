@@ -4,6 +4,7 @@
     /**
      * 入金管理 App 21（V2）
      * payment_desktop.js — 画面イベント・未入金請求取得・請求書同期
+     * PAYMENT_DESKTOP_VERSION: 2.1.4
      */
 
     if (typeof PaymentCreateV2 === 'undefined') {
@@ -19,6 +20,8 @@
         console.error('[payment_desktop] PaymentCreateV2.VERSION=', PaymentCreateV2.VERSION);
         return;
     }
+
+    const PAYMENT_DESKTOP_VERSION = '2.1.4';
 
     const PAYMENT_APP_ID = PaymentCreateV2.getPaymentAppId();
 
@@ -44,6 +47,21 @@
     let isApplyingRecord = false;
     let deferredShowRunning = false;
     let scheduleAutoSaveStarted = false;
+    let frozenEditDisplay = null;
+    let frozenEditRows = null;
+    let recordWork = Promise.resolve();
+
+    const enqueueRecordWork = (work) => {
+
+        const run = recordWork.then(work, work);
+
+        recordWork = run.then(() => undefined, () => undefined);
+
+        return run;
+
+    };
+
+    const PANEL_CURRENT_UNPAID_ID = 'payment-v2-current-unpaid-panel';
 
     const SEED_HEADER_FIELD_CODES = [
         F.paymentDate,
@@ -143,17 +161,62 @@
 
     };
 
-    const refreshCalculations = async (record, excludeId = null) => {
+    const isFrozenEditRecord = (record) => {
 
-        await PaymentCreateV2.refreshCustomerDisplayAmounts(record, excludeId);
+        if (!frozenEditDisplay || !getRecordId(record)) {
+            return false;
+        }
 
-        if (hasAllocationRows(record)) {
+        const customerCode = String(record?.[F.customerCode]?.value ?? '').trim();
+
+        return customerCode === String(frozenEditDisplay.customerCode ?? '').trim();
+
+    };
+
+    const refreshCalculationsNow = async (record, excludeId = null) => {
+
+        const freeze = isFrozenEditRecord(record);
+
+        if (!freeze) {
+            await PaymentCreateV2.refreshCustomerDisplayAmounts(record, excludeId);
+        }
+
+        if (getRecordId(record) && frozenEditRows) {
+            await PaymentCreateV2.refreshChangedAllocationRows(record, excludeId, frozenEditRows);
+        } else if (hasAllocationRows(record)) {
             await PaymentCreateV2.refreshRowSnapshots(record, excludeId);
         }
 
-        PaymentCreateV2.applyHeaderCalculations(record);
+        PaymentCreateV2.splitWriteoffToRows(record);
+
+        if (freeze) {
+
+            const allocationUnchanged = PaymentCreateV2.allocationSignatureUnchanged(record, frozenEditDisplay);
+
+            PaymentCreateV2.restoreFrozenDisplayBalances(record, frozenEditDisplay, {
+                restoreBalanceAfter: allocationUnchanged,
+            });
+            PaymentCreateV2.applyHeaderCalculations(record, {
+                preserveBalanceAfter: allocationUnchanged,
+            });
+
+            if (allocationUnchanged) {
+                PaymentCreateV2.restoreFrozenDisplayBalances(record, frozenEditDisplay, {
+                    restoreBalanceAfter: true,
+                });
+            }
+
+        } else {
+            PaymentCreateV2.applyHeaderCalculations(record);
+        }
+
+        await renderCurrentUnpaidPanel(record);
 
     };
+
+    const refreshCalculations = (record, excludeId = null) => (
+        enqueueRecordWork(() => refreshCalculationsNow(record, excludeId))
+    );
 
     /** ルックアップ欄（取引先コード等）を触らず、計算結果だけ反映する */
     const CALCULATED_HEADER_FIELD_CODES = [
@@ -259,6 +322,38 @@
             space.appendChild(suggestButton);
 
         }
+
+    };
+
+    const renderCurrentUnpaidPanel = async (record) => {
+
+        const existing = document.getElementById(PANEL_CURRENT_UNPAID_ID);
+
+        if (existing) {
+            existing.remove();
+        }
+
+        const customerCode = String(record?.[F.customerCode]?.value ?? '').trim();
+
+        if (!customerCode) {
+            return;
+        }
+
+        const unpaid = await PaymentCreateV2.computeCustomerCurrentUnpaid(customerCode, record);
+        const space = kintone.app.record.getHeaderMenuSpaceElement
+            ? kintone.app.record.getHeaderMenuSpaceElement()
+            : null;
+
+        if (!space) {
+            return;
+        }
+
+        const panel = document.createElement('div');
+
+        panel.id = PANEL_CURRENT_UNPAID_ID;
+        panel.style.margin = '8px 0';
+        panel.textContent = `現在未収（保存しない）: ${unpaid.invoiceUnpaidTotal}`;
+        space.appendChild(panel);
 
     };
 
@@ -701,6 +796,11 @@
 
         if (event.type === 'app.record.edit.show') {
             invoiceNosBeforeEdit = PaymentCreateV2.collectInvoiceNosFromRecord(event.record);
+            frozenEditDisplay = PaymentCreateV2.captureDisplayBalances(event.record);
+            frozenEditRows = PaymentCreateV2.captureAllocationRowSnapshots(event.record);
+        } else {
+            frozenEditDisplay = null;
+            frozenEditRows = null;
         }
 
         const runDeferredShowWork = async () => {
@@ -789,12 +889,16 @@
         const { record } = kintone.app.record.get();
         const excludeId = getRecordId(record);
 
-        await refreshCalculations(record, excludeId);
+        await enqueueRecordWork(async () => {
 
-        if (PaymentCreateV2.autoFillAllocationIfEmpty(record)) {
-            PaymentCreateV2.splitWriteoffToRows(record);
-            PaymentCreateV2.applyHeaderCalculations(record);
-        }
+            await refreshCalculationsNow(record, excludeId);
+
+            if (PaymentCreateV2.autoFillAllocationIfEmpty(record)) {
+                PaymentCreateV2.splitWriteoffToRows(record);
+                PaymentCreateV2.applyHeaderCalculations(record);
+            }
+
+        });
 
         if (isCustomerEvent) {
             await renderHistoryPanel(record[F.customerCode]?.value);
@@ -833,14 +937,43 @@
 
     const prepareSubmit = async (event) => {
 
+        await recordWork;
+
         const record = event.record;
         const excludeId = getRecordId(record);
 
-        await PaymentCreateV2.refreshRowSnapshots(record, excludeId);
+        if (getRecordId(record) && frozenEditRows) {
+            await PaymentCreateV2.refreshChangedAllocationRows(record, excludeId, frozenEditRows);
+        } else {
+            await PaymentCreateV2.refreshRowSnapshots(record, excludeId);
+        }
         PaymentCreateV2.autoFillAllocationIfEmpty(record);
         PaymentCreateV2.splitWriteoffToRows(record);
-        PaymentCreateV2.applyHeaderCalculations(record);
         PaymentCreateV2.removeZeroAllocationRows(record);
+
+        if (isFrozenEditRecord(record)) {
+
+            const allocationUnchanged = PaymentCreateV2.allocationSignatureUnchanged(record, frozenEditDisplay);
+
+            PaymentCreateV2.restoreFrozenDisplayBalances(record, frozenEditDisplay, {
+                restoreBalanceAfter: allocationUnchanged,
+            });
+            PaymentCreateV2.applyHeaderCalculations(record, {
+                preserveBalanceAfter: allocationUnchanged,
+            });
+
+            if (allocationUnchanged) {
+                PaymentCreateV2.restoreFrozenDisplayBalances(record, frozenEditDisplay, {
+                    restoreBalanceAfter: true,
+                });
+            }
+
+        } else if (!getRecordId(record) || (frozenEditDisplay && !isFrozenEditRecord(record))) {
+            await PaymentCreateV2.refreshCustomerDisplayAmounts(record, excludeId);
+            PaymentCreateV2.applyHeaderCalculations(record);
+        } else {
+            PaymentCreateV2.applyHeaderCalculations(record);
+        }
 
         const errors = PaymentCreateV2.validateRecord(record);
         const targetErrors = await PaymentCreateV2.validateAllocationTargets(record);
@@ -971,10 +1104,24 @@
 
     };
 
+    const onDetailShow = (event) => {
+
+        window.setTimeout(() => {
+            void renderCurrentUnpaidPanel(event.record).catch((error) => {
+                console.error('[payment_desktop] current unpaid', error);
+            });
+        }, 0);
+
+        return event;
+
+    };
+
     kintone.events.on([
         'app.record.create.show',
         'app.record.edit.show',
     ], onShow);
+
+    kintone.events.on('app.record.detail.show', onDetailShow);
 
     kintone.events.on([
         `app.record.create.change.${F.customerCode}`,
@@ -1005,5 +1152,7 @@
 
     kintone.events.on('app.record.delete.submit', onDeleteSubmit);
     kintone.events.on('app.record.delete.submit.success', onDeleteSuccess);
+
+    console.info(`[payment_desktop] loaded ${PAYMENT_DESKTOP_VERSION}`);
 
 }());

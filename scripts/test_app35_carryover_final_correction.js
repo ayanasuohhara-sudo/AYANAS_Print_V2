@@ -120,7 +120,7 @@ const snapshotFor = (code, billingFrom, billingTo, excludeInvoiceNo, invoiceAmou
 );
 
 (async () => {
-    assert('PaymentCreateV2 2.1.2 loaded', P && P.VERSION === '2.1.2');
+    assert('PaymentCreateV2 2.1.4 loaded', P && P.VERSION === '2.1.4');
 
     const a336 = snapshotFor('A336', '2026-09-01', '2026-09-30', '2610-006', 214830);
     assert('A336 September carry is 53900', a336.carryOver === 53900);
@@ -207,7 +207,7 @@ const snapshotFor = (code, billingFrom, billingTo, excludeInvoiceNo, invoiceAmou
     const otherErrors = await P.validateAllocationTargets(otherCustomer);
     assert(
         'later allocation onto another customer invoice is rejected',
-        otherErrors.some((text) => text.includes('別の請求先'))
+        otherErrors.some((text) => text.includes('保存できません'))
     );
 
     const unissued = JSON.parse(JSON.stringify(later));

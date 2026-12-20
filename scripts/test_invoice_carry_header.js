@@ -85,7 +85,7 @@ const pay = (id, allocations) => ({
 
 // --- version / status policy ---
 assert('PaymentCreateV2 loaded', !!P);
-assert('version 2.1.2', P.VERSION === '2.1.2');
+assert('version 2.1.4', P.VERSION === '2.1.4');
 assert('billed includes 請求済', P.isBilledInvoiceStatus('請求済'));
 assert('billed includes legacy 確定', P.isBilledInvoiceStatus('確定'));
 assert('作成中 is unconfirmed', P.isUnconfirmedInvoiceStatus('作成中'));
