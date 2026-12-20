@@ -466,8 +466,19 @@
             const numberCell = recordId
                 ? historyLink(`/k/${INVOICE_APP_ID}/show#record=${recordId}`, invoiceNo)
                 : escapeHistoryText(invoiceNo);
+            const payStatus = historyFieldText(item, 'payment_status');
+            const unpaid = payStatus === '未入金';
+            const partial = payStatus === '一部入金';
+            const rowStyle = unpaid
+                ? ' data-invoice-payment-status="未入金" style="background:#fff3e0;border-left:4px solid #ef6c00;"'
+                : partial
+                    ? ' data-invoice-payment-status="一部入金" style="background:#e3f2fd;border-left:4px solid #1565c0;"'
+                    : '';
+            const statusCell = unpaid || partial
+                ? `<strong>${escapeHistoryText(payStatus)}</strong>`
+                : escapeHistoryText(payStatus);
 
-            return `<tr>
+            return `<tr${rowStyle}>
                 <td style="border:1px solid #ddd;padding:4px;">${escapeHistoryText(historyFieldText(item, 'invoice_date'))}</td>
                 <td style="border:1px solid #ddd;padding:4px;">${numberCell}</td>
                 <td style="border:1px solid #ddd;padding:4px;">${escapeHistoryText(period)}</td>
@@ -475,7 +486,7 @@
                 <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(historyFieldText(item, 'payment_amount'))}</td>
                 <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(historyFieldText(item, 'invoice_amount'))}</td>
                 <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(historyFieldText(item, 'balance'))}</td>
-                <td style="border:1px solid #ddd;padding:4px;">${escapeHistoryText(historyFieldText(item, 'payment_status'))}</td>
+                <td style="border:1px solid #ddd;padding:4px;">${statusCell}</td>
             </tr>`;
 
         }).join('');
@@ -500,6 +511,56 @@
 
     };
 
+    const historyNumber = (value) => {
+        const number = Number(value);
+        return Number.isFinite(number) ? number : 0;
+    };
+
+    const historyAllocationRows = (record) => {
+        const table = record?.[F.allocationTable];
+        return Array.isArray(table?.value) ? table.value : [];
+    };
+
+    const historyPaymentAllocationView = (record) => {
+
+        const invoiceNos = [];
+        const allocationAmounts = [];
+        let allocatedToInvoice = 0;
+        let blankAllocated = 0;
+
+        historyAllocationRows(record).forEach((row) => {
+            const rowValue = row?.value || {};
+            const invoiceNo = String(rowValue?.[AF.invoiceNo]?.value ?? '').trim();
+            const amountText = String(rowValue?.[AF.allocationAmount]?.value ?? '').trim();
+            const amount = historyNumber(amountText);
+
+            if (!invoiceNo) {
+                blankAllocated += amount;
+                return;
+            }
+
+            invoiceNos.push(escapeHistoryText(invoiceNo));
+            allocationAmounts.push(escapeHistoryText(amountText));
+            allocatedToInvoice += amount;
+        });
+
+        const writeoffText = historyFieldText(record, F.writeoffAmount);
+        const writeoff = writeoffText !== ''
+            ? historyNumber(writeoffText)
+            : historyNumber(historyFieldText(record, F.paymentAmount))
+                + historyNumber(historyFieldText(record, F.fee))
+                + historyNumber(historyFieldText(record, F.discountAmount));
+        const remainder = writeoff - allocatedToInvoice - blankAllocated;
+        const unallocated = blankAllocated + (remainder > 0 ? remainder : 0);
+
+        return {
+            invoiceNos: invoiceNos.join('<br/>'),
+            allocationAmounts: allocationAmounts.join('<br/>'),
+            unallocated: String(unallocated),
+        };
+
+    };
+
     const renderPaymentHistoryTable = (records) => {
 
         if (!records.length) {
@@ -512,6 +573,7 @@
             const paymentNo = historyFieldText(item, F.paymentNo);
             const status = historyFieldText(item, F.paymentRecordStatus);
             const cancelled = status === '取消';
+            const allocation = historyPaymentAllocationView(item);
             const numberCell = recordId
                 ? historyLink(`/k/${PAYMENT_APP_ID}/show#record=${recordId}`, paymentNo)
                 : escapeHistoryText(paymentNo);
@@ -526,6 +588,9 @@
                 <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(historyFieldText(item, F.paymentAmount))}</td>
                 <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(historyFieldText(item, F.fee))}</td>
                 <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(historyFieldText(item, F.discountAmount))}</td>
+                <td style="border:1px solid #ddd;padding:4px;">${allocation.invoiceNos}</td>
+                <td style="border:1px solid #ddd;padding:4px;text-align:right;">${allocation.allocationAmounts}</td>
+                <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(allocation.unallocated)}</td>
                 <td style="border:1px solid #ddd;padding:4px;text-align:right;">${escapeHistoryText(historyFieldText(item, F.displayBalanceAfter))}</td>
                 <td style="border:1px solid #ddd;padding:4px;">${statusCell}</td>
             </tr>`;
@@ -542,6 +607,9 @@
                         <th style="border:1px solid #ddd;padding:4px;text-align:right;">入金額</th>
                         <th style="border:1px solid #ddd;padding:4px;text-align:right;">手数料</th>
                         <th style="border:1px solid #ddd;padding:4px;text-align:right;">値引</th>
+                        <th style="border:1px solid #ddd;padding:4px;">充当先請求番号</th>
+                        <th style="border:1px solid #ddd;padding:4px;text-align:right;">充当額</th>
+                        <th style="border:1px solid #ddd;padding:4px;text-align:right;">未充当額</th>
                         <th style="border:1px solid #ddd;padding:4px;text-align:right;">入金後残高</th>
                         <th style="border:1px solid #ddd;padding:4px;">状態</th>
                     </tr>
@@ -672,7 +740,7 @@
                 fetchCustomerHistoryRecords(
                     PAYMENT_APP_ID,
                     `${F.customerCode} = "${escaped}" order by ${F.paymentDate} desc, $id desc`,
-                    ['$id', F.paymentDate, F.paymentNo, F.paymentMethod, F.paymentAmount, F.fee, F.discountAmount, F.displayBalanceAfter, F.paymentRecordStatus]
+                    ['$id', F.paymentDate, F.paymentNo, F.paymentMethod, F.paymentAmount, F.fee, F.discountAmount, F.writeoffAmount, F.displayBalanceAfter, F.paymentRecordStatus, F.allocationTable]
                 ),
             ]);
 

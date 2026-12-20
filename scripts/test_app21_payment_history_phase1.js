@@ -166,6 +166,7 @@ const invoiceRows = [
     ['246', 'A700', '2026-12-01', '2612-001', '請求済', '998965', '0', '761420', '1760385', '未入金', '2026-11-01', '2026-11-30'],
     ['220', 'A700', '2026-11-02', '2611-021', '請求済', '0', '0', '998965', '998965', '未入金', '2026-09-30', '2026-10-30'],
     ['165', 'A700', '2026-10-01', '2610-021', '請求済', '929500', '929500', '399300', '399300', '未入金', '2026-09-01', '2026-09-30'],
+    ['180', 'ZPART', '2026-10-05', '2610-099', '請求済', '0', '1000', '5000', '4000', '一部入金', '2026-09-01', '2026-09-30'],
     ['94', 'A700', '2026-08-31', '2608-057', '請求済', '0', '929500', '929500', '0', '入金済', '2026-07-31', '2026-08-30'],
     ['14', 'A700', '2026-08-14', '2608-014', '未請求', '0', '0', '1086800', '1086800', '未入金', '', ''],
 ];
@@ -202,26 +203,45 @@ const toInvoice = (row) => ({
     discount_amount: field(0),
 });
 
-const toPayment = (row) => ({
-    $id: field(row[0]),
-    $revision: field(1),
-    customer_code: field(row[1]),
-    customer_name: field(''),
-    payment_date: field(row[2]),
-    payment_no: field(row[3]),
-    payment_record_status: field(row[4]),
-    payment_amount: field(row[5]),
-    fee: field(row[6]),
-    discount_amount: field(row[7]),
-    display_balance_after: field(row[8]),
-    payment_method: field(row[9]),
-    writeoff_amount: field(0),
-    allocation_total: field(0),
-    allocation_diff: field(0),
-    display_last_invoice_amount: field(0),
-    display_current_balance: field(0),
-    payment_allocation: { type: 'SUBTABLE', value: [] },
-});
+const paymentAllocations = {
+    30: { writeoff: '214830', rows: [{ invoice: '2610-006', amount: '214830' }] },
+    9: { writeoff: '53900', rows: [{ invoice: '2608-065', amount: '53900' }] },
+    39: { writeoff: '30800', rows: [{ invoice: '2610-025', amount: '30800' }] },
+    2: { writeoff: '929500', rows: [{ invoice: '2608-057', amount: '929500' }] },
+    90: { writeoff: '1000', rows: [{ invoice: '', amount: '1000' }] },
+};
+
+const toPayment = (row) => {
+    const allocation = paymentAllocations[row[0]] || { writeoff: '0', rows: [] };
+    return {
+        $id: field(row[0]),
+        $revision: field(1),
+        customer_code: field(row[1]),
+        customer_name: field(''),
+        payment_date: field(row[2]),
+        payment_no: field(row[3]),
+        payment_record_status: field(row[4]),
+        payment_amount: field(row[5]),
+        fee: field(row[6]),
+        discount_amount: field(row[7]),
+        display_balance_after: field(row[8]),
+        payment_method: field(row[9]),
+        writeoff_amount: field(allocation.writeoff),
+        allocation_total: field(allocation.writeoff),
+        allocation_diff: field(0),
+        display_last_invoice_amount: field(0),
+        display_current_balance: field(0),
+        payment_allocation: {
+            type: 'SUBTABLE',
+            value: allocation.rows.map((item) => ({
+                value: {
+                    invoice_no: field(item.invoice),
+                    allocation_amount: field(item.amount),
+                },
+            })),
+        },
+    };
+};
 
 const blankPayment = (customer) => toPayment(['', customer, '', '', '有効', '', '0', '0', '0', '']);
 
@@ -365,6 +385,10 @@ const makeEnv = () => {
         panelHtmlHas(text) {
             return panelText().includes(text);
         },
+        historyNodes(selector) {
+            const panel = document.getElementById('payment-v2-history-panel');
+            return panel ? panel.querySelectorAll(selector) : [];
+        },
         alerts,
     };
 };
@@ -396,6 +420,8 @@ const waitFor = async (predicate, label) => {
     assert('A700 newest invoice is first', a700.indexOf('2612-001') < a700.indexOf('2611-021') && a700.indexOf('2611-021') < a700.indexOf('2610-021'));
     assert('A700 shows stored carry and balance', a700.includes('998965') && a700.includes('1760385') && a700.includes('399300'));
     assert('A700 hides unbilled invoice', !a700.includes('2608-014'));
+    assert('A700 unpaid invoices are marked beyond status text', env.historyNodes('[data-invoice-payment-status="未入金"]').length === 3);
+    assert('A700 paid invoice is not marked unpaid', env.historyNodes('[data-invoice-payment-status="入金済"]').length === 0);
     assert('A700 invoice link opens App35', a700.includes('2612-001'));
     assert('A700 does not show a new unpaid total', !a700.includes('2159685') && !a700.includes('2,159,685'));
     assert('history queries are customer scoped', env.queries.filter((item) => item.query.includes('customer_code')).every((item) => item.query.includes('customer_code = "A700"')));
@@ -404,6 +430,7 @@ const waitFor = async (predicate, label) => {
     env.clickTab('payment');
     await waitFor(() => env.panelHtmlHas('P2609-001'), 'A700 payment history');
     assert('A700 payment number is shown', env.panelHtmlHas('P2609-001') && env.panelHtmlHas('929500'));
+    assert('A700 payment shows allocation destination and amount', env.panelHtmlHas('充当先請求番号') && env.panelHtmlHas('2608-057') && env.panelHtmlHas('充当額') && env.panelHtmlHas('未充当額'));
 
     env.setRecord(blankPayment('B003'));
     await env.fire('app.record.create.change.customer_code');
@@ -413,6 +440,7 @@ const waitFor = async (predicate, label) => {
     env.clickTab('payment');
     await waitFor(() => env.panelHtmlHas('P2610-014'), 'B003 payment');
     assert('B003 payment history is shown', env.panelHtmlHas('30800'));
+    assert('B003 payment shows allocation to 2610-025', env.panelHtmlHas('2610-025') && env.panelHtmlHas('30800'));
 
     const editEnv = makeEnv();
     editEnv.setRecord(blankPayment('A336'));
@@ -425,6 +453,7 @@ const waitFor = async (predicate, label) => {
     editEnv.clickTab('payment');
     await waitFor(() => editEnv.panelHtmlHas('P2609-008'), 'A336 payment history');
     assert('A336 payments stay active', editEnv.panelHtmlHas('P2610-007') && editEnv.panelHtmlHas('P2609-008') && !editEnv.panelHtmlHas('取消'));
+    assert('A336 payments show allocation destinations', editEnv.panelHtmlHas('2610-006') && editEnv.panelHtmlHas('2608-065') && editEnv.panelHtmlHas('214830') && editEnv.panelHtmlHas('53900'));
     assert('edit history stayed read-only', editEnv.writes.length === 0);
 
     env.setRecord(blankPayment('ZCAN'));
@@ -433,6 +462,13 @@ const waitFor = async (predicate, label) => {
     env.clickTab('payment');
     await waitFor(() => env.panelHtmlHas('P2609-099'), 'cancelled payment fixture ' + env.panelText());
     assert('cancelled payment is marked', env.panelHtmlHas('取消') && env.panelHtmlHas('P2609-099'));
+    assert('blank allocation stays unallocated', env.panelHtmlHas('1000'));
+
+    env.setRecord(blankPayment('ZPART'));
+    await env.fire('app.record.create.change.customer_code');
+    env.clickTab('invoice');
+    await waitFor(() => env.panelHtmlHas('2610-099'), 'partial invoice history');
+    assert('partial invoice is marked beyond status text', env.historyNodes('[data-invoice-payment-status="一部入金"]').length === 1);
 
     env.setRecord(blankPayment('NONE'));
     await env.fire('app.record.create.change.customer_code');
