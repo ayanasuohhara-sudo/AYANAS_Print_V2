@@ -4,7 +4,7 @@
     /**
      * 入金管理 App 21（V2）
      * payment_desktop.js — 画面イベント・未入金請求取得・請求書同期
-     * PAYMENT_DESKTOP_VERSION: 2.1.9
+     * PAYMENT_DESKTOP_VERSION: 2.1.10
      */
 
     if (typeof PaymentCreateV2 === 'undefined') {
@@ -21,7 +21,7 @@
         return;
     }
 
-    const PAYMENT_DESKTOP_VERSION = '2.1.9';
+    const PAYMENT_DESKTOP_VERSION = '2.1.10';
 
     const PAYMENT_APP_ID = PaymentCreateV2.getPaymentAppId();
 
@@ -379,6 +379,18 @@
     let historySelectionEnabled = false;
     let historySelectionState = null;
     let oldestDisplaySnapshot = null;
+    let historyFetchState = 'idle';
+    let historyFetchCustomer = '';
+    let historyLoadedInvoiceCount = null;
+    let historyAwaitingCustomerReload = false;
+
+    const markHistoryFetch = (state, customerCode, invoiceCount) => {
+
+        historyFetchState = state;
+        historyFetchCustomer = String(customerCode ?? '').trim();
+        historyLoadedInvoiceCount = invoiceCount;
+
+    };
 
     const escapeHistoryText = (value) => String(value ?? '')
         .replace(/&/g, '&amp;')
@@ -459,6 +471,10 @@
     );
 
     const renderHistoryMessage = (container, message) => {
+
+        if (!container || typeof container.querySelector !== 'function') {
+            return;
+        }
 
         const body = container.querySelector('[data-history-body]');
 
@@ -906,6 +922,9 @@
             }
 
             historyRequestId += 1;
+            markHistoryFetch('idle', '', null);
+            historyAwaitingCustomerReload = false;
+            oldestDisplaySnapshot = null;
 
             const emptyPanel = document.getElementById(PANEL_HISTORY_ID);
 
@@ -922,6 +941,8 @@
 
         const requestId = historyRequestId + 1;
         historyRequestId = requestId;
+        markHistoryFetch('loading', code, null);
+        oldestDisplaySnapshot = null;
 
         const existing = document.getElementById(PANEL_HISTORY_ID);
 
@@ -1036,8 +1057,20 @@
             paymentRecords = payments;
             historySelectionState = await buildHistorySelectionState(invoiceRecords, code);
             await captureOldestDisplaySnapshot(kintone.app.record.get().record);
+
+            if (requestId !== historyRequestId) {
+                return;
+            }
+
+            markHistoryFetch('ready', code, invoiceRecords.length);
+            historyAwaitingCustomerReload = false;
             loadState = 'ready';
-            showActiveTab();
+
+            try {
+                showActiveTab();
+            } catch (renderError) {
+                console.error('[payment_desktop] history render', renderError);
+            }
 
         } catch (error) {
 
@@ -1047,8 +1080,14 @@
                 return;
             }
 
+            markHistoryFetch('error', code, null);
             loadState = 'error';
-            showActiveTab();
+
+            try {
+                showActiveTab();
+            } catch (renderError) {
+                console.error('[payment_desktop] history render', renderError);
+            }
 
         }
 
@@ -1382,6 +1421,10 @@
 
         historySelectionEnabled = true;
         oldestDisplaySnapshot = null;
+        deferredShowRunning = false;
+        const showCustomer = String(event.record?.[F.customerCode]?.value ?? '').trim();
+        markHistoryFetch(showCustomer ? 'loading' : 'idle', showCustomer, null);
+        historyAwaitingCustomerReload = false;
         hideInternalColumns(event);
         ensureHeaderButtons();
 
@@ -1448,6 +1491,12 @@
 
                 console.error('[payment_desktop] show (deferred)', error);
 
+                const failedCustomer = liveHistoryCustomerCode();
+
+                if (failedCustomer && historyFetchState !== 'ready') {
+                    markHistoryFetch('error', failedCustomer, null);
+                }
+
                 if (isScheduleAutoSave()) {
                     notifyScheduleOpener({
                         type: 'ayanas-payment-failed',
@@ -1457,6 +1506,8 @@
                     window.alert(`画面の初期表示に失敗しました。\n${error.message ?? error}`);
                 }
 
+            } finally {
+                deferredShowRunning = false;
             }
 
         };
@@ -1515,6 +1566,13 @@
 
         const isCustomerEvent = event.type.includes(`change.${F.customerCode}`)
             || event.type.includes(`change.${F.customerName}`);
+
+        if (isCustomerEvent) {
+            const changedCustomer = oldestFieldText(event.record, F.customerCode);
+            markHistoryFetch(changedCustomer ? 'loading' : 'idle', changedCustomer, null);
+            historyAwaitingCustomerReload = Boolean(changedCustomer);
+            oldestDisplaySnapshot = null;
+        }
 
         window.setTimeout(() => {
 
@@ -1902,17 +1960,120 @@
 
     };
 
+    const allocatedInvoiceRows = (record) => (record?.[F.allocationTable]?.value ?? []).filter((row) => {
+        const invoiceNo = String(row?.value?.[AF.invoiceNo]?.value ?? '').trim();
+        const amount = Number(row?.value?.[AF.allocationAmount]?.value ?? 0);
+        return invoiceNo !== '' && amount > 0;
+    });
+
+    const verifyInvoiceHistoryBeforeSave = async (record) => {
+
+        const customerCode = oldestFieldText(record, F.customerCode);
+
+        if (!customerCode) {
+            return '';
+        }
+
+        if (historyAwaitingCustomerReload || (historyFetchCustomer && historyFetchCustomer !== customerCode)) {
+            return '保存を止めました。取引先を変えたあと、請求履歴の読み込みが終わっていません。';
+        }
+
+        if (historyFetchState === 'loading' || historyFetchCustomer !== customerCode) {
+            return '保存を止めました。請求履歴を読み込み中です。';
+        }
+
+        if (historyFetchState === 'error') {
+            return '保存を止めました。請求履歴を取得できませんでした。権限と通信を確認してください。';
+        }
+
+        if (historyFetchState !== 'ready') {
+            return '保存を止めました。請求履歴を読み込み中です。';
+        }
+
+        const allocatedRows = allocatedInvoiceRows(record);
+
+        if (allocatedRows.length === 0) {
+            return '';
+        }
+
+        let paymentRecords;
+
+        try {
+            paymentRecords = await PaymentCreateV2.fetchAllActivePaymentRecords();
+        } catch (error) {
+            return `保存を止めました。充当可能額を確認できません。\n${error.message ?? error}`;
+        }
+
+        if (!Array.isArray(paymentRecords)) {
+            return '保存を止めました。充当可能額を確認できません。';
+        }
+
+        for (let index = 0; index < allocatedRows.length; index += 1) {
+
+            const invoiceNo = String(allocatedRows[index]?.value?.[AF.invoiceNo]?.value ?? '').trim();
+            let invoiceRecord;
+
+            try {
+                invoiceRecord = await PaymentCreateV2.fetchInvoiceRecordByNo(invoiceNo);
+            } catch (error) {
+                return `保存を止めました。充当した請求 ${invoiceNo} の状態を確認できません。\n${error.message ?? error}`;
+            }
+
+            if (!invoiceRecord) {
+                return `保存を止めました。充当した請求 ${invoiceNo} の状態を確認できません。`;
+            }
+
+            const status = oldestFieldText(invoiceRecord, 'invoice_status');
+
+            if (!status) {
+                return `保存を止めました。充当した請求 ${invoiceNo} の状態を確認できません。`;
+            }
+
+            const amountBlank = invoiceRecord?.invoice_amount?.value == null || String(invoiceRecord.invoice_amount.value).trim() === '';
+            const totalBlank = invoiceRecord?.total?.value == null || String(invoiceRecord.total.value).trim() === '';
+
+            if (amountBlank && totalBlank) {
+                return `保存を止めました。請求 ${invoiceNo} の充当可能額を確認できません。`;
+            }
+
+            let open;
+
+            try {
+                open = PaymentCreateV2.computeInvoiceOpenBalance(invoiceRecord, paymentRecords, getRecordId(record));
+            } catch (error) {
+                return `保存を止めました。請求 ${invoiceNo} の充当可能額を確認できません。\n${error.message ?? error}`;
+            }
+
+            if (!Number.isFinite(Number(open))) {
+                return `保存を止めました。請求 ${invoiceNo} の充当可能額を確認できません。`;
+            }
+
+        }
+
+        return '';
+
+    };
+
     const prepareSubmit = async (event) => {
 
         await recordWork;
 
         const record = event.record;
         const excludeId = getRecordId(record);
-        const staleMessage = await verifyOldestDisplayState(record);
+        const historyMessage = await verifyInvoiceHistoryBeforeSave(record);
 
-        if (staleMessage) {
-            event.error = staleMessage;
+        if (historyMessage) {
+            event.error = historyMessage;
             return event;
+        }
+
+        if (oldestFieldText(record, F.customerCode)) {
+            const staleMessage = await verifyOldestDisplayState(record);
+
+            if (staleMessage) {
+                event.error = staleMessage;
+                return event;
+            }
         }
 
         if (getRecordId(record) && frozenEditRows) {

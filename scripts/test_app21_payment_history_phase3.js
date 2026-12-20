@@ -234,6 +234,8 @@ const makeEnv = () => {
     const allocations = baseAllocations();
     let current = blankPayment('', '', '0', '0');
     let confirmResult = true;
+    let historyDelayMs = 0;
+    let historyShouldFail = false;
 
     const document = {
         body: root,
@@ -284,6 +286,12 @@ const makeEnv = () => {
                     return {};
                 }
                 const query = String((body && body.query) || '');
+                if (historyShouldFail && /customer_code = "/.test(query) && /order by invoice_date desc/.test(query)) {
+                    throw new Error('history fetch failed');
+                }
+                if (historyDelayMs && /customer_code = "/.test(query) && /order by invoice_date desc/.test(query)) {
+                    await new Promise((resolve) => setTimeout(resolve, historyDelayMs));
+                }
                 const codeMatch = /customer_code = "([^"]+)"/.exec(query);
                 const noMatch = /invoice_no = "([^"]+)"/.exec(query);
                 const code = codeMatch ? codeMatch[1] : '';
@@ -318,6 +326,9 @@ const makeEnv = () => {
         setRecord(record) { current = record; },
         getRecord() { return current; },
         setConfirm(value) { confirmResult = value; },
+        setHistoryDelay(value) { historyDelayMs = value; },
+        setHistoryFail(value) { historyShouldFail = value; },
+        wroteApp(appId) { return writes.some((item) => Number(item.app) === appId); },
         clickOldest() {
             const button = document.getElementById('payment-v2-oldest-allocation');
             if (button) button.click();
@@ -352,7 +363,7 @@ const openCreate = async (env, customer, amount, fee, discount) => {
 
 (async () => {
     const source = fs.readFileSync(path.join(ROOT, 'customize/payment_desktop.js'), 'utf8');
-    assert('desktop version is 2.1.9', source.includes("PAYMENT_DESKTOP_VERSION = '2.1.9'"));
+    assert('desktop version is 2.1.10', source.includes("PAYMENT_DESKTOP_VERSION = '2.1.10'"));
     assert('create version stays 2.1.4', fs.readFileSync(path.join(ROOT, 'customize/payment_create.js'), 'utf8').includes("PAYMENT_JS_VERSION = '2.1.4'"));
     assert('oldest button label is present', source.includes('古い未収から充当'));
     assert('pre-save message names the missing cross-app lock', source.includes('同時保存の競合は残ります'));
@@ -431,18 +442,20 @@ const openCreate = async (env, customer, amount, fee, discount) => {
     assert('another payment before save stops the save', String(concurrentSubmit.error || '').includes('表示した時点から状態が変わっています'), concurrentSubmit.error);
     assert('stopped save shows the latest unpaid amount', String(concurrentSubmit.error || '').includes('2610-099 6000'), concurrentSubmit.error);
     assert('stopped save says the cross-app lock is incomplete', String(concurrentSubmit.error || '').includes('同時保存の競合は残ります'));
+    assert('another payment block writes nothing', concurrent.writes.length === 0 && !concurrent.wroteApp(21) && !concurrent.wroteApp(35), JSON.stringify(concurrent.writes));
 
     const status = makeEnv();
     await openCreate(status, 'C001', '10000');
     status.invoices[7][4] = '取消';
     const statusSubmit = await status.fire('app.record.create.submit', status.getRecord());
     assert('invoice status change before save stops the save', String(statusSubmit.error || '').includes('2610-099'), statusSubmit.error);
+    assert('invoice status change block writes nothing', status.writes.length === 0 && !status.wroteApp(21) && !status.wroteApp(35), JSON.stringify(status.writes));
 
     const customerSave = makeEnv();
     await openCreate(customerSave, 'C001', '10000');
     customerSave.getRecord().customer_code.value = 'B003';
     const customerSubmit = await customerSave.fire('app.record.create.submit', customerSave.getRecord());
-    assert('customer change before save stops the save', String(customerSubmit.error || '').includes('取引先が表示時の C001 から B003 に変わっています'), customerSubmit.error);
+    assert('customer change before save stops the save', String(customerSubmit.error || '').includes('取引先を変えたあと、請求履歴の読み込みが終わっていません') || String(customerSubmit.error || '').includes('取引先が表示時の C001 から B003 に変わっています'), customerSubmit.error);
 
     const clearing = makeEnv();
     await openCreate(clearing, 'C001', '10000');
@@ -471,8 +484,81 @@ const openCreate = async (env, customer, amount, fee, discount) => {
     stable.clickOldest();
     await waitFor(() => stable.rows().some((row) => row.amount === '10000'), 'stable rows');
     const stableSubmit = await stable.fire('app.record.create.submit', stable.getRecord());
-    assert('unchanged state can pass the pre-save recheck', !String(stableSubmit.error || '').includes('表示した時点から状態が変わっています'), stableSubmit.error);
+    assert('normal oldest-unpaid allocation can be saved', !stableSubmit.error, stableSubmit.error);
     assert('phase 3 local tests did not call production', stable.writes.every((item) => item.method !== 'GET'));
+
+    const loadingSave = makeEnv();
+    loadingSave.setHistoryDelay(400);
+    loadingSave.setRecord(blankPayment('C001', '10000', '0', '0'));
+    await loadingSave.fire('app.record.create.show');
+    const loadingSubmit = await loadingSave.fire('app.record.create.submit', loadingSave.getRecord());
+    assert('save while history is loading is blocked', String(loadingSubmit.error || '').includes('請求履歴を読み込み中です'), loadingSubmit.error);
+    assert('save while history is loading writes nothing', loadingSave.writes.length === 0 && !loadingSave.wroteApp(21) && !loadingSave.wroteApp(35), JSON.stringify(loadingSave.writes));
+
+    const failedSave = makeEnv();
+    failedSave.setHistoryFail(true);
+    await openCreate(failedSave, 'C001', '10000');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const failedSubmit = await failedSave.fire('app.record.create.submit', failedSave.getRecord());
+    assert('save after history fetch failure is blocked', String(failedSubmit.error || '').includes('請求履歴を取得できませんでした'), failedSubmit.error);
+    assert('save after history fetch failure writes nothing', failedSave.writes.length === 0 && !failedSave.wroteApp(21) && !failedSave.wroteApp(35), JSON.stringify(failedSave.writes));
+
+    const failedEdit = makeEnv();
+    const failedEditRecord = toPayment(['2', 'A700', '2026-09-30', 'P2609-001', '有効', '929500', '0', '0', '振込'], baseAllocations());
+    failedEdit.setRecord(failedEditRecord);
+    failedEdit.setHistoryFail(true);
+    await failedEdit.fire('app.record.edit.show');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const failedEditSubmit = await failedEdit.fire('app.record.edit.submit', failedEdit.getRecord());
+    assert('failed history fetch keeps saved allocation rows', failedEdit.rows()[0].id === '1' && failedEdit.rows()[0].invoice === '2608-057' && failedEdit.rows()[0].amount === '929500', JSON.stringify(failedEdit.rows()));
+    assert('edit save after history fetch failure is blocked', String(failedEditSubmit.error || '').includes('請求履歴を取得できませんでした'), failedEditSubmit.error);
+    assert('edit save after history fetch failure writes nothing', failedEdit.writes.length === 0, JSON.stringify(failedEdit.writes));
+
+    const customerReload = makeEnv();
+    await openCreate(customerReload, 'C001', '10000');
+    customerReload.getRecord().customer_code.value = 'B003';
+    await customerReload.fire('app.record.create.change.customer_code');
+    const customerReloadSubmit = await customerReload.fire('app.record.create.submit', customerReload.getRecord());
+    assert('save immediately after customer change is blocked', String(customerReloadSubmit.error || '').includes('取引先を変えたあと、請求履歴の読み込みが終わっていません'), customerReloadSubmit.error);
+    assert('save immediately after customer change writes nothing', customerReload.writes.length === 0, JSON.stringify(customerReload.writes));
+
+    const zeroHistory = makeEnv();
+    await openCreate(zeroHistory, 'Z000', '1000');
+    zeroHistory.getRecord().payment_allocation.value[0].value.allocation_amount.value = '1000';
+    await zeroHistory.fire('app.record.create.change.payment_allocation');
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const zeroSubmit = await zeroHistory.fire('app.record.create.submit', zeroHistory.getRecord());
+    assert('customer with zero invoice history can register an unallocated payment', !zeroSubmit.error, zeroSubmit.error);
+    assert('zero invoice history is not treated as a failed fetch', !String(zeroSubmit.error || '').includes('請求履歴を取得できませんでした'), zeroSubmit.error);
+
+    const unallocated = makeEnv();
+    await openCreate(unallocated, 'C001', '10000');
+    unallocated.getRecord().payment_allocation.value[0].value.invoice_no.value = '';
+    unallocated.getRecord().payment_allocation.value[0].value.allocation_amount.value = '10000';
+    await unallocated.fire('app.record.create.change.payment_allocation');
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const unallocatedSubmit = await unallocated.fire('app.record.create.submit', unallocated.getRecord());
+    assert('unallocated payment can be registered after history loads', !unallocatedSubmit.error, unallocatedSubmit.error);
+
+    const manual = makeEnv();
+    await openCreate(manual, 'C001', '10000');
+    manual.getRecord().payment_allocation.value[0].value.invoice_no.value = '2610-099';
+    manual.getRecord().payment_allocation.value[0].value.invoice_record_id.value = '301';
+    manual.getRecord().payment_allocation.value[0].value.allocation_amount.value = '10000';
+    manual.getRecord().payment_allocation.value[0].value.balance_before.value = '10000';
+    await manual.fire('app.record.create.change.payment_allocation');
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const manualSubmit = await manual.fire('app.record.create.submit', manual.getRecord());
+    assert('manual allocation can be saved after history loads', !manualSubmit.error, manualSubmit.error);
+
+    const editSave = makeEnv();
+    const editRecord = toPayment(['2', 'A700', '2026-09-30', 'P2609-001', '有効', '929500', '0', '0', '振込'], baseAllocations());
+    editSave.setRecord(editRecord);
+    await editSave.fire('app.record.edit.show');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const editSubmit = await editSave.fire('app.record.edit.submit', editSave.getRecord());
+    assert('edit of an existing payment keeps the saved allocation row', editSave.rows()[0].invoice === '2608-057' && editSave.rows()[0].amount === '929500', JSON.stringify(editSave.rows()));
+    assert('edit of an existing payment can be saved after history loads', !editSubmit.error, editSubmit.error);
 
     const post = makeEnv();
     post.payments.push(['90', 'C001', '2026-12-20', 'P2612-090', '有効', '10000', '0', '0', '振込']);
