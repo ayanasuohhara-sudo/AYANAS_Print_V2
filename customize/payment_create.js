@@ -559,6 +559,23 @@
 
     };
 
+    /**
+     * 繰越なしの今回請求額。
+     * 当月税込売上から、この請求番号へ充当済みの額だけを引く。
+     * payment_amount（期間内入金）は先行請求への充当を含むので使わない。
+     */
+    PaymentCreateV2.computeNoCarryBillingAmount = (monthlySales, allocatedToCurrentInvoice) => (
+        toNumber(monthlySales) - toNumber(allocatedToCurrentInvoice)
+    );
+
+    PaymentCreateV2.sumAllocatedToInvoice = (paymentRecords, invoiceNo) => {
+
+        const totals = PaymentCreateV2.aggregateInvoiceFromPayments(paymentRecords, invoiceNo);
+
+        return totals.cash + totals.fee + totals.discount;
+
+    };
+
     PaymentCreateV2.fetchLastBilledInvoiceForCustomer = async (customerCode, excludeInvoiceNo = '') => {
 
         const code = String(customerCode ?? '').trim();

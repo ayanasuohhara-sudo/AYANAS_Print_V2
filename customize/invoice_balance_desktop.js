@@ -4,7 +4,7 @@
     /**
      * 請求書 App 35 — 前回請求額・入金の自動引き継ぎ
      * 前提: payment_create.js を先に読み込む（PaymentCreateV2）
-     * INVOICE_BALANCE_JS_VERSION: 1.2.2
+     * INVOICE_BALANCE_JS_VERSION: 1.2.3
      *
      * トリガー:
      * - 新規作成・編集・詳細画面表示（customer_code あり）
@@ -15,7 +15,7 @@
      * - InvoiceCreate / BulkInvoiceCreate が存在する場合は一括作成の 0 固定をパッチ
      */
 
-    const INVOICE_BALANCE_JS_VERSION = '1.2.2';
+    const INVOICE_BALANCE_JS_VERSION = '1.2.3';
     const INVOICE_APP_ID = 35;
     const REFRESH_BUTTON_ID = 'ayanas-invoice-balance-refresh-button';
     const NOTICE_ID = 'ayanas-invoice-customer-balance-notice';
@@ -223,8 +223,23 @@
             customerCode
         );
         const unallocated = balances.unallocated;
+        const allocatedToCurrent = invoiceNo
+            ? PaymentCreateV2.sumAllocatedToInvoice(paymentRecords, invoiceNo)
+            : 0;
+        const invoiceStatus = String(getFieldValue(record, fields.invoiceStatus) ?? '').trim();
+        const issued = PaymentCreateV2.isIssuedInvoiceStatus(invoiceStatus);
+        // 発行済みの繰越なし表示は、反映前の本番表示額（請求後残高と同じ式）を維持する。
+        const noCarryBillingAmount = issued
+            ? billedAmount
+            : PaymentCreateV2.computeNoCarryBillingAmount(
+                monthlySales,
+                allocatedToCurrent
+            );
         const lines = [
-            `この請求の帳票今回請求額は請求後残高 ${formatYen(billedAmount)} です。当月税込売上は ${formatYen(monthlySales)} です。`,
+            issued
+                ? `繰越なしの今回請求額は ${formatYen(noCarryBillingAmount)} です（発行済みのため、再印刷は現在の表示額のまま。当月税込売上は ${formatYen(monthlySales)}）。`
+                : `繰越なしの今回請求額は ${formatYen(noCarryBillingAmount)} です（当月税込売上は ${formatYen(monthlySales)}、当月請求への充当 ${formatYen(allocatedToCurrent)}）。`,
+            `繰越ありの請求後残高 ${formatYen(billedAmount)} です。当月税込売上は ${formatYen(monthlySales)}。保存済みフィールドの意味は変えません。`,
         ];
 
         if (paymentStatus === '入金済' && (unpaidTotal > 0 || unallocated > 0 || monthlySales === 0)) {
@@ -256,6 +271,8 @@
             customerCode,
             billedAmount,
             monthlySales,
+            allocatedToCurrent,
+            noCarryBillingAmount,
             paymentStatus,
             unpaid,
             unpaidTotal,

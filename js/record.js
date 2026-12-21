@@ -13,6 +13,7 @@
 
     const DELIVERY_APP_ID = 19;
     const INVOICE_APP_ID = 35;
+    const PAYMENT_APP_ID = 21;
     const OUTSOURCE_OUTBOUND_APP_ID = 27;
     const WASAI_OUTBOUND_APP_ID = 74;
     const WASAI_PAYMENT_APP_ID = 75;
@@ -674,6 +675,133 @@
 
     };
 
+    const allocationRowSettled = (rowValue) => (
+        toNumber(getFieldValue(rowValue, 'cash_allocation'))
+        + toNumber(getFieldValue(rowValue, 'fee_allocation'))
+        + toNumber(getFieldValue(rowValue, 'discount_allocation'))
+    );
+
+    const readCurrentInvoiceAllocated = (record) => {
+
+        const raw = record?.currentInvoiceAllocated;
+
+        if (raw && typeof raw === 'object' && Object.prototype.hasOwnProperty.call(raw, 'value')) {
+            return toNumber(raw.value);
+        }
+
+        if (raw !== null && raw !== undefined && raw !== '') {
+            return toNumber(raw);
+        }
+
+        return 0;
+
+    };
+
+    const sumAllocatedToInvoice = (paymentRecords, invoiceNo) => {
+
+        const normalizedInvoiceNo = String(invoiceNo ?? '').trim();
+
+        if (!normalizedInvoiceNo) {
+            return 0;
+        }
+
+        let total = 0;
+
+        (paymentRecords || []).forEach((paymentRecord) => {
+
+            const status = String(getFieldValue(paymentRecord, 'payment_record_status') || '有効').trim();
+
+            if (status === '取消') {
+                return;
+            }
+
+            const table = paymentRecord?.payment_allocation;
+            const rows = Array.isArray(table?.value) ? table.value : [];
+
+            rows.forEach((row) => {
+
+                const rowInvoiceNo = String(row?.value?.invoice_no?.value ?? '').trim();
+
+                if (rowInvoiceNo !== normalizedInvoiceNo) {
+                    return;
+                }
+
+                total += allocationRowSettled(row.value);
+
+            });
+
+        });
+
+        return total;
+
+    };
+
+    const fetchActivePaymentsForCustomer = async (customerCode) => {
+
+        const code = String(customerCode ?? '').trim();
+
+        if (!code || typeof kintone === 'undefined' || typeof kintone.api !== 'function') {
+            return [];
+        }
+
+        const records = [];
+        let offset = 0;
+        const limit = 500;
+
+        while (true) {
+
+            const response = await kintoneApi(
+                kintone.api.url('/k/v1/records', true),
+                'GET',
+                {
+                    app: PAYMENT_APP_ID,
+                    query: `customer_code = "${escapeQueryValue(code)}" order by レコード番号 asc limit ${limit} offset ${offset}`,
+                    fields: [
+                        '$id',
+                        'customer_code',
+                        'payment_record_status',
+                        'payment_allocation',
+                    ],
+                }
+            );
+            const batch = Array.isArray(response.records) ? response.records : [];
+
+            records.push(...batch);
+
+            if (batch.length < limit) {
+                break;
+            }
+
+            offset += limit;
+
+        }
+
+        return records;
+
+    };
+
+    const withCurrentInvoiceAllocated = async (record) => {
+
+        if (record?.currentInvoiceAllocated) {
+            return record;
+        }
+
+        const invoiceNo = String(getFieldValue(record, 'invoice_no') ?? '').trim();
+        const customerCode = String(getFieldValue(record, 'customer_code') ?? '').trim();
+        let allocated = 0;
+
+        if (invoiceNo && customerCode) {
+            const payments = await fetchActivePaymentsForCustomer(customerCode);
+            allocated = sumAllocatedToInvoice(payments, invoiceNo);
+        }
+
+        return {
+            ...record,
+            currentInvoiceAllocated: { value: allocated },
+        };
+
+    };
+
     const buildInvoiceSummary = (record, details) => {
 
         const itemCount = toNumber(getFieldValue(record, 'item_count'));
@@ -689,7 +817,17 @@
         const resolvedSubtotal = subtotal || details.reduce((sum, detail) => sum + detail.amount, 0);
         const resolvedTotal = total || (resolvedSubtotal + tax);
         const monthlySales = invoiceAmount !== 0 ? invoiceAmount : resolvedTotal;
+        // 繰越ありの今回請求額。保存フィールド balance と同じ式で、意味は変えない。
         const currentBillingAmount = carryOver - paymentAmount + monthlySales;
+        // 繰越なしは当月請求へ充当済みの額だけを引く。期間入金 payment_amount は使わない。
+        const currentInvoiceAllocated = readCurrentInvoiceAllocated(record);
+        const invoiceStatus = String(getFieldValue(record, 'invoice_status') ?? '').trim();
+        const issued = invoiceStatus === '請求済' || invoiceStatus === '確定';
+        // 発行済みの繰越なし再印刷は、反映前の本番表示額を維持する。
+        // 未請求は当月税込売上から、この請求番号への充当だけを引く。
+        const noCarryBillingAmount = issued
+            ? currentBillingAmount
+            : monthlySales - currentInvoiceAllocated;
 
         return {
             totalCount: itemCount || details.length,
@@ -702,6 +840,10 @@
             adjustmentAmount,
             invoiceAmount: monthlySales,
             currentBillingAmount,
+            currentInvoiceAllocated,
+            noCarryBillingAmount,
+            invoiceStatus,
+            issued,
             monthlyBillingAmount: monthlySales,
             totalAmount: resolvedSubtotal,
         };
@@ -1449,7 +1591,9 @@
 
         try {
 
-            const sourceRecord = await resolveInvoiceRecordForPrint(record);
+            const sourceRecord = await withCurrentInvoiceAllocated(
+                await resolveInvoiceRecordForPrint(record)
+            );
             const data = buildInvoiceReportData(sourceRecord);
 
             data.header = await enrichInvoiceHeaderWithCustomerMaster(data.header);
