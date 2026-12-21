@@ -494,8 +494,12 @@ ${buildDetailRowsHtml(details, options)}
             currentBillingAmount = carryForwardAmount + total - adjustmentAmount;
         } else if (summary.noCarryBillingAmount !== null && summary.noCarryBillingAmount !== undefined) {
             currentBillingAmount = summary.noCarryBillingAmount;
+        } else if (summary.issued || summary.invoiceStatus === '請求済' || summary.invoiceStatus === '確定') {
+            // 発行済みの繰越なしは、反映前の本番表示額を維持する。
+            const monthlySales = summary.invoiceAmount ?? summary.monthlyBillingAmount ?? total;
+            currentBillingAmount = carryForwardAmount + monthlySales - adjustmentAmount;
         } else {
-            // 繰越なしは前回残高を足さない。paymentAmount は先行請求への充当を含み得るので引かない。
+            // 未請求の繰越なしは前回残高を足さない。paymentAmount は先行請求への充当を含み得るので引かない。
             const monthlySales = summary.invoiceAmount ?? summary.monthlyBillingAmount ?? total;
             currentBillingAmount = monthlySales - (summary.currentInvoiceAllocated ?? 0);
         }

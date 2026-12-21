@@ -821,7 +821,13 @@
         const currentBillingAmount = carryOver - paymentAmount + monthlySales;
         // 繰越なしは当月請求へ充当済みの額だけを引く。期間入金 payment_amount は使わない。
         const currentInvoiceAllocated = readCurrentInvoiceAllocated(record);
-        const noCarryBillingAmount = monthlySales - currentInvoiceAllocated;
+        const invoiceStatus = String(getFieldValue(record, 'invoice_status') ?? '').trim();
+        const issued = invoiceStatus === '請求済' || invoiceStatus === '確定';
+        // 発行済みの繰越なし再印刷は、反映前の本番表示額を維持する。
+        // 未請求は当月税込売上から、この請求番号への充当だけを引く。
+        const noCarryBillingAmount = issued
+            ? currentBillingAmount
+            : monthlySales - currentInvoiceAllocated;
 
         return {
             totalCount: itemCount || details.length,
@@ -836,6 +842,8 @@
             currentBillingAmount,
             currentInvoiceAllocated,
             noCarryBillingAmount,
+            invoiceStatus,
+            issued,
             monthlyBillingAmount: monthlySales,
             totalAmount: resolvedSubtotal,
         };

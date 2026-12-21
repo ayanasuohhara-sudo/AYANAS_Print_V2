@@ -382,13 +382,13 @@ async function main() {
         String(detailNotice.unpaidTotal)
     );
 
-    // 8. 発行済み請求の保存値は計算しても変わらない
+    // 8. 発行済み請求の繰越なし再印刷は、反映前の本番表示額を維持する
     const issued = invoiceRecord({
-        invoiceNo: '2612-047',
-        carryOver: 317207,
+        invoiceNo: '2612-001',
+        carryOver: 998965,
         paymentAmount: 0,
-        sales: 75790,
-        balance: 392997,
+        sales: 761420,
+        balance: 1760385,
         status: '請求済',
     });
     const issuedBefore = JSON.stringify({
@@ -396,6 +396,7 @@ async function main() {
         payment_amount: issued.payment_amount.value,
         invoice_amount: issued.invoice_amount.value,
         balance: issued.balance.value,
+        invoice_status: issued.invoice_status.value,
     });
     const issuedPrint = render(print, issued, 'none');
     const issuedAfter = JSON.stringify({
@@ -403,16 +404,164 @@ async function main() {
         payment_amount: issued.payment_amount.value,
         invoice_amount: issued.invoice_amount.value,
         balance: issued.balance.value,
+        invoice_status: issued.invoice_status.value,
     });
     assert('case8 issued saved amounts are unchanged by print calculation', issuedBefore === issuedAfter);
     assert(
-        'case8 issued no-carry PDF uses sales and does not add saved carry',
-        currentCell(issuedPrint.html) === money(print, 75790),
+        'case8 issued no-carry PDF keeps the production displayed amount',
+        currentCell(issuedPrint.html) === money(print, 1760385),
         currentCell(issuedPrint.html)
     );
     assert(
+        'case8 issued no-carry PDF does not switch to monthly sales',
+        currentCell(issuedPrint.html) !== money(print, 761420)
+    );
+    assert(
         'case8 issued carry PDF still uses saved carry balance',
-        render(print, issued, 'with_carry').html.includes(money(print, 392997))
+        render(print, issued, 'with_carry').html.includes(money(print, 1760385))
+    );
+
+    const issuedPaid = invoiceRecord({
+        invoiceNo: '2610-006',
+        carryOver: 53900,
+        paymentAmount: 53900,
+        sales: 214830,
+        balance: 214830,
+        allocated: 214830,
+        status: '請求済',
+    });
+    assert(
+        'case8 issued reprint does not subtract later allocation down to zero',
+        currentCell(render(print, issuedPaid, 'none').html) === money(print, 214830),
+        currentCell(render(print, issuedPaid, 'none').html)
+    );
+
+    const issuedNotice = payments.InvoiceBalanceDesktop.buildCustomerBalanceNotice(
+        issued,
+        [],
+        []
+    );
+    assert(
+        'case8 issued detail no-carry amount keeps the production displayed amount',
+        issuedNotice.noCarryBillingAmount === 1760385,
+        String(issuedNotice.noCarryBillingAmount)
+    );
+
+    const unissued047 = invoiceRecord({
+        invoiceNo: '2612-047',
+        customerCode: 'M061',
+        carryOver: 317207,
+        paymentAmount: 0,
+        sales: 75790,
+        balance: 392997,
+        allocated: 0,
+        status: '未請求',
+    });
+    const unissued046 = invoiceRecord({
+        invoiceNo: '2612-046',
+        customerCode: 'M025',
+        carryOver: 441056,
+        paymentAmount: 0,
+        sales: 128150,
+        balance: 569206,
+        allocated: 0,
+        status: '未請求',
+    });
+    assert(
+        '2612-047 unissued no-carry PDF uses monthly sales',
+        currentCell(render(print, unissued047, 'none').html) === money(print, 75790),
+        currentCell(render(print, unissued047, 'none').html)
+    );
+    assert(
+        '2612-047 unissued carry PDF keeps post-invoice balance',
+        render(print, unissued047, 'with_carry').html.includes(money(print, 392997))
+    );
+    assert(
+        '2612-046 unissued no-carry PDF uses monthly sales',
+        currentCell(render(print, unissued046, 'none').html) === money(print, 128150),
+        currentCell(render(print, unissued046, 'none').html)
+    );
+    assert(
+        '2612-046 unissued carry PDF keeps post-invoice balance',
+        render(print, unissued046, 'with_carry').html.includes(money(print, 569206))
+    );
+    const notice047 = payments.InvoiceBalanceDesktop.buildCustomerBalanceNotice(unissued047, [], []);
+    const notice046 = payments.InvoiceBalanceDesktop.buildCustomerBalanceNotice(unissued046, [], []);
+    assert('2612-047 unissued detail uses new no-carry amount', notice047.noCarryBillingAmount === 75790, String(notice047.noCarryBillingAmount));
+    assert('2612-046 unissued detail uses new no-carry amount', notice046.noCarryBillingAmount === 128150, String(notice046.noCarryBillingAmount));
+    assert('2612-047 saved balance stays carry-inclusive', Number(unissued047.balance.value) === 392997);
+    assert('2612-046 saved balance stays carry-inclusive', Number(unissued046.balance.value) === 569206);
+
+    const issuedRows = JSON.parse(
+        fs.readFileSync(path.join(ROOT, 'scripts/fixtures/app35_issued_no_carry_reprint.json'), 'utf8')
+    );
+    const changedRows = issuedRows.filter((row) => row.productionNoCarry !== row.newUnissuedNoCarry);
+    assert('issued fixture has 177 billed invoices', issuedRows.length === 177, String(issuedRows.length));
+    assert('issued fixture still has the 56 reprints that would have changed', changedRows.length === 56, String(changedRows.length));
+    changedRows.forEach((row) => {
+        const record = invoiceRecord({
+            invoiceNo: row.invoiceNo,
+            customerCode: row.customerCode,
+            carryOver: row.carryOver,
+            paymentAmount: row.paymentAmount,
+            sales: row.invoiceAmount !== 0 ? row.invoiceAmount : row.total,
+            balance: row.balance,
+            allocated: row.allocated,
+            status: '請求済',
+        });
+        record.total = field(row.total);
+        record.invoice_amount = field(row.invoiceAmount);
+        const printed = currentCell(render(print, record, 'none').html);
+        assert(
+            'issued ' + row.invoiceNo + ' no-carry reprint stays ' + row.productionNoCarry,
+            printed === money(print, row.productionNoCarry),
+            printed
+        );
+        assert(
+            'issued ' + row.invoiceNo + ' reprint is not the unissued calculation',
+            printed !== money(print, row.newUnissuedNoCarry) || row.productionNoCarry === row.newUnissuedNoCarry,
+            printed
+        );
+    });
+    issuedRows.forEach((row) => {
+        const record = invoiceRecord({
+            invoiceNo: row.invoiceNo,
+            customerCode: row.customerCode,
+            carryOver: row.carryOver,
+            paymentAmount: row.paymentAmount,
+            sales: row.invoiceAmount !== 0 ? row.invoiceAmount : row.total,
+            balance: row.balance,
+            allocated: row.allocated,
+            status: '請求済',
+        });
+        record.total = field(row.total);
+        record.invoice_amount = field(row.invoiceAmount);
+        const printed = currentCell(render(print, record, 'none').html);
+        if (printed !== money(print, row.productionNoCarry)) {
+            assert(
+                'issued ' + row.invoiceNo + ' reprint matches production display',
+                false,
+                printed + ' expected ' + money(print, row.productionNoCarry)
+            );
+        }
+    });
+    assert(
+        'all 177 issued no-carry reprints match the production displayed amount',
+        issuedRows.every((row) => {
+            const record = invoiceRecord({
+                invoiceNo: row.invoiceNo,
+                customerCode: row.customerCode,
+                carryOver: row.carryOver,
+                paymentAmount: row.paymentAmount,
+                sales: row.invoiceAmount !== 0 ? row.invoiceAmount : row.total,
+                balance: row.balance,
+                allocated: row.allocated,
+                status: '請求済',
+            });
+            record.total = field(row.total);
+            record.invoice_amount = field(row.invoiceAmount);
+            return currentCell(render(print, record, 'none').html) === money(print, row.productionNoCarry);
+        })
     );
 
     const asyncSandbox = printSandbox();
