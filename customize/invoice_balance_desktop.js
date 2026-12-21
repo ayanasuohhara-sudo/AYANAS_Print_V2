@@ -223,8 +223,16 @@
             customerCode
         );
         const unallocated = balances.unallocated;
+        const allocatedToCurrent = invoiceNo
+            ? PaymentCreateV2.sumAllocatedToInvoice(paymentRecords, invoiceNo)
+            : 0;
+        const noCarryBillingAmount = PaymentCreateV2.computeNoCarryBillingAmount(
+            monthlySales,
+            allocatedToCurrent
+        );
         const lines = [
-            `この請求の帳票今回請求額は請求後残高 ${formatYen(billedAmount)} です。当月税込売上は ${formatYen(monthlySales)} です。`,
+            `繰越なしの今回請求額は ${formatYen(noCarryBillingAmount)} です（当月税込売上は ${formatYen(monthlySales)}、当月請求への充当 ${formatYen(allocatedToCurrent)}）。`,
+            `繰越ありの請求後残高 ${formatYen(billedAmount)} です。当月税込売上は ${formatYen(monthlySales)}。保存済みフィールドの意味は変えません。`,
         ];
 
         if (paymentStatus === '入金済' && (unpaidTotal > 0 || unallocated > 0 || monthlySales === 0)) {
@@ -256,6 +264,8 @@
             customerCode,
             billedAmount,
             monthlySales,
+            allocatedToCurrent,
+            noCarryBillingAmount,
             paymentStatus,
             unpaid,
             unpaidTotal,

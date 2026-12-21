@@ -488,13 +488,16 @@ ${buildDetailRowsHtml(details, options)}
         const carryForwardAmount = carryOver - paymentAmount;
         const adjustmentAmount = 0;
 
-        let currentBillingAmount = summary.currentBillingAmount
-            ?? summary.invoiceAmount
-            ?? summary.monthlyBillingAmount
-            ?? total;
+        let currentBillingAmount;
 
         if (includeCarryForwardInCurrentBilling) {
             currentBillingAmount = carryForwardAmount + total - adjustmentAmount;
+        } else if (summary.noCarryBillingAmount !== null && summary.noCarryBillingAmount !== undefined) {
+            currentBillingAmount = summary.noCarryBillingAmount;
+        } else {
+            // 繰越なしは前回残高を足さない。paymentAmount は先行請求への充当を含み得るので引かない。
+            const monthlySales = summary.invoiceAmount ?? summary.monthlyBillingAmount ?? total;
+            currentBillingAmount = monthlySales - (summary.currentInvoiceAllocated ?? 0);
         }
 
         return {
