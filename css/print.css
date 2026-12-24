@@ -2403,7 +2403,7 @@
     background: #c4c4c4;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
-    text-align: center;
+    text-align: left;
 }
 
 .report-invoice .invoice-detail-totals__table td {
