@@ -2207,7 +2207,7 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 4mm;
-    margin: 0;
+    margin: 1.5mm 0 0;
     padding: 0;
     flex: 0 0 auto;
     width: 100%;
