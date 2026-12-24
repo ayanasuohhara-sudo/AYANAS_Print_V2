@@ -8,16 +8,16 @@
      * 請求書の HTML 文字列を生成する（請求書作成 App 35 向け）。
      */
 
-    const INVOICE_TEMPLATE_VERSION = '68';
+    const INVOICE_TEMPLATE_VERSION = '69';
     /**
      * 法人向け基準スロット数。
      * 納品書（DETAILS_PER_PAGE=20 / 行高5.1mm）に近い密度へ揃える。
      * 1ページ目はヘッダ＋金額表＋振込先があるため、納品書よりやや少なめ。
-     * 折り返し2行時に明細が切れないよう、基準を余裕を持たせる。
-     * 振込先が1ページ目に載るときだけ、1ページ目の明細を1スロット減らす。
+     * 折り返し2行時に振込先が切れないよう、基準を余裕を持たせる。
+     * 振込先は常に1ページ目に載る。15件と振込先を同じページに置くとページ番号に重なるため、1ページ目は14件まで。
      */
-    const DETAILS_PER_PAGE_FIRST = 15;
-    /** 1ページに収まり振込先も同じページに載るときの明細上限 */
+    const DETAILS_PER_PAGE_FIRST = 14;
+    /** 振込先が1ページ目に載るときの明細上限。基準と同じ */
     const DETAILS_PER_PAGE_FIRST_WITH_BANK = 14;
     /** 繰越ありは締日表と金額2段があるため、1ページ目の明細を減らす */
     const DETAILS_PER_PAGE_FIRST_CARRY = 13;
@@ -820,15 +820,11 @@ ${buildDetailRowsHtml(details, options)}
             : DETAILS_PER_PAGE_NEXT;
         const annotated = annotateDetailSlotUnits(details, isGeneral);
         const pages = [];
-        const totalUnits = annotated.reduce((sum, detail) => (
-            sum + Math.max(1, Number(detail && detail._slotUnits) || 1)
-        ), 0);
 
-        // 明細が1ページに収まるときは振込先も同じページに載る。
+        // 振込先は1ページの請求書も、2ページ以上の請求書も1ページ目に載る。
         // 文字を大きくしたあと、15件と振込先を同じページに置くと振込先がページ番号に重なる。
         if (!isGeneral
             && !usesCarryOverLayout(layout)
-            && totalUnits <= firstPageSize
             && firstPageSize > DETAILS_PER_PAGE_FIRST_WITH_BANK) {
             firstPageSize = DETAILS_PER_PAGE_FIRST_WITH_BANK;
         }
@@ -875,7 +871,6 @@ ${buildDetailRowsHtml(details, options)}
 
         const windowAddressHtml = '';
         const isPage1 = pageNumber === 1;
-        const isLastPage = pageNumber === totalPages;
         const detailOptions = {
             general: layout.recipientMode === 'general',
         };
@@ -887,7 +882,7 @@ ${buildDetailRowsHtml(details, options)}
     ${isPage1 ? buildBillingMetaBarHtml(header, summary, layout) : ''}
     ${isPage1 ? buildAmountOverviewHtml(summary, layout) : ''}
     ${buildDetailTableHtml(pageDetails, detailOptions)}
-    ${isLastPage ? buildPage1FooterHtml() : ''}
+    ${isPage1 ? buildPage1FooterHtml() : ''}
     ${buildPageNoHtml(pageNumber, totalPages)}`;
 
     };
