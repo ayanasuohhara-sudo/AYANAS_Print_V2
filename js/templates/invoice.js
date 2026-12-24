@@ -567,7 +567,7 @@ ${buildDetailRowsHtml(details, options)}
         return `
     <div class="invoice-current-amount">
         <div class="invoice-current-amount__label">今回御請求金額</div>
-        <div class="invoice-current-amount__value">${esc(Format.formatMoney(amounts.currentBillingAmount))}</div>
+        <div class="invoice-current-amount__value">${esc(Format.formatMoney(amounts.currentBillingAmount))}円</div>
     </div>`;
 
     };

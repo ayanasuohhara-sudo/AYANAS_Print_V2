@@ -1975,7 +1975,7 @@
 .report-invoice .invoice-current-amount {
     display: flex;
     align-items: baseline;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 3mm;
     width: 100%;
     min-width: 0;
@@ -1985,6 +1985,7 @@
     border: none;
     border-bottom: 0.6mm solid #000;
     white-space: nowrap;
+    text-align: left;
 }
 
 .report-invoice .invoice-current-amount__label {
@@ -1995,11 +1996,11 @@
 
 .report-invoice .invoice-current-amount__value {
     margin-top: 0;
-    margin-left: auto;
-    font-size: 11pt;
+    margin-left: 0;
+    font-size: 14pt;
     font-weight: 700;
     line-height: 1.2;
-    text-align: right;
+    text-align: left;
 }
 
 .report-invoice .invoice-billing-meta__table,
