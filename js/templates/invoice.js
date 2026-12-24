@@ -8,7 +8,7 @@
      * 請求書の HTML 文字列を生成する（請求書作成 App 35 向け）。
      */
 
-    const INVOICE_TEMPLATE_VERSION = '73';
+    const INVOICE_TEMPLATE_VERSION = '74';
     /**
      * 法人向け基準スロット数。
      * 縦3行の合計枠と振込先を1ページ目に置く。
@@ -933,8 +933,9 @@ ${buildDetailRowsHtml(details, options)}
     ${isPage1 ? buildBillingMetaBarHtml(header, summary, layout) : ''}
     ${isPage1 ? buildAmountOverviewHtml(summary, layout) : ''}
     ${buildDetailTableHtml(pageDetails, detailOptions)}
-    ${buildDetailTotalsHtml(summary, layout)}
-    ${isPage1 ? buildPage1FooterHtml() : ''}
+    ${isPage1
+        ? `<div class="invoice-under-detail">${buildPage1FooterHtml()}${buildDetailTotalsHtml(summary, layout)}</div>`
+        : buildDetailTotalsHtml(summary, layout)}
     ${buildPageNoHtml(pageNumber, totalPages)}`;
 
     };
