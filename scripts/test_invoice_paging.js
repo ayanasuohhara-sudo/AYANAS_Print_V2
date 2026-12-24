@@ -126,7 +126,8 @@ const analyzeHtml = (html) => {
             primaryTotal,
             wrap2,
             wrap3,
-            hasFooter: chunk.includes('invoice-page1-footer-table'),
+            hasFooter: chunk.includes('invoice-bank-block'),
+            hasTotals: chunk.includes('invoice-detail-totals'),
             hasBillingMeta: chunk.includes('invoice-billing-meta'),
             hasOverview: chunk.includes('invoice-amount-overview'),
         };
@@ -135,7 +136,7 @@ const analyzeHtml = (html) => {
     return {
         pageCount: pageStats.length,
         pageStats,
-        footerCount: (html.match(/invoice-page1-footer-table/g) || []).length,
+        footerCount: (html.match(/class="invoice-bank-block /g) || []).length,
     };
 };
 
@@ -151,17 +152,17 @@ const wrapPreviewHtml = (bodyHtml) => {
 };
 
 const expectedCorporatePagesForNormal = (count) => {
-    // normal details = 1 slot; first=15, next=20 (delivery-like density + wrap margin)
-    if (count <= 15) {
-        return { pages: 1, firstSlots: 15, filledFirst: count };
+    // 繰越なしは、1ページだけでも続きがあっても合計枠と振込先を1ページ目に置くので 13。2 ページ目以降は 21。
+    if (count <= 13) {
+        return { pages: 1, firstSlots: 13, filledFirst: count };
     }
-    const remain = count - 15;
-    const nextPages = Math.ceil(remain / 20);
+    const remain = count - 13;
+    const nextPages = Math.ceil(remain / 21);
     return {
         pages: 1 + nextPages,
-        firstSlots: 15,
-        filledFirst: 15,
-        nextSlots: 20,
+        firstSlots: 13,
+        filledFirst: 13,
+        nextSlots: 21,
     };
 };
 
@@ -175,20 +176,22 @@ const assertCorporateNormal = (label, analysis, count) => {
 
     const first = analysis.pageStats[0];
     if (!first?.hasFooter) errors.push('page1 missing footer');
+    if (!first?.hasTotals) errors.push('page1 missing totals');
     if (!first?.hasBillingMeta || !first?.hasOverview) errors.push('page1 missing meta/overview');
     if (analysis.footerCount !== 1) errors.push(`footerCount ${analysis.footerCount} != 1`);
 
     analysis.pageStats.slice(1).forEach((page) => {
         if (page.hasFooter) errors.push(`page${page.index} has footer`);
+        if (page.hasTotals) errors.push(`page${page.index} has totals`);
         if (page.hasBillingMeta || page.hasOverview) errors.push(`page${page.index} has meta`);
     });
 
-    if (first.primaryFilled !== Math.min(count, 15)) {
-        errors.push(`page1 filled ${first.primaryFilled} != ${Math.min(count, 15)}`);
+    if (first.primaryFilled !== expected.filledFirst) {
+        errors.push(`page1 filled ${first.primaryFilled} != ${expected.filledFirst}`);
     }
 
     // blank rows present when short
-    if (count < 15 && first.primaryEmpty < 1) {
+    if (count < 13 && first.primaryEmpty < 1) {
         errors.push('page1 expected blank ruled rows');
     }
 
@@ -286,6 +289,9 @@ const main = () => {
             if (analysis.pageCount < 2) errors.push('expected multi-page');
             if (analysis.footerCount !== 1) errors.push('footer != 1');
             if (!analysis.pageStats[0]?.hasFooter) errors.push('footer not on page1');
+            if (!analysis.pageStats[0]?.hasTotals) errors.push('totals not on page1');
+            if (analysis.pageStats.slice(1).some((page) => page.hasFooter)) errors.push('footer after page1');
+            if (analysis.pageStats.slice(1).some((page) => page.hasTotals)) errors.push('totals after page1');
             analysis.pageStats.forEach((page) => {
                 if (page.primaryFilled === 0) errors.push(`blank-only page ${page.index}`);
             });
@@ -301,7 +307,7 @@ const main = () => {
             generalLayout,
             (label, analysis) => {
                 const errors = [];
-                const firstCap = 9;
+                const firstCap = 8;
                 const nextCap = 12;
                 let expectedPages = 1;
                 if (count > firstCap) {
@@ -311,6 +317,9 @@ const main = () => {
                     errors.push(`pages ${analysis.pageCount} != ${expectedPages}`);
                 }
                 if (!analysis.pageStats[0]?.hasFooter) errors.push('page1 missing footer');
+                if (!analysis.pageStats[0]?.hasTotals) errors.push('page1 missing totals');
+                if (analysis.pageStats.slice(1).some((page) => page.hasFooter)) errors.push('footer after page1');
+                if (analysis.pageStats.slice(1).some((page) => page.hasTotals)) errors.push('totals after page1');
                 if (analysis.footerCount !== 1) errors.push(`footerCount ${analysis.footerCount}`);
                 return { label, ok: errors.length === 0, errors, analysis };
             }
@@ -327,6 +336,7 @@ const main = () => {
             if (analysis.pageCount !== 1) errors.push('expected 1 page');
             if (analysis.pageStats[0].primaryEmpty < 1) errors.push('expected blank table');
             if (!analysis.pageStats[0].hasFooter) errors.push('missing footer');
+            if (!analysis.pageStats[0].hasTotals) errors.push('missing totals');
             return { label, ok: errors.length === 0, errors, analysis };
         }
     );

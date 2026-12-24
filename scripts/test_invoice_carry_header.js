@@ -321,8 +321,8 @@ assert('取消 is not billed', !P.isBilledInvoiceStatus('取消'));
         src.includes('繰越額')
     );
     assert(
-        'template labels 今回御請求額',
-        src.includes('今回御請求額')
+        'template labels 今回御請求金額',
+        src.includes('今回御請求金額')
     );
     void html;
     void mod;

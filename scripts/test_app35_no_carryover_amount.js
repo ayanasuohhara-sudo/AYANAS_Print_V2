@@ -176,7 +176,7 @@ async function main() {
     const case2Print = render(print, case1, 'with_carry');
     assert(
         'case2 PDF 繰越あり shows 150000',
-        case2Print.html.includes('今回御請求額') && case2Print.html.includes(money(print, 150000)),
+        case2Print.html.includes('今回御請求金額') && case2Print.html.includes(money(print, 150000)),
         case2Print.html.includes(money(print, 150000)) ? '' : 'missing 150000'
     );
     assert(

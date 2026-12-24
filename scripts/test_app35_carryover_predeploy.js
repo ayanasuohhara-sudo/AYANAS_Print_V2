@@ -609,7 +609,7 @@ const snapshotFor = (code, billingFrom, billingTo, excludeInvoiceNo, invoiceAmou
     assert('print B003 saved previous is 0', b003Saved.data.summary.carryOver === 0);
     assert('print B003 saved payment is 0', b003Saved.data.summary.paymentAmount === 0);
     assert('print B003 saved current billing is 30800', b003Saved.data.summary.currentBillingAmount === 30800);
-    assert('print B003 HTML shows current billing 30800', htmlHasCarry(b003Saved.html, '今回御請求額', 30800));
+    assert('print B003 HTML shows current billing 30800', htmlHasCarry(b003Saved.html, '今回御請求金額', 30800));
 
     const b003NextRecord = {
         invoice_no: field('2610-900'),
@@ -646,7 +646,7 @@ const snapshotFor = (code, billingFrom, billingTo, excludeInvoiceNo, invoiceAmou
             && a336Saved.data.summary.currentBillingAmount === 53900
     );
     assert('print A336 saved HTML shows payment 214830', htmlHasCarry(a336Saved.html, '御入金額', 214830));
-    assert('print A336 saved HTML shows current billing 53900', htmlHasCarry(a336Saved.html, '今回御請求額', 53900));
+    assert('print A336 saved HTML shows current billing 53900', htmlHasCarry(a336Saved.html, '今回御請求金額', 53900));
 
     const a336SeptRecord = {
         invoice_no: field('2610-006'),
@@ -669,7 +669,7 @@ const snapshotFor = (code, billingFrom, billingTo, excludeInvoiceNo, invoiceAmou
             && a336SeptPrint.data.summary.currentBillingAmount === a336Sept.currentBillingAmount
     );
     assert('print A336 September HTML shows payment 53900', htmlHasCarry(a336SeptPrint.html, '御入金額', 53900));
-    assert('print A336 September HTML shows current billing 214830', htmlHasCarry(a336SeptPrint.html, '今回御請求額', 214830));
+    assert('print A336 September HTML shows current billing 214830', htmlHasCarry(a336SeptPrint.html, '今回御請求金額', 214830));
 
     const a336OctRecord = {
         invoice_no: field('2611-900'),

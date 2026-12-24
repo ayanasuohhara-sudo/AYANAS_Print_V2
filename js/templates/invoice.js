@@ -8,20 +8,27 @@
      * 請求書の HTML 文字列を生成する（請求書作成 App 35 向け）。
      */
 
-    const INVOICE_TEMPLATE_VERSION = '67';
+    const INVOICE_TEMPLATE_VERSION = '75';
     /**
      * 法人向け基準スロット数。
-     * 納品書（DETAILS_PER_PAGE=20 / 行高5.1mm）に近い密度へ揃える。
-     * 1ページ目はヘッダ＋金額表＋振込先があるため、納品書よりやや少なめ。
-     * 折り返し2行時に振込先下枠が切れないよう、基準を1スロット余裕を持たせる。
+     * 縦3行の合計枠と振込先を1ページ目に置く。
+     * 繰越なしは、1ページだけの請求書も続きがある1ページ目も13件まで。
+     * 繰越ありは、同じ置き方で13件がページ番号に重なるため12件まで。
+     * 2ページ目以降は合計枠を置かない。明細21件がページ番号に重ならない。
      */
-    const DETAILS_PER_PAGE_FIRST = 15;
-    /** 繰越ありは締日表と金額2段があるため、1ページ目の明細を2スロット減らす */
-    const DETAILS_PER_PAGE_FIRST_CARRY = 13;
-    const DETAILS_PER_PAGE_NEXT = 20;
+    const DETAILS_PER_PAGE_FIRST = 13;
+    /** 1ページで終わる請求書の1ページ目上限。合計枠と振込先を同じページに置く */
+    const DETAILS_PER_PAGE_FIRST_LAST = 13;
+    /** 振込先と合計枠が1ページ目に載るときの、続きページがある場合の明細上限 */
+    const DETAILS_PER_PAGE_FIRST_WITH_BANK = 13;
+    /** 繰越ありで続きページがあるときの1ページ目上限 */
+    const DETAILS_PER_PAGE_FIRST_CARRY = 12;
+    /** 繰越ありで1ページに収まるときの1ページ目上限 */
+    const DETAILS_PER_PAGE_FIRST_CARRY_LAST = 12;
+    const DETAILS_PER_PAGE_NEXT = 21;
     const DETAILS_PER_PAGE_FIRST_MIN = 11;
-    /** 一般客は行高を広げるため、1ページあたりの明細を抑える */
-    const DETAILS_PER_PAGE_FIRST_GENERAL = 9;
+    /** 一般客は行高を広げるため、1ページあたりの明細を抑える。縦の合計枠を置くと9件がページ番号に重なる */
+    const DETAILS_PER_PAGE_FIRST_GENERAL = 8;
     const DETAILS_PER_PAGE_NEXT_GENERAL = 12;
     const DETAILS_PER_PAGE_FIRST_MIN_GENERAL = 7;
     const FIRST_PAGE_DETAIL_CUSTOMER_REDUCTION = {};
@@ -43,10 +50,13 @@
         invoiceRegistrationNo: 'T7150001017765',
     };
 
-    const INVOICE_BANK_LINES = [
-        '三井住友銀行\u3000奈良支店\u3000普通\u30001591678',
-        '三菱UFJ銀行\u3000富雄出張所\u3000普通\u30000083302',
-        'ゆうちょ銀行\u3000四五八\u3000普通\u30002155204',
+    const INVOICE_BANK_ACCOUNT_LABEL = '口座名';
+    const INVOICE_BANK_ACCOUNT_NAME = 'カ）アヤナス';
+    const INVOICE_BANK_ACCOUNTS = [
+        { bank: 'りそな銀行', branch: '近鉄学園前支店', type: '普通', number: '0120578' },
+        { bank: '三井住友銀行', branch: '奈良支店', type: '普通', number: '1591678' },
+        { bank: '三菱UFJ銀行', branch: '富雄出張所', type: '普通', number: '0083302' },
+        { bank: 'ゆうちょ銀行', branch: '四五八', type: '普通', number: '2155204' },
     ];
 
     const esc = (value) => Format.escapeHtml(value);
@@ -118,26 +128,26 @@
         const length = formatCustomerName(name).length;
 
         if (length <= 14) {
-            return '12pt';
+            return '13pt';
         }
 
         if (length <= 18) {
-            return '11pt';
+            return '12pt';
         }
 
         if (length <= 22) {
-            return '10pt';
+            return '11pt';
         }
 
         if (length <= 28) {
-            return '9pt';
+            return '10pt';
         }
 
         if (length <= 34) {
-            return '8.5pt';
+            return '9.5pt';
         }
 
-        return '8pt';
+        return '9pt';
 
     };
 
@@ -146,26 +156,26 @@
         const length = formatGeneralCustomerName(name).length;
 
         if (length <= 12) {
-            return '16pt';
+            return '17pt';
         }
 
         if (length <= 16) {
-            return '14pt';
+            return '15pt';
         }
 
         if (length <= 20) {
-            return '12pt';
+            return '13pt';
         }
 
         if (length <= 26) {
-            return '11pt';
+            return '12pt';
         }
 
         if (length <= 34) {
-            return '10pt';
+            return '11pt';
         }
 
-        return '9pt';
+        return '10pt';
 
     };
 
@@ -305,22 +315,26 @@
 
     const buildBankInfoHtml = () => {
 
-        const [firstLine, ...restLines] = INVOICE_BANK_LINES;
-        const restRowsHtml = restLines.map((line) => (
-            `<tr><td class="invoice-bank-info__account">${esc(line)}</td></tr>`
-        )).join('');
+        const accountsHtml = INVOICE_BANK_ACCOUNTS.map((account) => `
+            <span class="invoice-bank-block__bank">${esc(account.bank)}</span>
+            <span class="invoice-bank-block__branch">${esc(account.branch)}</span>
+            <span class="invoice-bank-block__type">${esc(account.type)}</span>
+            <span class="invoice-bank-block__number">${esc(account.number)}</span>`
+        ).join('');
 
         return `
 
-<table class="invoice-bank-info">
-    <tbody>
-        <tr>
-            <th class="invoice-bank-info__label" rowspan="${INVOICE_BANK_LINES.length}">振込先</th>
-            <td class="invoice-bank-info__account">${esc(firstLine)}</td>
-        </tr>
-        ${restRowsHtml}
-    </tbody>
-</table>`;
+<div class="invoice-bank-block invoice-page1-footer">
+    <div class="invoice-bank-block__label">御振込先</div>
+    <div class="invoice-bank-block__lines">
+        <div class="invoice-bank-block__accounts">
+            <span class="invoice-bank-block__bank">${esc(INVOICE_BANK_ACCOUNT_LABEL)}</span>
+            <span class="invoice-bank-block__holder">${esc(INVOICE_BANK_ACCOUNT_NAME)}</span>
+            <span class="invoice-bank-block__account-rest"></span>
+            ${accountsHtml}
+        </div>
+    </div>
+</div>`;
 
     };
 
@@ -348,6 +362,7 @@
             <div class="invoice-header__doc">
                 <p class="invoice-doc-item">請求番号：${esc(header.invoice_no)}</p>
                 <p class="invoice-doc-item">請求日：${esc(Format.formatDate(header.invoice_date))}</p>
+                ${showCompany ? '' : `<p class="invoice-continued-company">${esc(company.name)}</p>`}
             </div>
             ${showCompany ? buildCompanyHtml(company) : ''}
         </div>
@@ -545,18 +560,37 @@ ${buildDetailRowsHtml(details, options)}
 
     };
 
-    const buildBillingMetaBarHtml = (header) => {
+    const resolveShowsCarryOver = (summary, layout = {}) => {
+
+        const carryForward = (summary.carryOver ?? 0) - (summary.paymentAmount ?? 0);
+        const zeroSalesWithCarry = (summary.total ?? 0) === 0
+            && (summary.invoiceAmount ?? 0) === 0
+            && Math.abs(carryForward) > 0.0001;
+
+        return layout.carryOverMode !== 'none'
+            && (layout.recipientMode !== 'general' || zeroSalesWithCarry);
+
+    };
+
+    const buildCurrentAmountHtml = (summary, layout = {}) => {
+
+        const amounts = resolveSummaryAmounts(summary, {
+            includeCarryForwardInCurrentBilling: resolveShowsCarryOver(summary, layout),
+        });
+
+        return `
+    <div class="invoice-current-amount">
+        <div class="invoice-current-amount__label">今回御請求金額</div>
+        <div class="invoice-current-amount__value">${esc(Format.formatMoney(amounts.currentBillingAmount))} <span class="invoice-current-amount__yen">円</span></div>
+    </div>`;
+
+    };
+
+    const buildBillingMetaBarHtml = (header, summary, layout = {}) => {
 
         const closingDate = formatClosingDateLabel(header.closing_date);
         const billingPeriod = formatBillingPeriodLabel(header);
-
-        if (!closingDate && !billingPeriod) {
-            return '';
-        }
-
-        return `
-
-<div class="invoice-billing-meta">
+        const metaTableHtml = (!closingDate && !billingPeriod) ? '' : `
     <table class="invoice-summary invoice-billing-meta__table">
         <thead>
             <tr>
@@ -570,19 +604,20 @@ ${buildDetailRowsHtml(details, options)}
                 <td>${esc(billingPeriod)}</td>
             </tr>
         </tbody>
-    </table>
+    </table>`;
+
+        return `
+
+<div class="invoice-billing-meta">
+    ${metaTableHtml}
+    ${buildCurrentAmountHtml(summary, layout)}
 </div>`;
 
     };
 
     const buildAmountOverviewHtml = (summary, layout = {}) => {
 
-        const carryForward = (summary.carryOver ?? 0) - (summary.paymentAmount ?? 0);
-        const zeroSalesWithCarry = (summary.total ?? 0) === 0
-            && (summary.invoiceAmount ?? 0) === 0
-            && Math.abs(carryForward) > 0.0001;
-        const showCarryOver = layout.carryOverMode !== 'none'
-            && (layout.recipientMode !== 'general' || zeroSalesWithCarry);
+        const showCarryOver = resolveShowsCarryOver(summary, layout);
 
         const amounts = resolveSummaryAmounts(summary, {
             includeCarryForwardInCurrentBilling: showCarryOver,
@@ -604,14 +639,9 @@ ${buildDetailRowsHtml(details, options)}
             <tr>
                 ${carryCell(amounts.carryOver < 0 ? '前受・過入金' : '前回御請求額', amounts.carryOver < 0 ? Math.abs(amounts.carryOver) : amounts.carryOver)}
                 ${carryCell('御入金額', amounts.paymentAmount)}
-                ${carryCell('繰越額', amounts.carryForwardAmount)}
                 ${carryCell('調整額', amounts.adjustmentAmount)}
-            </tr>
-            <tr>
-                ${carryCell('当月小計', amounts.subtotal)}
-                ${carryCell('消費税', amounts.tax)}
-                ${carryCell('税込金額', amounts.total)}
-                ${carryCell('今回御請求額', amounts.currentBillingAmount, ' invoice-carry-cell--current')}
+                ${carryCell('繰越額', amounts.carryForwardAmount)}
+                ${carryCell('当月税込金額', amounts.total)}
             </tr>
         </tbody>
     </table>
@@ -625,10 +655,10 @@ ${buildDetailRowsHtml(details, options)}
     <table class="invoice-summary invoice-summary--overview">
         <thead>
             <tr>
-                <th>小計</th>
-                <th>消費税</th>
-                <th>税込合計</th>
-                <th class="invoice-amount-overview__current-head">今回ご請求金額</th>
+                <th>当月小計</th>
+                <th>当月消費税（10％）</th>
+                <th>当月税込金額</th>
+                <th class="invoice-amount-overview__current-head">今回御請求金額</th>
             </tr>
         </thead>
         <tbody>
@@ -644,41 +674,35 @@ ${buildDetailRowsHtml(details, options)}
 
     };
 
-    const buildPage1FooterHtml = (summary) => {
+    const buildDetailTotalsHtml = (summary, layout = {}) => {
 
-        const amounts = resolveSummaryAmounts(summary);
-        const [firstLine, secondLine, thirdLine] = INVOICE_BANK_LINES;
+        const amounts = resolveSummaryAmounts(summary, {
+            includeCarryForwardInCurrentBilling: resolveShowsCarryOver(summary, layout),
+        });
 
         return `
-
-<table class="invoice-page1-footer-table">
-    <colgroup>
-        <col class="invoice-page1-footer__col-bank-label">
-        <col class="invoice-page1-footer__col-bank-account">
-        <col class="invoice-page1-footer__col-total-label">
-        <col class="invoice-page1-footer__col-total-value">
-    </colgroup>
-    <tbody>
-        <tr class="invoice-page1-footer__row">
-            <th class="invoice-bank-info__label" rowspan="3">振込先</th>
-            <td class="invoice-bank-info__account">${esc(firstLine)}</td>
-            <th class="invoice-page1-totals__label">税抜合計</th>
-            <td class="num invoice-page1-totals__value">${esc(Format.formatMoney(amounts.subtotal))}</td>
-        </tr>
-        <tr class="invoice-page1-footer__row">
-            <td class="invoice-bank-info__account">${esc(secondLine)}</td>
-            <th class="invoice-page1-totals__label">消費税（10％）</th>
-            <td class="num invoice-page1-totals__value">${esc(Format.formatMoney(amounts.tax))}</td>
-        </tr>
-        <tr class="invoice-page1-footer__row invoice-summary__total">
-            <td class="invoice-bank-info__account">${esc(thirdLine)}</td>
-            <th class="invoice-page1-totals__label">税込合計</th>
-            <td class="num invoice-page1-totals__value">${esc(Format.formatMoney(amounts.total))}</td>
-        </tr>
-    </tbody>
-</table>`;
+<div class="invoice-detail-totals">
+    <table class="invoice-detail-totals__table">
+        <tbody>
+            <tr>
+                <th>当月小計</th>
+                <td>${esc(Format.formatMoney(amounts.subtotal))}</td>
+            </tr>
+            <tr>
+                <th>当月消費税（10％）</th>
+                <td>${esc(Format.formatMoney(amounts.tax))}</td>
+            </tr>
+            <tr>
+                <th>当月税込金額</th>
+                <td>${esc(Format.formatMoney(amounts.total))}</td>
+            </tr>
+        </tbody>
+    </table>
+</div>`;
 
     };
+
+    const buildPage1FooterHtml = () => buildBankInfoHtml();
 
     const usesCarryOverLayout = (layout = {}) => (
         layout.carryOverMode !== 'none'
@@ -707,14 +731,14 @@ ${buildDetailRowsHtml(details, options)}
 
     };
 
-    const resolveFirstPageDetailCapacity = (layout, header) => {
+    const resolveFirstPageDetailCapacity = (layout, header, endsOnFirstPage = false) => {
 
         const isGeneral = layout.recipientMode === 'general';
         let capacity = isGeneral
             ? DETAILS_PER_PAGE_FIRST_GENERAL
             : (usesCarryOverLayout(layout)
-                ? DETAILS_PER_PAGE_FIRST_CARRY
-                : DETAILS_PER_PAGE_FIRST);
+                ? (endsOnFirstPage ? DETAILS_PER_PAGE_FIRST_CARRY_LAST : DETAILS_PER_PAGE_FIRST_CARRY)
+                : (endsOnFirstPage ? DETAILS_PER_PAGE_FIRST_LAST : DETAILS_PER_PAGE_FIRST));
 
         if (!isGeneral) {
             capacity -= estimateHeaderDetailReduction(header);
@@ -827,15 +851,29 @@ ${buildDetailRowsHtml(details, options)}
     const buildInvoiceDetailPages = (details, layout = {}, header = {}) => {
 
         const isGeneral = layout.recipientMode === 'general';
-        const firstPageSize = resolveFirstPageDetailCapacity(layout, header);
+        const annotated = annotateDetailSlotUnits(details, isGeneral);
+        const totalUnits = annotated.reduce((sum, detail) => (
+            sum + Math.max(1, Number(detail?._slotUnits) || 1)
+        ), 0);
+        const singlePageSize = resolveFirstPageDetailCapacity(layout, header, true);
+        let firstPageSize = resolveFirstPageDetailCapacity(
+            layout,
+            header,
+            isGeneral || totalUnits <= singlePageSize
+        );
         const nextPageSize = isGeneral
             ? DETAILS_PER_PAGE_NEXT_GENERAL
             : DETAILS_PER_PAGE_NEXT;
-        const annotated = annotateDetailSlotUnits(details, isGeneral);
         const pages = [];
 
+        // 振込先は1ページの請求書も、2ページ以上の請求書も1ページ目に載る。
+        // 件数が多すぎると振込先がページ番号に重なる。
+        if (!isGeneral && firstPageSize > DETAILS_PER_PAGE_FIRST_WITH_BANK) {
+            firstPageSize = DETAILS_PER_PAGE_FIRST_WITH_BANK;
+        }
+
         if (annotated.length === 0) {
-            pages.push(padPageWithSlotBudget([], firstPageSize));
+            pages.push(padPageWithSlotBudget([], singlePageSize));
             return pages;
         }
 
@@ -863,6 +901,14 @@ ${buildDetailRowsHtml(details, options)}
             pages.push(padPageWithSlotBudget(page, capacity));
         }
 
+        // 合計枠と振込先は1ページ目に載る。1ページに収まらない件数なら、末尾の明細を次ページへ送る。
+        if (!isGeneral && pages.length === 1 && totalUnits > singlePageSize && pages[0].some((detail) => detail)) {
+            const filled = pages[0].filter((detail) => detail);
+            const moved = filled.pop();
+            pages[0] = padPageWithSlotBudget(filled, firstPageSize);
+            pages.push(padPageWithSlotBudget(moved ? [moved] : [], nextPageSize));
+        }
+
         return pages;
 
     };
@@ -883,10 +929,13 @@ ${buildDetailRowsHtml(details, options)}
         return `
     ${windowAddressHtml}
     ${buildHeaderHtml(header, layout, { pageNumber, totalPages }, config)}
-    ${isPage1 ? buildBillingMetaBarHtml(header) : ''}
+    ${isPage1 ? '<p class="invoice-greeting">以下の通り、御請求申し上げます。</p>' : ''}
+    ${isPage1 ? buildBillingMetaBarHtml(header, summary, layout) : ''}
     ${isPage1 ? buildAmountOverviewHtml(summary, layout) : ''}
     ${buildDetailTableHtml(pageDetails, detailOptions)}
-    ${isPage1 ? buildPage1FooterHtml(summary) : ''}
+    ${isPage1
+        ? `<div class="invoice-under-detail">${buildPage1FooterHtml()}${buildDetailTotalsHtml(summary, layout)}</div>`
+        : ''}
     ${buildPageNoHtml(pageNumber, totalPages)}`;
 
     };
