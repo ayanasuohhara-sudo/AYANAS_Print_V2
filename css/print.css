@@ -1942,7 +1942,8 @@
 }
 
 .report-invoice .invoice-greeting {
-    margin: 1.5mm 0 0;
+    margin: 0 0 1.5mm;
+    width: 100%;
     font-size: 10.5pt;
     line-height: 1.35;
     text-align: left;
@@ -1968,6 +1969,8 @@
 .report-invoice .invoice-billing-meta__table {
     width: 50%;
     max-width: 50%;
+    min-width: 0;
+    flex: 0 0 50%;
 }
 
 .report-invoice .invoice-current-amount {
@@ -2022,6 +2025,8 @@
 .report-invoice .invoice-billing-meta__table {
     width: 50%;
     max-width: 50%;
+    min-width: 0;
+    flex: 0 0 50%;
     table-layout: fixed;
 }
 
@@ -2179,7 +2184,10 @@
 }
 
 .report-invoice .invoice-bank-block {
-    margin: 0;
+    display: flex;
+    align-items: stretch;
+    gap: 2.5mm;
+    margin: 4mm 0 0;
     padding: 0;
     flex: 0 0 auto;
     width: 100%;
@@ -2190,7 +2198,29 @@
     text-align: left;
 }
 
-.report-invoice .invoice-bank-block__heading,
+.report-invoice .invoice-bank-block__label {
+    flex: 0 0 1.2em;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 9pt;
+    font-weight: 700;
+    line-height: 1;
+    border: none;
+}
+
+.report-invoice .invoice-bank-block__label span {
+    display: block;
+}
+
+.report-invoice .invoice-bank-block__lines {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    border: none;
+}
+
 .report-invoice .invoice-bank-block__line {
     margin: 0;
     padding: 0;
@@ -2645,6 +2675,12 @@
 .report-invoice .invoice-summary td {
     text-align: right;
     min-width: 18mm;
+}
+
+.report-invoice .invoice-summary.invoice-billing-meta__table {
+    width: 50%;
+    max-width: 50%;
+    min-width: 0;
 }
 
 .report-invoice .invoice-billing-meta__table td {

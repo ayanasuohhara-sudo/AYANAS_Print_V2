@@ -47,10 +47,11 @@
     };
 
     const INVOICE_BANK_LINES = [
+        '口座名\u3000カ）アヤナス',
+        'りそな銀行\u3000近鉄学園前支店\u3000普通\u30000120578',
         '三井住友銀行\u3000奈良支店\u3000普通\u30001591678',
         '三菱UFJ銀行\u3000富雄出張所\u3000普通\u30000083302',
         'ゆうちょ銀行\u3000四五八\u3000普通\u30002155204',
-        'りそな銀行\u3000近鉄学園前支店\u3000普通\u30000120578',
     ];
 
     const esc = (value) => Format.escapeHtml(value);
@@ -316,8 +317,10 @@
         return `
 
 <div class="invoice-bank-block invoice-page1-footer">
-    <p class="invoice-bank-block__heading">御振込先\u3000口座名\u3000カ）アヤナス</p>
-    ${linesHtml}
+    <div class="invoice-bank-block__label"><span>御</span><span>振</span><span>込</span><span>先</span></div>
+    <div class="invoice-bank-block__lines">
+        ${linesHtml}
+    </div>
 </div>`;
 
     };
@@ -348,7 +351,6 @@
                 <p class="invoice-doc-item">請求日：${esc(Format.formatDate(header.invoice_date))}</p>
             </div>
             ${showCompany ? buildCompanyHtml(company) : ''}
-            ${showCompany ? '<p class="invoice-greeting">以下の通り、御請求申し上げます。</p>' : ''}
         </div>
     </div>
 </header>`;
@@ -881,6 +883,7 @@ ${buildDetailRowsHtml(details, options)}
         return `
     ${windowAddressHtml}
     ${buildHeaderHtml(header, layout, { pageNumber, totalPages }, config)}
+    ${isPage1 ? '<p class="invoice-greeting">以下の通り、御請求申し上げます。</p>' : ''}
     ${isPage1 ? buildBillingMetaBarHtml(header, summary, layout) : ''}
     ${isPage1 ? buildAmountOverviewHtml(summary, layout) : ''}
     ${buildDetailTableHtml(pageDetails, detailOptions)}
