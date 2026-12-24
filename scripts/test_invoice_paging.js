@@ -151,17 +151,20 @@ const wrapPreviewHtml = (bodyHtml) => {
 };
 
 const expectedCorporatePagesForNormal = (count) => {
-    // 振込先は常に1ページ目。15件と振込先は重なるので first=14。
+    // 1ページだけのときは合計枠があるので 13。続きがある 1 ページ目は 14。2 ページ目以降は 21。
+    if (count <= 13) {
+        return { pages: 1, firstSlots: 13, filledFirst: count };
+    }
     if (count <= 14) {
-        return { pages: 1, firstSlots: 14, filledFirst: count };
+        return { pages: 2, firstSlots: 14, filledFirst: count - 1 };
     }
     const remain = count - 14;
-    const nextPages = Math.ceil(remain / 20);
+    const nextPages = Math.ceil(remain / 21);
     return {
         pages: 1 + nextPages,
         firstSlots: 14,
         filledFirst: 14,
-        nextSlots: 20,
+        nextSlots: 21,
     };
 };
 
@@ -188,7 +191,7 @@ const assertCorporateNormal = (label, analysis, count) => {
     }
 
     // blank rows present when short
-    if (count < 14 && first.primaryEmpty < 1) {
+    if (count < 13 && first.primaryEmpty < 1) {
         errors.push('page1 expected blank ruled rows');
     }
 

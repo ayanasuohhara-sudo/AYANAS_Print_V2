@@ -8,20 +8,24 @@
      * 請求書の HTML 文字列を生成する（請求書作成 App 35 向け）。
      */
 
-    const INVOICE_TEMPLATE_VERSION = '71';
+    const INVOICE_TEMPLATE_VERSION = '72';
     /**
      * 法人向け基準スロット数。
-     * 納品書（DETAILS_PER_PAGE=20 / 行高5.1mm）に近い密度へ揃える。
-     * 1ページ目はヘッダ＋金額表＋振込先があるため、納品書よりやや少なめ。
-     * 折り返し2行時に振込先が切れないよう、基準を余裕を持たせる。
-     * 振込先は常に1ページ目に載る。15件と振込先を同じページに置くとページ番号に重なるため、1ページ目は14件まで。
+     * 依頼は1ページ目を2件、2ページ目以降を3件増やすことだった。
+     * 1ページだけの請求書は明細下の合計枠と振込先がページ番号に重なるため、1ページ目は13件まで。
+     * 2ページ以上の1ページ目は合計枠がないので、繰越なし14件、繰越あり14件まで。
+     * 2ページ目以降は合計枠を置くと22件でページ番号に重なるため、21件まで。
      */
     const DETAILS_PER_PAGE_FIRST = 14;
-    /** 振込先が1ページ目に載るときの明細上限。基準と同じ */
+    /** 1ページで終わる請求書の1ページ目上限。合計枠と振込先を同じページに置く */
+    const DETAILS_PER_PAGE_FIRST_LAST = 13;
+    /** 振込先が1ページ目に載るときの、続きページがある場合の明細上限 */
     const DETAILS_PER_PAGE_FIRST_WITH_BANK = 14;
-    /** 繰越ありは締日表と金額2段があるため、1ページ目の明細を減らす */
-    const DETAILS_PER_PAGE_FIRST_CARRY = 13;
-    const DETAILS_PER_PAGE_NEXT = 20;
+    /** 繰越ありで続きページがあるときの1ページ目上限 */
+    const DETAILS_PER_PAGE_FIRST_CARRY = 14;
+    /** 繰越ありで1ページに収まるときの1ページ目上限 */
+    const DETAILS_PER_PAGE_FIRST_CARRY_LAST = 13;
+    const DETAILS_PER_PAGE_NEXT = 21;
     const DETAILS_PER_PAGE_FIRST_MIN = 11;
     /** 一般客は行高を広げるため、1ページあたりの明細を抑える */
     const DETAILS_PER_PAGE_FIRST_GENERAL = 9;
@@ -358,6 +362,7 @@
             <div class="invoice-header__doc">
                 <p class="invoice-doc-item">請求番号：${esc(header.invoice_no)}</p>
                 <p class="invoice-doc-item">請求日：${esc(Format.formatDate(header.invoice_date))}</p>
+                ${showCompany ? '' : `<p class="invoice-continued-company">${esc(company.name)}</p>`}
             </div>
             ${showCompany ? buildCompanyHtml(company) : ''}
         </div>
@@ -576,7 +581,7 @@ ${buildDetailRowsHtml(details, options)}
         return `
     <div class="invoice-current-amount">
         <div class="invoice-current-amount__label">今回御請求金額</div>
-        <div class="invoice-current-amount__value">${esc(Format.formatMoney(amounts.currentBillingAmount))}<span class="invoice-current-amount__yen">円</span></div>
+        <div class="invoice-current-amount__value">${esc(Format.formatMoney(amounts.currentBillingAmount))} <span class="invoice-current-amount__yen">円</span></div>
     </div>`;
 
     };
@@ -634,14 +639,9 @@ ${buildDetailRowsHtml(details, options)}
             <tr>
                 ${carryCell(amounts.carryOver < 0 ? '前受・過入金' : '前回御請求額', amounts.carryOver < 0 ? Math.abs(amounts.carryOver) : amounts.carryOver)}
                 ${carryCell('御入金額', amounts.paymentAmount)}
-                ${carryCell('繰越額', amounts.carryForwardAmount)}
                 ${carryCell('調整額', amounts.adjustmentAmount)}
-            </tr>
-            <tr>
-                ${carryCell('当月小計', amounts.subtotal)}
-                ${carryCell('当月消費税（10％）', amounts.tax)}
+                ${carryCell('繰越額', amounts.carryForwardAmount)}
                 ${carryCell('当月税込金額', amounts.total)}
-                ${carryCell('今回御請求金額', amounts.currentBillingAmount, ' invoice-carry-cell--current')}
             </tr>
         </tbody>
     </table>
@@ -667,6 +667,34 @@ ${buildDetailRowsHtml(details, options)}
                 <td class="num">${esc(Format.formatMoney(amounts.tax))}</td>
                 <td class="num">${esc(Format.formatMoney(amounts.total))}</td>
                 <td class="num invoice-amount-overview__current">${esc(Format.formatMoney(amounts.currentBillingAmount))}</td>
+            </tr>
+        </tbody>
+    </table>
+</div>`;
+
+    };
+
+    const buildDetailTotalsHtml = (summary, layout = {}) => {
+
+        const amounts = resolveSummaryAmounts(summary, {
+            includeCarryForwardInCurrentBilling: resolveShowsCarryOver(summary, layout),
+        });
+
+        return `
+<div class="invoice-detail-totals">
+    <table class="invoice-detail-totals__table">
+        <thead>
+            <tr>
+                <th>当月小計</th>
+                <th>当月消費税（10％）</th>
+                <th>当月税込金額</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>${esc(Format.formatMoney(amounts.subtotal))}</td>
+                <td>${esc(Format.formatMoney(amounts.tax))}</td>
+                <td>${esc(Format.formatMoney(amounts.total))}</td>
             </tr>
         </tbody>
     </table>
@@ -703,14 +731,14 @@ ${buildDetailRowsHtml(details, options)}
 
     };
 
-    const resolveFirstPageDetailCapacity = (layout, header) => {
+    const resolveFirstPageDetailCapacity = (layout, header, endsOnFirstPage = false) => {
 
         const isGeneral = layout.recipientMode === 'general';
         let capacity = isGeneral
             ? DETAILS_PER_PAGE_FIRST_GENERAL
             : (usesCarryOverLayout(layout)
-                ? DETAILS_PER_PAGE_FIRST_CARRY
-                : DETAILS_PER_PAGE_FIRST);
+                ? (endsOnFirstPage ? DETAILS_PER_PAGE_FIRST_CARRY_LAST : DETAILS_PER_PAGE_FIRST_CARRY)
+                : (endsOnFirstPage ? DETAILS_PER_PAGE_FIRST_LAST : DETAILS_PER_PAGE_FIRST));
 
         if (!isGeneral) {
             capacity -= estimateHeaderDetailReduction(header);
@@ -823,23 +851,29 @@ ${buildDetailRowsHtml(details, options)}
     const buildInvoiceDetailPages = (details, layout = {}, header = {}) => {
 
         const isGeneral = layout.recipientMode === 'general';
-        let firstPageSize = resolveFirstPageDetailCapacity(layout, header);
+        const annotated = annotateDetailSlotUnits(details, isGeneral);
+        const totalUnits = annotated.reduce((sum, detail) => (
+            sum + Math.max(1, Number(detail?._slotUnits) || 1)
+        ), 0);
+        const singlePageSize = resolveFirstPageDetailCapacity(layout, header, true);
+        let firstPageSize = resolveFirstPageDetailCapacity(
+            layout,
+            header,
+            isGeneral || totalUnits <= singlePageSize
+        );
         const nextPageSize = isGeneral
             ? DETAILS_PER_PAGE_NEXT_GENERAL
             : DETAILS_PER_PAGE_NEXT;
-        const annotated = annotateDetailSlotUnits(details, isGeneral);
         const pages = [];
 
         // 振込先は1ページの請求書も、2ページ以上の請求書も1ページ目に載る。
-        // 文字を大きくしたあと、15件と振込先を同じページに置くと振込先がページ番号に重なる。
-        if (!isGeneral
-            && !usesCarryOverLayout(layout)
-            && firstPageSize > DETAILS_PER_PAGE_FIRST_WITH_BANK) {
+        // 件数が多すぎると振込先がページ番号に重なる。
+        if (!isGeneral && firstPageSize > DETAILS_PER_PAGE_FIRST_WITH_BANK) {
             firstPageSize = DETAILS_PER_PAGE_FIRST_WITH_BANK;
         }
 
         if (annotated.length === 0) {
-            pages.push(padPageWithSlotBudget([], firstPageSize));
+            pages.push(padPageWithSlotBudget([], singlePageSize));
             return pages;
         }
 
@@ -867,6 +901,14 @@ ${buildDetailRowsHtml(details, options)}
             pages.push(padPageWithSlotBudget(page, capacity));
         }
 
+        // 合計枠は最終ページに載る。1ページに収まっても合計枠と振込先が重なる件数なら、末尾の明細を次ページへ送る。
+        if (!isGeneral && pages.length === 1 && totalUnits > singlePageSize && pages[0].some((detail) => detail)) {
+            const filled = pages[0].filter((detail) => detail);
+            const moved = filled.pop();
+            pages[0] = padPageWithSlotBudget(filled, firstPageSize);
+            pages.push(padPageWithSlotBudget(moved ? [moved] : [], nextPageSize));
+        }
+
         return pages;
 
     };
@@ -880,6 +922,7 @@ ${buildDetailRowsHtml(details, options)}
 
         const windowAddressHtml = '';
         const isPage1 = pageNumber === 1;
+        const isLastPage = pageNumber === totalPages;
         const detailOptions = {
             general: layout.recipientMode === 'general',
         };
@@ -891,6 +934,7 @@ ${buildDetailRowsHtml(details, options)}
     ${isPage1 ? buildBillingMetaBarHtml(header, summary, layout) : ''}
     ${isPage1 ? buildAmountOverviewHtml(summary, layout) : ''}
     ${buildDetailTableHtml(pageDetails, detailOptions)}
+    ${isLastPage ? buildDetailTotalsHtml(summary, layout) : ''}
     ${isPage1 ? buildPage1FooterHtml() : ''}
     ${buildPageNoHtml(pageNumber, totalPages)}`;
 
