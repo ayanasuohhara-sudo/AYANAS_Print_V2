@@ -127,6 +127,7 @@ const analyzeHtml = (html) => {
             wrap2,
             wrap3,
             hasFooter: chunk.includes('invoice-bank-block'),
+            hasTotals: chunk.includes('invoice-detail-totals'),
             hasBillingMeta: chunk.includes('invoice-billing-meta'),
             hasOverview: chunk.includes('invoice-amount-overview'),
         };
@@ -175,11 +176,13 @@ const assertCorporateNormal = (label, analysis, count) => {
 
     const first = analysis.pageStats[0];
     if (!first?.hasFooter) errors.push('page1 missing footer');
+    if (!first?.hasTotals) errors.push('page1 missing totals');
     if (!first?.hasBillingMeta || !first?.hasOverview) errors.push('page1 missing meta/overview');
     if (analysis.footerCount !== 1) errors.push(`footerCount ${analysis.footerCount} != 1`);
 
     analysis.pageStats.slice(1).forEach((page) => {
         if (page.hasFooter) errors.push(`page${page.index} has footer`);
+        if (page.hasTotals) errors.push(`page${page.index} has totals`);
         if (page.hasBillingMeta || page.hasOverview) errors.push(`page${page.index} has meta`);
     });
 
@@ -286,7 +289,9 @@ const main = () => {
             if (analysis.pageCount < 2) errors.push('expected multi-page');
             if (analysis.footerCount !== 1) errors.push('footer != 1');
             if (!analysis.pageStats[0]?.hasFooter) errors.push('footer not on page1');
+            if (!analysis.pageStats[0]?.hasTotals) errors.push('totals not on page1');
             if (analysis.pageStats.slice(1).some((page) => page.hasFooter)) errors.push('footer after page1');
+            if (analysis.pageStats.slice(1).some((page) => page.hasTotals)) errors.push('totals after page1');
             analysis.pageStats.forEach((page) => {
                 if (page.primaryFilled === 0) errors.push(`blank-only page ${page.index}`);
             });
@@ -312,7 +317,9 @@ const main = () => {
                     errors.push(`pages ${analysis.pageCount} != ${expectedPages}`);
                 }
                 if (!analysis.pageStats[0]?.hasFooter) errors.push('page1 missing footer');
+                if (!analysis.pageStats[0]?.hasTotals) errors.push('page1 missing totals');
                 if (analysis.pageStats.slice(1).some((page) => page.hasFooter)) errors.push('footer after page1');
+                if (analysis.pageStats.slice(1).some((page) => page.hasTotals)) errors.push('totals after page1');
                 if (analysis.footerCount !== 1) errors.push(`footerCount ${analysis.footerCount}`);
                 return { label, ok: errors.length === 0, errors, analysis };
             }
@@ -329,6 +336,7 @@ const main = () => {
             if (analysis.pageCount !== 1) errors.push('expected 1 page');
             if (analysis.pageStats[0].primaryEmpty < 1) errors.push('expected blank table');
             if (!analysis.pageStats[0].hasFooter) errors.push('missing footer');
+            if (!analysis.pageStats[0].hasTotals) errors.push('missing totals');
             return { label, ok: errors.length === 0, errors, analysis };
         }
     );

@@ -8,13 +8,13 @@
      * 請求書の HTML 文字列を生成する（請求書作成 App 35 向け）。
      */
 
-    const INVOICE_TEMPLATE_VERSION = '74';
+    const INVOICE_TEMPLATE_VERSION = '75';
     /**
      * 法人向け基準スロット数。
      * 縦3行の合計枠と振込先を1ページ目に置く。
      * 繰越なしは、1ページだけの請求書も続きがある1ページ目も13件まで。
      * 繰越ありは、同じ置き方で13件がページ番号に重なるため12件まで。
-     * 2ページ目以降は縦の合計枠を置いても21件まで重ならない。
+     * 2ページ目以降は合計枠を置かない。明細21件がページ番号に重ならない。
      */
     const DETAILS_PER_PAGE_FIRST = 13;
     /** 1ページで終わる請求書の1ページ目上限。合計枠と振込先を同じページに置く */
@@ -935,7 +935,7 @@ ${buildDetailRowsHtml(details, options)}
     ${buildDetailTableHtml(pageDetails, detailOptions)}
     ${isPage1
         ? `<div class="invoice-under-detail">${buildPage1FooterHtml()}${buildDetailTotalsHtml(summary, layout)}</div>`
-        : buildDetailTotalsHtml(summary, layout)}
+        : ''}
     ${buildPageNoHtml(pageNumber, totalPages)}`;
 
     };
