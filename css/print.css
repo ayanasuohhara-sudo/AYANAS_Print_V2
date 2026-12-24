@@ -2242,6 +2242,30 @@
     text-align: left;
 }
 
+.report-invoice .invoice-bank-block__accounts {
+    display: grid;
+    grid-template-columns: max-content max-content max-content max-content;
+    column-gap: 1em;
+    justify-content: start;
+    font-size: 9pt;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.report-invoice .invoice-bank-block__bank,
+.report-invoice .invoice-bank-block__branch,
+.report-invoice .invoice-bank-block__type,
+.report-invoice .invoice-bank-block__number {
+    margin: 0;
+    padding: 0;
+    border: none;
+    font-size: 9pt;
+    font-weight: 700;
+    line-height: 1.35;
+    text-align: left;
+    justify-self: start;
+}
+
 .report-invoice .invoice-page1-footer__col-bank-label {
     width: 8%;
 }

@@ -8,7 +8,7 @@
      * 請求書の HTML 文字列を生成する（請求書作成 App 35 向け）。
      */
 
-    const INVOICE_TEMPLATE_VERSION = '69';
+    const INVOICE_TEMPLATE_VERSION = '70';
     /**
      * 法人向け基準スロット数。
      * 納品書（DETAILS_PER_PAGE=20 / 行高5.1mm）に近い密度へ揃える。
@@ -46,12 +46,12 @@
         invoiceRegistrationNo: 'T7150001017765',
     };
 
-    const INVOICE_BANK_LINES = [
-        '口座名\u3000カ）アヤナス',
-        'りそな銀行\u3000近鉄学園前支店\u3000普通\u30000120578',
-        '三井住友銀行\u3000奈良支店\u3000普通\u30001591678',
-        '三菱UFJ銀行\u3000富雄出張所\u3000普通\u30000083302',
-        'ゆうちょ銀行\u3000四五八\u3000普通\u30002155204',
+    const INVOICE_BANK_ACCOUNT_LINE = '口座名\u3000カ）アヤナス';
+    const INVOICE_BANK_ACCOUNTS = [
+        { bank: 'りそな銀行', branch: '近鉄学園前支店', type: '普通', number: '0120578' },
+        { bank: '三井住友銀行', branch: '奈良支店', type: '普通', number: '1591678' },
+        { bank: '三菱UFJ銀行', branch: '富雄出張所', type: '普通', number: '0083302' },
+        { bank: 'ゆうちょ銀行', branch: '四五八', type: '普通', number: '2155204' },
     ];
 
     const esc = (value) => Format.escapeHtml(value);
@@ -310,16 +310,22 @@
 
     const buildBankInfoHtml = () => {
 
-        const linesHtml = INVOICE_BANK_LINES.map((line) => (
-            `<p class="invoice-bank-block__line">${esc(line)}</p>`
-        )).join('');
+        const accountsHtml = INVOICE_BANK_ACCOUNTS.map((account) => `
+            <span class="invoice-bank-block__bank">${esc(account.bank)}</span>
+            <span class="invoice-bank-block__branch">${esc(account.branch)}</span>
+            <span class="invoice-bank-block__type">${esc(account.type)}</span>
+            <span class="invoice-bank-block__number">${esc(account.number)}</span>`
+        ).join('');
 
         return `
 
 <div class="invoice-bank-block invoice-page1-footer">
     <div class="invoice-bank-block__label">御振込先</div>
     <div class="invoice-bank-block__lines">
-        ${linesHtml}
+        <p class="invoice-bank-block__line">${esc(INVOICE_BANK_ACCOUNT_LINE)}</p>
+        <div class="invoice-bank-block__accounts">
+            ${accountsHtml}
+        </div>
     </div>
 </div>`;
 
