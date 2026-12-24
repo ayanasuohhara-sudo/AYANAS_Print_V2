@@ -8,7 +8,7 @@
      * 請求書の HTML 文字列を生成する（請求書作成 App 35 向け）。
      */
 
-    const INVOICE_TEMPLATE_VERSION = '70';
+    const INVOICE_TEMPLATE_VERSION = '71';
     /**
      * 法人向け基準スロット数。
      * 納品書（DETAILS_PER_PAGE=20 / 行高5.1mm）に近い密度へ揃える。
@@ -46,7 +46,8 @@
         invoiceRegistrationNo: 'T7150001017765',
     };
 
-    const INVOICE_BANK_ACCOUNT_LINE = '口座名\u3000カ）アヤナス';
+    const INVOICE_BANK_ACCOUNT_LABEL = '口座名';
+    const INVOICE_BANK_ACCOUNT_NAME = 'カ）アヤナス';
     const INVOICE_BANK_ACCOUNTS = [
         { bank: 'りそな銀行', branch: '近鉄学園前支店', type: '普通', number: '0120578' },
         { bank: '三井住友銀行', branch: '奈良支店', type: '普通', number: '1591678' },
@@ -322,8 +323,10 @@
 <div class="invoice-bank-block invoice-page1-footer">
     <div class="invoice-bank-block__label">御振込先</div>
     <div class="invoice-bank-block__lines">
-        <p class="invoice-bank-block__line">${esc(INVOICE_BANK_ACCOUNT_LINE)}</p>
         <div class="invoice-bank-block__accounts">
+            <span class="invoice-bank-block__bank">${esc(INVOICE_BANK_ACCOUNT_LABEL)}</span>
+            <span class="invoice-bank-block__holder">${esc(INVOICE_BANK_ACCOUNT_NAME)}</span>
+            <span class="invoice-bank-block__account-rest"></span>
             ${accountsHtml}
         </div>
     </div>

@@ -2255,7 +2255,8 @@
 .report-invoice .invoice-bank-block__bank,
 .report-invoice .invoice-bank-block__branch,
 .report-invoice .invoice-bank-block__type,
-.report-invoice .invoice-bank-block__number {
+.report-invoice .invoice-bank-block__number,
+.report-invoice .invoice-bank-block__holder {
     margin: 0;
     padding: 0;
     border: none;
@@ -2264,6 +2265,10 @@
     line-height: 1.35;
     text-align: left;
     justify-self: start;
+}
+
+.report-invoice .invoice-bank-block__account-rest {
+    grid-column: span 2;
 }
 
 .report-invoice .invoice-page1-footer__col-bank-label {
