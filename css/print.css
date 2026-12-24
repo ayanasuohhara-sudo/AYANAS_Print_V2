@@ -1973,6 +1973,10 @@
 }
 
 .report-invoice .invoice-current-amount {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 3mm;
     width: 100%;
     min-width: 0;
     margin: 0;
@@ -1980,20 +1984,22 @@
     box-sizing: border-box;
     border: none;
     border-bottom: 0.6mm solid #000;
-    text-align: right;
+    white-space: nowrap;
 }
 
 .report-invoice .invoice-current-amount__label {
-    font-size: 8.5pt;
+    font-size: 8pt;
     font-weight: 700;
     line-height: 1.2;
 }
 
 .report-invoice .invoice-current-amount__value {
-    margin-top: 0.4mm;
+    margin-top: 0;
+    margin-left: auto;
     font-size: 11pt;
     font-weight: 700;
     line-height: 1.2;
+    text-align: right;
 }
 
 .report-invoice .invoice-billing-meta__table,
@@ -2056,12 +2062,12 @@
 
 .report-invoice .invoice-billing-meta__table th:nth-child(1),
 .report-invoice .invoice-billing-meta__table td:nth-child(1) {
-    width: 18%;
+    width: 38%;
 }
 
 .report-invoice .invoice-billing-meta__table th:nth-child(2),
 .report-invoice .invoice-billing-meta__table td:nth-child(2) {
-    width: 82%;
+    width: 62%;
     text-align: left;
 }
 
