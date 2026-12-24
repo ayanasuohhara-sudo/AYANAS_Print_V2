@@ -2003,6 +2003,12 @@
     text-align: left;
 }
 
+.report-invoice .invoice-current-amount__yen {
+    font-size: 8pt;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
 .report-invoice .invoice-billing-meta__table,
 .report-invoice .invoice-summary--overview,
 .report-invoice .invoice-page1-footer-table,
