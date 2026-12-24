@@ -151,16 +151,19 @@ const wrapPreviewHtml = (bodyHtml) => {
 };
 
 const expectedCorporatePagesForNormal = (count) => {
-    // normal details = 1 slot; first=14, next=20 (delivery-like density + wrap margin)
+    // 1ページに収まるときは振込先も載るので first=14。続きがあるときは first=15。
     if (count <= 14) {
         return { pages: 1, firstSlots: 14, filledFirst: count };
     }
-    const remain = count - 14;
+    if (count === 15) {
+        return { pages: 2, firstSlots: 14, filledFirst: 14, nextSlots: 20 };
+    }
+    const remain = count - 15;
     const nextPages = Math.ceil(remain / 20);
     return {
         pages: 1 + nextPages,
-        firstSlots: 14,
-        filledFirst: 14,
+        firstSlots: 15,
+        filledFirst: 15,
         nextSlots: 20,
     };
 };
@@ -174,17 +177,19 @@ const assertCorporateNormal = (label, analysis, count) => {
     }
 
     const first = analysis.pageStats[0];
-    if (!first?.hasFooter) errors.push('page1 missing footer');
+    const last = analysis.pageStats[analysis.pageStats.length - 1];
+    if (!last?.hasFooter) errors.push('last page missing footer');
+    if (analysis.pageCount > 1 && first?.hasFooter) errors.push('page1 has footer while details continue');
     if (!first?.hasBillingMeta || !first?.hasOverview) errors.push('page1 missing meta/overview');
     if (analysis.footerCount !== 1) errors.push(`footerCount ${analysis.footerCount} != 1`);
 
     analysis.pageStats.slice(1).forEach((page) => {
-        if (page.hasFooter) errors.push(`page${page.index} has footer`);
         if (page.hasBillingMeta || page.hasOverview) errors.push(`page${page.index} has meta`);
+        if (page.index !== analysis.pageCount && page.hasFooter) errors.push(`page${page.index} has footer`);
     });
 
-    if (first.primaryFilled !== Math.min(count, 14)) {
-        errors.push(`page1 filled ${first.primaryFilled} != ${Math.min(count, 14)}`);
+    if (first.primaryFilled !== expected.filledFirst) {
+        errors.push(`page1 filled ${first.primaryFilled} != ${expected.filledFirst}`);
     }
 
     // blank rows present when short
@@ -285,7 +290,8 @@ const main = () => {
             const errors = [];
             if (analysis.pageCount < 2) errors.push('expected multi-page');
             if (analysis.footerCount !== 1) errors.push('footer != 1');
-            if (!analysis.pageStats[0]?.hasFooter) errors.push('footer not on page1');
+            if (analysis.pageStats[0]?.hasFooter) errors.push('footer on page1 while details continue');
+            if (!analysis.pageStats[analysis.pageStats.length - 1]?.hasFooter) errors.push('footer not on last page');
             analysis.pageStats.forEach((page) => {
                 if (page.primaryFilled === 0) errors.push(`blank-only page ${page.index}`);
             });
@@ -310,7 +316,9 @@ const main = () => {
                 if (analysis.pageCount !== expectedPages) {
                     errors.push(`pages ${analysis.pageCount} != ${expectedPages}`);
                 }
-                if (!analysis.pageStats[0]?.hasFooter) errors.push('page1 missing footer');
+                const last = analysis.pageStats[analysis.pageStats.length - 1];
+                if (!last?.hasFooter) errors.push('last page missing footer');
+                if (analysis.pageCount > 1 && analysis.pageStats[0]?.hasFooter) errors.push('page1 has footer while details continue');
                 if (analysis.footerCount !== 1) errors.push(`footerCount ${analysis.footerCount}`);
                 return { label, ok: errors.length === 0, errors, analysis };
             }
