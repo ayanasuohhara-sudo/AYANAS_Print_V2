@@ -1956,10 +1956,10 @@
 }
 
 .report-invoice .invoice-billing-meta {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 4mm;
+    display: grid;
+    grid-template-columns: 50% 50%;
+    align-items: end;
+    column-gap: 0;
     margin: 0 0 1mm;
     flex: 0 0 auto;
     width: 100%;
@@ -1967,17 +1967,17 @@
 }
 
 .report-invoice .invoice-billing-meta__table {
-    width: 50%;
-    max-width: 50%;
+    width: 100%;
+    max-width: 100%;
     min-width: 0;
-    flex: 0 0 50%;
 }
 
 .report-invoice .invoice-current-amount {
-    flex: 0 0 auto;
-    min-width: 42mm;
-    margin-left: auto;
-    padding: 0 0 0.6mm;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0 0 0.6mm 4mm;
+    box-sizing: border-box;
     border: none;
     border-bottom: 0.6mm solid #000;
     text-align: right;
@@ -2023,10 +2023,9 @@
 }
 
 .report-invoice .invoice-billing-meta__table {
-    width: 50%;
-    max-width: 50%;
+    width: 100%;
+    max-width: 100%;
     min-width: 0;
-    flex: 0 0 50%;
     table-layout: fixed;
 }
 
@@ -2199,19 +2198,18 @@
 }
 
 .report-invoice .invoice-bank-block__label {
-    flex: 0 0 1.2em;
+    flex: 0 0 1.3em;
     display: flex;
-    flex-direction: column;
-    justify-content: space-between;
     align-items: center;
+    justify-content: center;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
     font-size: 9pt;
     font-weight: 700;
     line-height: 1;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
     border: none;
-}
-
-.report-invoice .invoice-bank-block__label span {
-    display: block;
 }
 
 .report-invoice .invoice-bank-block__lines {
@@ -2678,8 +2676,8 @@
 }
 
 .report-invoice .invoice-summary.invoice-billing-meta__table {
-    width: 50%;
-    max-width: 50%;
+    width: 100%;
+    max-width: 100%;
     min-width: 0;
 }
 

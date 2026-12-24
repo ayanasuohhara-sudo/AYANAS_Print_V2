@@ -317,7 +317,7 @@
         return `
 
 <div class="invoice-bank-block invoice-page1-footer">
-    <div class="invoice-bank-block__label"><span>御</span><span>振</span><span>込</span><span>先</span></div>
+    <div class="invoice-bank-block__label">御振込先</div>
     <div class="invoice-bank-block__lines">
         ${linesHtml}
     </div>
