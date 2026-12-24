@@ -272,7 +272,7 @@ const snapshotFor = (code, billingFrom, billingTo, excludeInvoiceNo, invoiceAmou
     };
     const correctedPrint = render(corrected);
     assert('Print of corrected A336 statement shows billed amount 214830', correctedPrint.data.summary.currentBillingAmount === 214830);
-    assert('Print HTML of corrected A336 shows 今回御請求額 214830', correctedPrint.html.includes('今回御請求額') && correctedPrint.html.includes(money(214830)));
+    assert('Print HTML of corrected A336 shows 今回御請求金額 214830', correctedPrint.html.includes('今回御請求金額') && correctedPrint.html.includes(money(214830)));
 
     const savedWrong = render(invoiceByNo('2610-006'));
     assert(

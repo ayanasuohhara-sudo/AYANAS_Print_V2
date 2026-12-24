@@ -126,7 +126,7 @@ const analyzeHtml = (html) => {
             primaryTotal,
             wrap2,
             wrap3,
-            hasFooter: chunk.includes('invoice-page1-footer-table'),
+            hasFooter: chunk.includes('invoice-bank-block'),
             hasBillingMeta: chunk.includes('invoice-billing-meta'),
             hasOverview: chunk.includes('invoice-amount-overview'),
         };
@@ -135,7 +135,7 @@ const analyzeHtml = (html) => {
     return {
         pageCount: pageStats.length,
         pageStats,
-        footerCount: (html.match(/invoice-page1-footer-table/g) || []).length,
+        footerCount: (html.match(/class="invoice-bank-block /g) || []).length,
     };
 };
 
@@ -151,16 +151,16 @@ const wrapPreviewHtml = (bodyHtml) => {
 };
 
 const expectedCorporatePagesForNormal = (count) => {
-    // normal details = 1 slot; first=15, next=20 (delivery-like density + wrap margin)
-    if (count <= 15) {
-        return { pages: 1, firstSlots: 15, filledFirst: count };
+    // normal details = 1 slot; first=14, next=20 (delivery-like density + wrap margin)
+    if (count <= 14) {
+        return { pages: 1, firstSlots: 14, filledFirst: count };
     }
-    const remain = count - 15;
+    const remain = count - 14;
     const nextPages = Math.ceil(remain / 20);
     return {
         pages: 1 + nextPages,
-        firstSlots: 15,
-        filledFirst: 15,
+        firstSlots: 14,
+        filledFirst: 14,
         nextSlots: 20,
     };
 };
@@ -183,12 +183,12 @@ const assertCorporateNormal = (label, analysis, count) => {
         if (page.hasBillingMeta || page.hasOverview) errors.push(`page${page.index} has meta`);
     });
 
-    if (first.primaryFilled !== Math.min(count, 15)) {
-        errors.push(`page1 filled ${first.primaryFilled} != ${Math.min(count, 15)}`);
+    if (first.primaryFilled !== Math.min(count, 14)) {
+        errors.push(`page1 filled ${first.primaryFilled} != ${Math.min(count, 14)}`);
     }
 
     // blank rows present when short
-    if (count < 15 && first.primaryEmpty < 1) {
+    if (count < 14 && first.primaryEmpty < 1) {
         errors.push('page1 expected blank ruled rows');
     }
 
