@@ -2223,7 +2223,7 @@
     width: auto;
     min-width: 0;
     border: none;
-    font-size: 9pt;
+    font-size: 10pt;
     font-weight: 700;
     line-height: 1.35;
     text-align: left;
@@ -2236,7 +2236,7 @@
     justify-content: center;
     writing-mode: vertical-rl;
     text-orientation: upright;
-    font-size: 9pt;
+    font-size: 10pt;
     font-weight: 700;
     line-height: 1;
     letter-spacing: 0.08em;
@@ -2255,7 +2255,7 @@
     margin: 0;
     padding: 0;
     border: none;
-    font-size: 9pt;
+    font-size: 10pt;
     font-weight: 700;
     line-height: 1.35;
     text-align: left;
@@ -2266,7 +2266,7 @@
     grid-template-columns: max-content max-content max-content max-content;
     column-gap: 1em;
     justify-content: start;
-    font-size: 9pt;
+    font-size: 10pt;
     font-weight: 700;
     line-height: 1.35;
 }
@@ -2279,7 +2279,7 @@
     margin: 0;
     padding: 0;
     border: none;
-    font-size: 9pt;
+    font-size: 10pt;
     font-weight: 700;
     line-height: 1.35;
     text-align: left;
