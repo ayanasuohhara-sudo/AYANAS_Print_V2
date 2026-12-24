@@ -151,19 +151,16 @@ const wrapPreviewHtml = (bodyHtml) => {
 };
 
 const expectedCorporatePagesForNormal = (count) => {
-    // 1ページだけのときは合計枠があるので 13。続きがある 1 ページ目は 14。2 ページ目以降は 21。
+    // 繰越なしは、1ページだけでも続きがあっても合計枠と振込先を1ページ目に置くので 13。2 ページ目以降は 21。
     if (count <= 13) {
         return { pages: 1, firstSlots: 13, filledFirst: count };
     }
-    if (count <= 14) {
-        return { pages: 2, firstSlots: 14, filledFirst: count - 1 };
-    }
-    const remain = count - 14;
+    const remain = count - 13;
     const nextPages = Math.ceil(remain / 21);
     return {
         pages: 1 + nextPages,
-        firstSlots: 14,
-        filledFirst: 14,
+        firstSlots: 13,
+        filledFirst: 13,
         nextSlots: 21,
     };
 };
@@ -305,7 +302,7 @@ const main = () => {
             generalLayout,
             (label, analysis) => {
                 const errors = [];
-                const firstCap = 9;
+                const firstCap = 8;
                 const nextCap = 12;
                 let expectedPages = 1;
                 if (count > firstCap) {

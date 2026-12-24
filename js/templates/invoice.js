@@ -8,27 +8,27 @@
      * 請求書の HTML 文字列を生成する（請求書作成 App 35 向け）。
      */
 
-    const INVOICE_TEMPLATE_VERSION = '72';
+    const INVOICE_TEMPLATE_VERSION = '73';
     /**
      * 法人向け基準スロット数。
-     * 依頼は1ページ目を2件、2ページ目以降を3件増やすことだった。
-     * 1ページだけの請求書は明細下の合計枠と振込先がページ番号に重なるため、1ページ目は13件まで。
-     * 2ページ以上の1ページ目は合計枠がないので、繰越なし14件、繰越あり14件まで。
-     * 2ページ目以降は合計枠を置くと22件でページ番号に重なるため、21件まで。
+     * 縦3行の合計枠と振込先を1ページ目に置く。
+     * 繰越なしは、1ページだけの請求書も続きがある1ページ目も13件まで。
+     * 繰越ありは、同じ置き方で13件がページ番号に重なるため12件まで。
+     * 2ページ目以降は縦の合計枠を置いても21件まで重ならない。
      */
-    const DETAILS_PER_PAGE_FIRST = 14;
+    const DETAILS_PER_PAGE_FIRST = 13;
     /** 1ページで終わる請求書の1ページ目上限。合計枠と振込先を同じページに置く */
     const DETAILS_PER_PAGE_FIRST_LAST = 13;
-    /** 振込先が1ページ目に載るときの、続きページがある場合の明細上限 */
-    const DETAILS_PER_PAGE_FIRST_WITH_BANK = 14;
+    /** 振込先と合計枠が1ページ目に載るときの、続きページがある場合の明細上限 */
+    const DETAILS_PER_PAGE_FIRST_WITH_BANK = 13;
     /** 繰越ありで続きページがあるときの1ページ目上限 */
-    const DETAILS_PER_PAGE_FIRST_CARRY = 14;
+    const DETAILS_PER_PAGE_FIRST_CARRY = 12;
     /** 繰越ありで1ページに収まるときの1ページ目上限 */
-    const DETAILS_PER_PAGE_FIRST_CARRY_LAST = 13;
+    const DETAILS_PER_PAGE_FIRST_CARRY_LAST = 12;
     const DETAILS_PER_PAGE_NEXT = 21;
     const DETAILS_PER_PAGE_FIRST_MIN = 11;
-    /** 一般客は行高を広げるため、1ページあたりの明細を抑える */
-    const DETAILS_PER_PAGE_FIRST_GENERAL = 9;
+    /** 一般客は行高を広げるため、1ページあたりの明細を抑える。縦の合計枠を置くと9件がページ番号に重なる */
+    const DETAILS_PER_PAGE_FIRST_GENERAL = 8;
     const DETAILS_PER_PAGE_NEXT_GENERAL = 12;
     const DETAILS_PER_PAGE_FIRST_MIN_GENERAL = 7;
     const FIRST_PAGE_DETAIL_CUSTOMER_REDUCTION = {};
@@ -683,17 +683,17 @@ ${buildDetailRowsHtml(details, options)}
         return `
 <div class="invoice-detail-totals">
     <table class="invoice-detail-totals__table">
-        <thead>
-            <tr>
-                <th>当月小計</th>
-                <th>当月消費税（10％）</th>
-                <th>当月税込金額</th>
-            </tr>
-        </thead>
         <tbody>
             <tr>
+                <th>当月小計</th>
                 <td>${esc(Format.formatMoney(amounts.subtotal))}</td>
+            </tr>
+            <tr>
+                <th>当月消費税（10％）</th>
                 <td>${esc(Format.formatMoney(amounts.tax))}</td>
+            </tr>
+            <tr>
+                <th>当月税込金額</th>
                 <td>${esc(Format.formatMoney(amounts.total))}</td>
             </tr>
         </tbody>
@@ -901,7 +901,7 @@ ${buildDetailRowsHtml(details, options)}
             pages.push(padPageWithSlotBudget(page, capacity));
         }
 
-        // 合計枠は最終ページに載る。1ページに収まっても合計枠と振込先が重なる件数なら、末尾の明細を次ページへ送る。
+        // 合計枠と振込先は1ページ目に載る。1ページに収まらない件数なら、末尾の明細を次ページへ送る。
         if (!isGeneral && pages.length === 1 && totalUnits > singlePageSize && pages[0].some((detail) => detail)) {
             const filled = pages[0].filter((detail) => detail);
             const moved = filled.pop();
@@ -922,7 +922,6 @@ ${buildDetailRowsHtml(details, options)}
 
         const windowAddressHtml = '';
         const isPage1 = pageNumber === 1;
-        const isLastPage = pageNumber === totalPages;
         const detailOptions = {
             general: layout.recipientMode === 'general',
         };
@@ -934,7 +933,7 @@ ${buildDetailRowsHtml(details, options)}
     ${isPage1 ? buildBillingMetaBarHtml(header, summary, layout) : ''}
     ${isPage1 ? buildAmountOverviewHtml(summary, layout) : ''}
     ${buildDetailTableHtml(pageDetails, detailOptions)}
-    ${isLastPage ? buildDetailTotalsHtml(summary, layout) : ''}
+    ${buildDetailTotalsHtml(summary, layout)}
     ${isPage1 ? buildPage1FooterHtml() : ''}
     ${buildPageNoHtml(pageNumber, totalPages)}`;
 

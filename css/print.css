@@ -2381,7 +2381,7 @@
 .report-invoice .invoice-detail-totals__table {
     border-collapse: collapse;
     table-layout: fixed;
-    width: 78mm;
+    width: 62mm;
     font-size: 9pt;
     font-weight: 700;
 }
@@ -2389,14 +2389,17 @@
 .report-invoice .invoice-detail-totals__table th,
 .report-invoice .invoice-detail-totals__table td {
     border: 0.5px solid #333333;
-    padding: 0.6mm 2mm;
+    padding: 0 2mm;
+    height: 5.1mm;
     font-size: 9pt;
     font-weight: 700;
     line-height: 1.15;
     white-space: nowrap;
+    vertical-align: middle;
 }
 
 .report-invoice .invoice-detail-totals__table th {
+    width: 36mm;
     background: #c4c4c4;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
@@ -2404,6 +2407,7 @@
 }
 
 .report-invoice .invoice-detail-totals__table td {
+    width: 26mm;
     text-align: right;
     background: #ffffff;
 }
