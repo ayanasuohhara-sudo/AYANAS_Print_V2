@@ -2243,6 +2243,9 @@
     letter-spacing: 0.08em;
     white-space: nowrap;
     border: none;
+    background: #c4c4c4;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
 }
 
 .report-invoice .invoice-bank-block__lines {
