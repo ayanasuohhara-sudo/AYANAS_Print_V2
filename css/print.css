@@ -2216,9 +2216,9 @@
 .report-invoice .invoice-bank-block {
     display: flex;
     align-items: stretch;
-    gap: 2.5mm;
+    gap: 0;
     margin: 0;
-    padding: 1mm 1.5mm;
+    padding: 0;
     flex: 1 1 auto;
     width: auto;
     min-width: 0;
@@ -2231,10 +2231,11 @@
 }
 
 .report-invoice .invoice-bank-block__label {
-    flex: 0 0 1.3em;
+    flex: 0 0 1.7em;
     display: flex;
     align-items: center;
     justify-content: center;
+    align-self: stretch;
     writing-mode: vertical-rl;
     text-orientation: upright;
     font-size: 10pt;
@@ -2254,6 +2255,7 @@
     justify-content: flex-start;
     flex: 1 1 auto;
     min-width: 0;
+    padding: 1mm 1.5mm;
     border: none;
 }
 
