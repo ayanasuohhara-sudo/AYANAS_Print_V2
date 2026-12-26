@@ -2216,13 +2216,14 @@
 .report-invoice .invoice-bank-block {
     display: flex;
     align-items: stretch;
-    gap: 2.5mm;
+    gap: 0;
     margin: 0;
     padding: 0;
     flex: 1 1 auto;
     width: auto;
     min-width: 0;
-    border: none;
+    border: 0.35mm solid #333;
+    box-sizing: border-box;
     font-size: 10pt;
     font-weight: 700;
     line-height: 1.35;
@@ -2230,10 +2231,11 @@
 }
 
 .report-invoice .invoice-bank-block__label {
-    flex: 0 0 1.3em;
+    flex: 0 0 1.7em;
     display: flex;
     align-items: center;
     justify-content: center;
+    align-self: stretch;
     writing-mode: vertical-rl;
     text-orientation: upright;
     font-size: 10pt;
@@ -2242,12 +2244,18 @@
     letter-spacing: 0.08em;
     white-space: nowrap;
     border: none;
+    background: #c4c4c4;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
 }
 
 .report-invoice .invoice-bank-block__lines {
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 1mm 1.5mm;
     border: none;
 }
 
@@ -2263,8 +2271,9 @@
 
 .report-invoice .invoice-bank-block__accounts {
     display: grid;
-    grid-template-columns: max-content max-content max-content max-content;
-    column-gap: 1em;
+    grid-template-columns: max-content max-content max-content 1fr;
+    column-gap: 0;
+    width: 100%;
     justify-content: start;
     font-size: 10pt;
     font-weight: 700;
@@ -2277,17 +2286,37 @@
 .report-invoice .invoice-bank-block__number,
 .report-invoice .invoice-bank-block__holder {
     margin: 0;
-    padding: 0;
+    padding: 0.35mm 1em 0.35mm 0;
     border: none;
+    border-left: none;
+    border-right: none;
+    border-bottom: 0.25mm solid #333;
     font-size: 10pt;
     font-weight: 700;
     line-height: 1.35;
     text-align: left;
-    justify-self: start;
+    justify-self: stretch;
+    box-sizing: border-box;
+}
+
+.report-invoice .invoice-bank-block__number {
+    padding-right: 0;
+}
+
+/* 最終行は外枠が下辺になる。横線だけにして、列の縦線は引かない */
+.report-invoice .invoice-bank-block__accounts > span:nth-last-child(-n+4) {
+    border-bottom: none;
 }
 
 .report-invoice .invoice-bank-block__account-rest {
     grid-column: span 2;
+    margin: 0;
+    padding: 0.35mm 0;
+    border: none;
+    border-left: none;
+    border-right: none;
+    border-bottom: 0.25mm solid #333;
+    box-sizing: border-box;
 }
 
 .report-invoice .invoice-page1-footer__col-bank-label {
