@@ -61,9 +61,11 @@ run permissions
 5. 店舗対応だけを更新する場合は、App87とApp92へ配布します。
 
 ```sh
-node "$T" generate --stage price --state-dir "$STATE"
-run deploy --stage price
+node "$T" generate --stage price --apps 87,92 --state-dir "$STATE"
+run deploy --stage price --apps 87,92
 ```
+
+開発環境を既存システム改善の作業と共有しているため、店舗対応の更新ではApp16・19・23・27・30・34・84へ配布しません。
 
 6. 画面を再読み込みし、App87とApp92で確認します。App92は `?storeTasks=1` を付けると「対応予定」が開きます。
 7. 終了後、状態ファイルと権限のバックアップを保存領域へコピーします。
