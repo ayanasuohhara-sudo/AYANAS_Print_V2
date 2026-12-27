@@ -1,0 +1,2682 @@
+{
+  "environment": "local-mock",
+  "actualKintone": "pending",
+  "measuredAt": "2026-12-27T04:22:18.726Z",
+  "node": "v22.24.0",
+  "summary": [
+    {
+      "kind": "estimate",
+      "latency": 0,
+      "runs": 3,
+      "total": 33,
+      "reads": 19,
+      "writes": 14,
+      "ms": 2.8,
+      "reloadCalls": 5,
+      "reloadMs": 0.3,
+      "byApp": {
+        "GET settings": 1,
+        "GET estimates": 2,
+        "GET order": 6,
+        "GET tasks": 1,
+        "GET delivery": 3,
+        "GET invoice": 3,
+        "GET payment": 3,
+        "PUT estimates": 4,
+        "POST history": 5,
+        "PUT order": 1,
+        "PUT tasks": 3,
+        "POST tasks": 1
+      }
+    },
+    {
+      "kind": "estimate",
+      "latency": 100,
+      "runs": 3,
+      "total": 33,
+      "reads": 19,
+      "writes": 14,
+      "ms": 2111.7,
+      "reloadCalls": 5,
+      "reloadMs": 301.4,
+      "byApp": {
+        "GET settings": 1,
+        "GET estimates": 2,
+        "GET order": 6,
+        "GET tasks": 1,
+        "GET delivery": 3,
+        "GET invoice": 3,
+        "GET payment": 3,
+        "PUT estimates": 4,
+        "POST history": 5,
+        "PUT order": 1,
+        "PUT tasks": 3,
+        "POST tasks": 1
+      }
+    },
+    {
+      "kind": "price",
+      "latency": 0,
+      "runs": 3,
+      "total": 30,
+      "reads": 19,
+      "writes": 11,
+      "ms": 2,
+      "reloadCalls": 5,
+      "reloadMs": 0.2,
+      "byApp": {
+        "GET settings": 1,
+        "GET estimates": 2,
+        "GET order": 6,
+        "GET tasks": 1,
+        "GET delivery": 3,
+        "GET invoice": 3,
+        "GET payment": 3,
+        "PUT estimates": 4,
+        "POST history": 4,
+        "PUT order": 1,
+        "PUT tasks": 2
+      }
+    },
+    {
+      "kind": "price",
+      "latency": 100,
+      "runs": 3,
+      "total": 30,
+      "reads": 19,
+      "writes": 11,
+      "ms": 1809.1,
+      "reloadCalls": 5,
+      "reloadMs": 301.5,
+      "byApp": {
+        "GET settings": 1,
+        "GET estimates": 2,
+        "GET order": 6,
+        "GET tasks": 1,
+        "GET delivery": 3,
+        "GET invoice": 3,
+        "GET payment": 3,
+        "PUT estimates": 4,
+        "POST history": 4,
+        "PUT order": 1,
+        "PUT tasks": 2
+      }
+    }
+  ],
+  "measurements": [
+    {
+      "kind": "estimate",
+      "latency": 0,
+      "ms": 5.6,
+      "total": 33,
+      "reads": 19,
+      "writes": 14,
+      "reloadCalls": 5,
+      "reloadMs": 1.3,
+      "byApp": {
+        "GET settings": 1,
+        "GET estimates": 2,
+        "GET order": 6,
+        "GET tasks": 1,
+        "GET delivery": 3,
+        "GET invoice": 3,
+        "GET payment": 3,
+        "PUT estimates": 4,
+        "POST history": 5,
+        "PUT order": 1,
+        "PUT tasks": 3,
+        "POST tasks": 1
+      },
+      "calls": [
+        {
+          "method": "GET",
+          "app": "settings",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.21
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.19
+        },
+        {
+          "method": "GET",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.18
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.9
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.13
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.11
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.11
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新開始",
+          "ms": 0.06
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "PUT",
+          "app": "order",
+          "action": "",
+          "ms": 0.08
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.09
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.07
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.07
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.07
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新完了",
+          "ms": 0.06
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.01
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.03
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.1
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "見積り確定",
+          "ms": 0.08
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動終了",
+          "ms": 0.07
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.03
+        },
+        {
+          "method": "POST",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.1
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動生成",
+          "ms": 0.05
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.01
+        }
+      ]
+    },
+    {
+      "kind": "estimate",
+      "latency": 0,
+      "ms": 2.8,
+      "total": 33,
+      "reads": 19,
+      "writes": 14,
+      "reloadCalls": 5,
+      "reloadMs": 0.3,
+      "byApp": {
+        "GET settings": 1,
+        "GET estimates": 2,
+        "GET order": 6,
+        "GET tasks": 1,
+        "GET delivery": 3,
+        "GET invoice": 3,
+        "GET payment": 3,
+        "PUT estimates": 4,
+        "POST history": 5,
+        "PUT order": 1,
+        "PUT tasks": 3,
+        "POST tasks": 1
+      },
+      "calls": [
+        {
+          "method": "GET",
+          "app": "settings",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.09
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.09
+        },
+        {
+          "method": "GET",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.08
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.08
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.07
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新開始",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "PUT",
+          "app": "order",
+          "action": "",
+          "ms": 0.02
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.09
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.08
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.08
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.08
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.07
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新完了",
+          "ms": 0.06
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.01
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.02
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.11
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "見積り確定",
+          "ms": 0.13
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.07
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動終了",
+          "ms": 0.07
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.03
+        },
+        {
+          "method": "POST",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.11
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動生成",
+          "ms": 0.09
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.02
+        }
+      ]
+    },
+    {
+      "kind": "estimate",
+      "latency": 0,
+      "ms": 2.2,
+      "total": 33,
+      "reads": 19,
+      "writes": 14,
+      "reloadCalls": 5,
+      "reloadMs": 0.2,
+      "byApp": {
+        "GET settings": 1,
+        "GET estimates": 2,
+        "GET order": 6,
+        "GET tasks": 1,
+        "GET delivery": 3,
+        "GET invoice": 3,
+        "GET payment": 3,
+        "PUT estimates": 4,
+        "POST history": 5,
+        "PUT order": 1,
+        "PUT tasks": 3,
+        "POST tasks": 1
+      },
+      "calls": [
+        {
+          "method": "GET",
+          "app": "settings",
+          "action": "",
+          "ms": 0.03
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.02
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.1
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.09
+        },
+        {
+          "method": "GET",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.09
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新開始",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "PUT",
+          "app": "order",
+          "action": "",
+          "ms": 0.02
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新完了",
+          "ms": 0.05
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.01
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.02
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.09
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "見積り確定",
+          "ms": 0.06
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.02
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.07
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動終了",
+          "ms": 0.06
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.03
+        },
+        {
+          "method": "POST",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.11
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動生成",
+          "ms": 0.06
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.01
+        }
+      ]
+    },
+    {
+      "kind": "estimate",
+      "latency": 100,
+      "ms": 2111.7,
+      "total": 33,
+      "reads": 19,
+      "writes": 14,
+      "reloadCalls": 5,
+      "reloadMs": 302,
+      "byApp": {
+        "GET settings": 1,
+        "GET estimates": 2,
+        "GET order": 6,
+        "GET tasks": 1,
+        "GET delivery": 3,
+        "GET invoice": 3,
+        "GET payment": 3,
+        "PUT estimates": 4,
+        "POST history": 5,
+        "PUT order": 1,
+        "PUT tasks": 3,
+        "POST tasks": 1
+      },
+      "calls": [
+        {
+          "method": "GET",
+          "app": "settings",
+          "action": "",
+          "ms": 100.6
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.57
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 99.47
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.56
+        },
+        {
+          "method": "GET",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.62
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 99.64
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 99.64
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 99.67
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 99.71
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.37
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新開始",
+          "ms": 100.31
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.59
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 100.61
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 100.61
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 100.63
+        },
+        {
+          "method": "PUT",
+          "app": "order",
+          "action": "",
+          "ms": 100.33
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.36
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.36
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 100.37
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 100.38
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 100.4
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新完了",
+          "ms": 100.48
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.36
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.34
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.41
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "見積り確定",
+          "ms": 100.33
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.29
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.28
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動終了",
+          "ms": 100.34
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.46
+        },
+        {
+          "method": "POST",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.57
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動生成",
+          "ms": 100.59
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.49
+        }
+      ]
+    },
+    {
+      "kind": "estimate",
+      "latency": 100,
+      "ms": 2112.2,
+      "total": 33,
+      "reads": 19,
+      "writes": 14,
+      "reloadCalls": 5,
+      "reloadMs": 301.3,
+      "byApp": {
+        "GET settings": 1,
+        "GET estimates": 2,
+        "GET order": 6,
+        "GET tasks": 1,
+        "GET delivery": 3,
+        "GET invoice": 3,
+        "GET payment": 3,
+        "PUT estimates": 4,
+        "POST history": 5,
+        "PUT order": 1,
+        "PUT tasks": 3,
+        "POST tasks": 1
+      },
+      "calls": [
+        {
+          "method": "GET",
+          "app": "settings",
+          "action": "",
+          "ms": 100.22
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.48
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.48
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.52
+        },
+        {
+          "method": "GET",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.58
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.49
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 100.49
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 100.5
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 100.52
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.51
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新開始",
+          "ms": 100.51
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.46
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 100.46
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 100.47
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 100.49
+        },
+        {
+          "method": "PUT",
+          "app": "order",
+          "action": "",
+          "ms": 100.47
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.49
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.49
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 100.51
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 100.52
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 100.54
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新完了",
+          "ms": 100.5
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.38
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.42
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.34
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "見積り確定",
+          "ms": 100.27
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.27
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.33
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動終了",
+          "ms": 100.31
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.32
+        },
+        {
+          "method": "POST",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.39
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動生成",
+          "ms": 100.26
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.22
+        }
+      ]
+    },
+    {
+      "kind": "estimate",
+      "latency": 100,
+      "ms": 2111,
+      "total": 33,
+      "reads": 19,
+      "writes": 14,
+      "reloadCalls": 5,
+      "reloadMs": 301.4,
+      "byApp": {
+        "GET settings": 1,
+        "GET estimates": 2,
+        "GET order": 6,
+        "GET tasks": 1,
+        "GET delivery": 3,
+        "GET invoice": 3,
+        "GET payment": 3,
+        "PUT estimates": 4,
+        "POST history": 5,
+        "PUT order": 1,
+        "PUT tasks": 3,
+        "POST tasks": 1
+      },
+      "calls": [
+        {
+          "method": "GET",
+          "app": "settings",
+          "action": "",
+          "ms": 100.02
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.52
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.47
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.51
+        },
+        {
+          "method": "GET",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.56
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.58
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 100.51
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 100.52
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 100.54
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.49
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新開始",
+          "ms": 100.49
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.39
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 100.39
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 100.4
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 100.42
+        },
+        {
+          "method": "PUT",
+          "app": "order",
+          "action": "",
+          "ms": 100.43
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.45
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.45
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 100.47
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 100.47
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 100.49
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新完了",
+          "ms": 100.46
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.27
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.31
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.35
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "見積り確定",
+          "ms": 100.32
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.27
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.38
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動終了",
+          "ms": 100.29
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.25
+        },
+        {
+          "method": "POST",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.38
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動生成",
+          "ms": 100.26
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.23
+        }
+      ]
+    },
+    {
+      "kind": "price",
+      "latency": 0,
+      "ms": 2.5,
+      "total": 30,
+      "reads": 19,
+      "writes": 11,
+      "reloadCalls": 5,
+      "reloadMs": 0.2,
+      "byApp": {
+        "GET settings": 1,
+        "GET estimates": 2,
+        "GET order": 6,
+        "GET tasks": 1,
+        "GET delivery": 3,
+        "GET invoice": 3,
+        "GET payment": 3,
+        "PUT estimates": 4,
+        "POST history": 4,
+        "PUT order": 1,
+        "PUT tasks": 2
+      },
+      "calls": [
+        {
+          "method": "GET",
+          "app": "settings",
+          "action": "",
+          "ms": 0.03
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.02
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.07
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.07
+        },
+        {
+          "method": "GET",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新開始",
+          "ms": 0.12
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "PUT",
+          "app": "order",
+          "action": "",
+          "ms": 0.03
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.83
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.82
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.82
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.82
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.82
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新完了",
+          "ms": 0.06
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.01
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.02
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.08
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格入力完了",
+          "ms": 0.07
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.01
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動終了",
+          "ms": 0.05
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.02
+        }
+      ]
+    },
+    {
+      "kind": "price",
+      "latency": 0,
+      "ms": 1.3,
+      "total": 30,
+      "reads": 19,
+      "writes": 11,
+      "reloadCalls": 5,
+      "reloadMs": 0.5,
+      "byApp": {
+        "GET settings": 1,
+        "GET estimates": 2,
+        "GET order": 6,
+        "GET tasks": 1,
+        "GET delivery": 3,
+        "GET invoice": 3,
+        "GET payment": 3,
+        "PUT estimates": 4,
+        "POST history": 4,
+        "PUT order": 1,
+        "PUT tasks": 2
+      },
+      "calls": [
+        {
+          "method": "GET",
+          "app": "settings",
+          "action": "",
+          "ms": 0.02
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.02
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.09
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.09
+        },
+        {
+          "method": "GET",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.09
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新開始",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "PUT",
+          "app": "order",
+          "action": "",
+          "ms": 0.02
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新完了",
+          "ms": 0.05
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.01
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.02
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.07
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格入力完了",
+          "ms": 0.06
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.01
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動終了",
+          "ms": 0.05
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.02
+        }
+      ]
+    },
+    {
+      "kind": "price",
+      "latency": 0,
+      "ms": 2,
+      "total": 30,
+      "reads": 19,
+      "writes": 11,
+      "reloadCalls": 5,
+      "reloadMs": 0.2,
+      "byApp": {
+        "GET settings": 1,
+        "GET estimates": 2,
+        "GET order": 6,
+        "GET tasks": 1,
+        "GET delivery": 3,
+        "GET invoice": 3,
+        "GET payment": 3,
+        "PUT estimates": 4,
+        "POST history": 4,
+        "PUT order": 1,
+        "PUT tasks": 2
+      },
+      "calls": [
+        {
+          "method": "GET",
+          "app": "settings",
+          "action": "",
+          "ms": 0.02
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.02
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "GET",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.07
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.07
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.07
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.06
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新開始",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.04
+        },
+        {
+          "method": "PUT",
+          "app": "order",
+          "action": "",
+          "ms": 0.02
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.39
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.38
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 0.1
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 0.09
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 0.09
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新完了",
+          "ms": 0.12
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.01
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 0.02
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.07
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格入力完了",
+          "ms": 0.06
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 0.01
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.05
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動終了",
+          "ms": 0.05
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 0.02
+        }
+      ]
+    },
+    {
+      "kind": "price",
+      "latency": 100,
+      "ms": 1808.2,
+      "total": 30,
+      "reads": 19,
+      "writes": 11,
+      "reloadCalls": 5,
+      "reloadMs": 301.4,
+      "byApp": {
+        "GET settings": 1,
+        "GET estimates": 2,
+        "GET order": 6,
+        "GET tasks": 1,
+        "GET delivery": 3,
+        "GET invoice": 3,
+        "GET payment": 3,
+        "PUT estimates": 4,
+        "POST history": 4,
+        "PUT order": 1,
+        "PUT tasks": 2
+      },
+      "calls": [
+        {
+          "method": "GET",
+          "app": "settings",
+          "action": "",
+          "ms": 100.5
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.31
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 99.37
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.41
+        },
+        {
+          "method": "GET",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.46
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.24
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 100.24
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 100.25
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 100.26
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.26
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新開始",
+          "ms": 100.27
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.35
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 100.36
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 100.37
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 100.39
+        },
+        {
+          "method": "PUT",
+          "app": "order",
+          "action": "",
+          "ms": 100.26
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.39
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.43
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 100.44
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 100.45
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 100.47
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新完了",
+          "ms": 100.34
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.34
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.35
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.32
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格入力完了",
+          "ms": 100.36
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.09
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.33
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動終了",
+          "ms": 100.38
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.25
+        }
+      ]
+    },
+    {
+      "kind": "price",
+      "latency": 100,
+      "ms": 1809.3,
+      "total": 30,
+      "reads": 19,
+      "writes": 11,
+      "reloadCalls": 5,
+      "reloadMs": 301.5,
+      "byApp": {
+        "GET settings": 1,
+        "GET estimates": 2,
+        "GET order": 6,
+        "GET tasks": 1,
+        "GET delivery": 3,
+        "GET invoice": 3,
+        "GET payment": 3,
+        "PUT estimates": 4,
+        "POST history": 4,
+        "PUT order": 1,
+        "PUT tasks": 2
+      },
+      "calls": [
+        {
+          "method": "GET",
+          "app": "settings",
+          "action": "",
+          "ms": 100.52
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.07
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.35
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.37
+        },
+        {
+          "method": "GET",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.41
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.33
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 100.34
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 100.34
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 100.36
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.37
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新開始",
+          "ms": 100.38
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.36
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 100.36
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 100.37
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 100.39
+        },
+        {
+          "method": "PUT",
+          "app": "order",
+          "action": "",
+          "ms": 100.3
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.39
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.4
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 100.41
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 100.43
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 100.45
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新完了",
+          "ms": 100.47
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.46
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.32
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.41
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格入力完了",
+          "ms": 100.46
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.34
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.43
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動終了",
+          "ms": 100.34
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.42
+        }
+      ]
+    },
+    {
+      "kind": "price",
+      "latency": 100,
+      "ms": 1809.1,
+      "total": 30,
+      "reads": 19,
+      "writes": 11,
+      "reloadCalls": 5,
+      "reloadMs": 301.6,
+      "byApp": {
+        "GET settings": 1,
+        "GET estimates": 2,
+        "GET order": 6,
+        "GET tasks": 1,
+        "GET delivery": 3,
+        "GET invoice": 3,
+        "GET payment": 3,
+        "PUT estimates": 4,
+        "POST history": 4,
+        "PUT order": 1,
+        "PUT tasks": 2
+      },
+      "calls": [
+        {
+          "method": "GET",
+          "app": "settings",
+          "action": "",
+          "ms": 100.34
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.44
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.45
+        },
+        {
+          "method": "GET",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.48
+        },
+        {
+          "method": "GET",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.53
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.38
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 100.38
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 100.39
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 100.43
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.4
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新開始",
+          "ms": 100.35
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.34
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 100.35
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 100.35
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 100.37
+        },
+        {
+          "method": "PUT",
+          "app": "order",
+          "action": "",
+          "ms": 100.3
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.43
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.54
+        },
+        {
+          "method": "GET",
+          "app": "delivery",
+          "action": "",
+          "ms": 100.55
+        },
+        {
+          "method": "GET",
+          "app": "invoice",
+          "action": "",
+          "ms": 100.56
+        },
+        {
+          "method": "GET",
+          "app": "payment",
+          "action": "",
+          "ms": 100.59
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格更新完了",
+          "ms": 100.48
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.28
+        },
+        {
+          "method": "GET",
+          "app": "order",
+          "action": "",
+          "ms": 100.32
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.38
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "価格入力完了",
+          "ms": 100.39
+        },
+        {
+          "method": "PUT",
+          "app": "estimates",
+          "action": "",
+          "ms": 100.31
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.28
+        },
+        {
+          "method": "POST",
+          "app": "history",
+          "action": "自動終了",
+          "ms": 100.37
+        },
+        {
+          "method": "PUT",
+          "app": "tasks",
+          "action": "",
+          "ms": 100.25
+        }
+      ]
+    }
+  ]
+}

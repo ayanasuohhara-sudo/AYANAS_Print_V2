@@ -1,0 +1,4019 @@
+{
+  "formatVersion": 1,
+  "description": "検証環境構築用のフィールド定義。レコード、権限、通知、プラグイン設定は含まない。",
+  "apps": {
+    "8": {
+      "name": "90_顧客マスタ",
+      "optional": false,
+      "properties": {
+        "closing_date": {
+          "type": "DROP_DOWN",
+          "code": "closing_date",
+          "label": "締日",
+          "options": {
+            "１０日": {
+              "label": "１０日",
+              "index": "0"
+            },
+            "１５日": {
+              "label": "１５日",
+              "index": "1"
+            },
+            "２０日": {
+              "label": "２０日",
+              "index": "2"
+            },
+            "３０日": {
+              "label": "３０日",
+              "index": "3"
+            },
+            "月末": {
+              "label": "月末",
+              "index": "4"
+            },
+            "都度払い": {
+              "label": "都度払い",
+              "index": "5"
+            },
+            "10.20.月末": {
+              "label": "10.20.月末",
+              "index": "6"
+            }
+          }
+        },
+        "address": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "address",
+          "label": "番地以下"
+        },
+        "prefecture": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "prefecture",
+          "label": "都道府県"
+        },
+        "city": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "city",
+          "label": "市区町村"
+        },
+        "文字列__1行_": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "文字列__1行_",
+          "label": "担当者"
+        },
+        "ドロップダウン": {
+          "type": "DROP_DOWN",
+          "code": "ドロップダウン",
+          "label": "顧客区分",
+          "options": {
+            "法人": {
+              "label": "法人",
+              "index": "0"
+            },
+            "一般": {
+              "label": "一般",
+              "index": "1"
+            }
+          }
+        },
+        "post_no": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "post_no",
+          "label": "〒"
+        },
+        "building": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "building",
+          "label": "ビル名"
+        },
+        "文字列__1行__2": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "文字列__1行__2",
+          "label": "電話"
+        },
+        "文字列__1行__3": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "文字列__1行__3",
+          "label": "携帯電話"
+        },
+        "ドロップダウン_0": {
+          "type": "DROP_DOWN",
+          "code": "ドロップダウン_0",
+          "label": "部門",
+          "options": {
+            "本社": {
+              "label": "本社",
+              "index": "0"
+            },
+            "店舗": {
+              "label": "店舗",
+              "index": "1"
+            },
+            "工場": {
+              "label": "工場",
+              "index": "2"
+            }
+          },
+          "defaultValue": "本社"
+        },
+        "文字列__1行__8": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "文字列__1行__8",
+          "label": "FAX"
+        },
+        "customer_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "customer_name",
+          "label": "顧客名",
+          "unique": true,
+          "maxLength": "64"
+        },
+        "ドロップダウン_2": {
+          "type": "DROP_DOWN",
+          "code": "ドロップダウン_2",
+          "label": "支払区分",
+          "options": {
+            "締め払い": {
+              "label": "締め払い",
+              "index": "0"
+            },
+            "都度払い": {
+              "label": "都度払い",
+              "index": "1"
+            }
+          }
+        },
+        "customer_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "customer_code",
+          "label": "顧客コード",
+          "unique": true,
+          "maxLength": "64"
+        }
+      }
+    },
+    "11": {
+      "name": "93_着物種類マスタ",
+      "optional": false,
+      "properties": {
+        "kimono_type_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "kimono_type_code",
+          "label": "着物種類コード",
+          "unique": true,
+          "maxLength": "64"
+        },
+        "kimono_type": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "kimono_type",
+          "label": "品名"
+        }
+      }
+    },
+    "13": {
+      "name": "92_商品マスタ",
+      "optional": false,
+      "properties": {
+        "item_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "item_code",
+          "label": "商品コード",
+          "unique": true,
+          "maxLength": "64"
+        },
+        "item_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "item_name",
+          "label": "商品名",
+          "unique": true,
+          "maxLength": "64"
+        },
+        "subcategory": {
+          "type": "DROP_DOWN",
+          "code": "subcategory",
+          "label": "中分類",
+          "options": {
+            "海外仕立": {
+              "label": "海外仕立",
+              "index": "0"
+            },
+            "国内仕立": {
+              "label": "国内仕立",
+              "index": "1"
+            },
+            "帯仕立": {
+              "label": "帯仕立",
+              "index": "2"
+            },
+            "修理": {
+              "label": "修理",
+              "index": "3"
+            },
+            "丸洗い": {
+              "label": "丸洗い",
+              "index": "4"
+            },
+            "洗張り": {
+              "label": "洗張り",
+              "index": "5"
+            },
+            "しみぬき": {
+              "label": "しみぬき",
+              "index": "6"
+            },
+            "湯のし": {
+              "label": "湯のし",
+              "index": "7"
+            },
+            "ガード": {
+              "label": "ガード",
+              "index": "8"
+            },
+            "色染め": {
+              "label": "色染め",
+              "index": "9"
+            },
+            "紋入れ": {
+              "label": "紋入れ",
+              "index": "10"
+            },
+            "その他加工": {
+              "label": "その他加工",
+              "index": "11"
+            },
+            "裏地・付属品": {
+              "label": "裏地・付属品",
+              "index": "12"
+            },
+            "着物": {
+              "label": "着物",
+              "index": "13"
+            },
+            "帯": {
+              "label": "帯",
+              "index": "14"
+            },
+            "和装小物": {
+              "label": "和装小物",
+              "index": "15"
+            }
+          }
+        },
+        "category": {
+          "type": "DROP_DOWN",
+          "code": "category",
+          "label": "大分類",
+          "options": {
+            "仕立": {
+              "label": "仕立",
+              "index": "0"
+            },
+            "修理": {
+              "label": "修理",
+              "index": "1"
+            },
+            "悉皆": {
+              "label": "悉皆",
+              "index": "2"
+            },
+            "一次加工": {
+              "label": "一次加工",
+              "index": "3"
+            },
+            "商品販売": {
+              "label": "商品販売",
+              "index": "4"
+            }
+          }
+        }
+      }
+    },
+    "14": {
+      "name": "91_価格マスタ",
+      "optional": false,
+      "properties": {
+        "item_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "item_code",
+          "label": "商品コード",
+          "lookup": {
+            "relatedApp": {
+              "app": "13"
+            },
+            "relatedKeyField": "item_code",
+            "fieldMappings": [
+              {
+                "field": "item_name",
+                "relatedField": "item_name"
+              }
+            ],
+            "lookupPickerFields": [],
+            "sort": "レコード番号 desc"
+          }
+        },
+        "item_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "item_name",
+          "label": "商品名"
+        },
+        "unit_price": {
+          "type": "NUMBER",
+          "code": "unit_price",
+          "label": "単価"
+        },
+        "kimono_type_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "kimono_type_code",
+          "label": "着物種類コード",
+          "lookup": {
+            "relatedApp": {
+              "app": "11"
+            },
+            "relatedKeyField": "kimono_type_code",
+            "fieldMappings": [
+              {
+                "field": "kimono_type",
+                "relatedField": "kimono_type"
+              }
+            ],
+            "lookupPickerFields": [],
+            "sort": "レコード番号 desc"
+          }
+        },
+        "price_key": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "price_key",
+          "label": "工賃キー",
+          "expression": "customer_code& \"_\" & kimono_type_code & \"_\" & item_code & \"_\" & kimono_spec"
+        },
+        "kimono_spec": {
+          "type": "DROP_DOWN",
+          "code": "kimono_spec",
+          "label": "着物仕様",
+          "options": {
+            "袷": {
+              "label": "袷",
+              "index": "0"
+            },
+            "単衣": {
+              "label": "単衣",
+              "index": "1"
+            },
+            "袖無双身頃単衣": {
+              "label": "袖無双身頃単衣",
+              "index": "2"
+            }
+          }
+        },
+        "customer_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "customer_name",
+          "label": "顧客名"
+        },
+        "kimono_type": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "kimono_type",
+          "label": "着物種類名"
+        },
+        "customer_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "customer_code",
+          "label": "顧客コード",
+          "lookup": {
+            "relatedApp": {
+              "app": "8"
+            },
+            "relatedKeyField": "customer_code",
+            "fieldMappings": [
+              {
+                "field": "customer_name",
+                "relatedField": "customer_name"
+              }
+            ],
+            "lookupPickerFields": [],
+            "sort": "レコード番号 desc"
+          }
+        }
+      }
+    },
+    "16": {
+      "name": "01_受注明細管理",
+      "optional": false,
+      "properties": {
+        "closing_date": {
+          "type": "DROP_DOWN",
+          "code": "closing_date",
+          "label": "締日",
+          "options": {
+            "１０日": {
+              "label": "１０日",
+              "index": "0"
+            },
+            "２０日": {
+              "label": "２０日",
+              "index": "1"
+            },
+            "３０日": {
+              "label": "３０日",
+              "index": "2"
+            },
+            "３１日": {
+              "label": "３１日",
+              "index": "3"
+            },
+            "都度払い": {
+              "label": "都度払い",
+              "index": "4"
+            },
+            "10.20.31締め": {
+              "label": "10.20.31締め",
+              "index": "5"
+            }
+          }
+        },
+        "outsource_in_date": {
+          "type": "DATE",
+          "code": "outsource_in_date",
+          "label": "外注入庫日"
+        },
+        "remark": {
+          "type": "MULTI_LINE_TEXT",
+          "code": "remark",
+          "label": "備考"
+        },
+        "overseas_in_date": {
+          "type": "DATE",
+          "code": "overseas_in_date",
+          "label": "海外入庫日"
+        },
+        "slip_no": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "slip_no",
+          "label": "得意先伝票番号"
+        },
+        "in_charge": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "in_charge",
+          "label": "得意先担当・係"
+        },
+        "aggregation_status": {
+          "type": "DROP_DOWN",
+          "code": "aggregation_status",
+          "label": "集計状態",
+          "options": {
+            "有効": {
+              "label": "有効",
+              "index": "0"
+            },
+            "取消": {
+              "label": "取消",
+              "index": "1"
+            }
+          }
+        },
+        "manage_no": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "manage_no",
+          "label": "管理番号",
+          "unique": true,
+          "maxLength": "64"
+        },
+        "store_payment_status": {
+          "type": "DROP_DOWN",
+          "code": "store_payment_status",
+          "label": "入金状況",
+          "options": {
+            "未入金": {
+              "label": "未入金",
+              "index": "0"
+            },
+            "一部入金": {
+              "label": "一部入金",
+              "index": "1"
+            },
+            "入金済み": {
+              "label": "入金済み",
+              "index": "2"
+            }
+          },
+          "defaultValue": "未入金"
+        },
+        "deadline": {
+          "type": "DATE",
+          "code": "deadline",
+          "label": "納期"
+        },
+        "work_status": {
+          "type": "DROP_DOWN",
+          "code": "work_status",
+          "label": "作業ステータス",
+          "options": {
+            "未着": {
+              "label": "未着",
+              "index": "0"
+            },
+            "問合せ・見積り": {
+              "label": "問合せ・見積り",
+              "index": "1"
+            },
+            "丸洗い待ち": {
+              "label": "丸洗い待ち",
+              "index": "2"
+            },
+            "丸洗い中・乾燥": {
+              "label": "丸洗い中・乾燥",
+              "index": "3"
+            },
+            "しみ抜き中": {
+              "label": "しみ抜き中",
+              "index": "4"
+            },
+            "修理中": {
+              "label": "修理中",
+              "index": "5"
+            },
+            "再直し中": {
+              "label": "再直し中",
+              "index": "6"
+            },
+            "仕上げ中": {
+              "label": "仕上げ中",
+              "index": "7"
+            },
+            "仕上げ完了": {
+              "label": "仕上げ完了",
+              "index": "8"
+            }
+          },
+          "defaultValue": "未着"
+        },
+        "client_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "client_name",
+          "label": "お客様名"
+        },
+        "customer_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "customer_code",
+          "label": "顧客コード",
+          "lookup": {
+            "relatedApp": {
+              "app": "8"
+            },
+            "relatedKeyField": "customer_code",
+            "fieldMappings": [
+              {
+                "field": "customer_name",
+                "relatedField": "customer_name"
+              },
+              {
+                "field": "closing_date",
+                "relatedField": "closing_date"
+              }
+            ],
+            "lookupPickerFields": [
+              "customer_code",
+              "customer_name"
+            ],
+            "sort": "レコード番号 desc"
+          }
+        },
+        "detail_table": {
+          "type": "SUBTABLE",
+          "code": "detail_table",
+          "label": "加工内容",
+          "fields": {
+            "item_code": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "item_code",
+              "label": "商品コード",
+              "lookup": {
+                "relatedApp": {
+                  "app": "13"
+                },
+                "relatedKeyField": "item_code",
+                "fieldMappings": [
+                  {
+                    "field": "item_name",
+                    "relatedField": "item_name"
+                  }
+                ],
+                "lookupPickerFields": [
+                  "item_code",
+                  "item_name"
+                ],
+                "sort": "レコード番号 desc"
+              }
+            },
+            "amount": {
+              "type": "CALC",
+              "code": "amount",
+              "label": "金額",
+              "expression": "unit_price*qty",
+              "format": "NUMBER_DIGIT"
+            },
+            "qty": {
+              "type": "NUMBER",
+              "code": "qty",
+              "label": "数量",
+              "defaultValue": "1"
+            },
+            "item_name": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "item_name",
+              "label": "商品名"
+            },
+            "unit_price": {
+              "type": "NUMBER",
+              "code": "unit_price",
+              "label": "単価",
+              "digit": true
+            },
+            "price_unconfirmed": {
+              "type": "CHECK_BOX",
+              "code": "price_unconfirmed",
+              "label": "価格未定",
+              "align": "HORIZONTAL",
+              "options": {
+                "価格未定": {
+                  "label": "価格未定",
+                  "index": "0"
+                }
+              }
+            }
+          }
+        },
+        "location_status": {
+          "type": "DROP_DOWN",
+          "code": "location_status",
+          "label": "保管場所ステータス",
+          "required": true,
+          "options": {
+            "本社": {
+              "label": "本社",
+              "index": "0"
+            },
+            "工場": {
+              "label": "工場",
+              "index": "1"
+            },
+            "店舗": {
+              "label": "店舗",
+              "index": "2"
+            },
+            "外注先": {
+              "label": "外注先",
+              "index": "3"
+            },
+            "和裁士": {
+              "label": "和裁士",
+              "index": "4"
+            },
+            "海外": {
+              "label": "海外",
+              "index": "5"
+            },
+            "納品済": {
+              "label": "納品済",
+              "index": "6"
+            }
+          },
+          "defaultValue": "本社"
+        },
+        "client_name_kana_status": {
+          "type": "DROP_DOWN",
+          "code": "client_name_kana_status",
+          "label": "ふりがな確認状態",
+          "options": {
+            "未確認": {
+              "label": "未確認",
+              "index": "0"
+            },
+            "確認済": {
+              "label": "確認済",
+              "index": "1"
+            },
+            "不明": {
+              "label": "不明",
+              "index": "2"
+            }
+          }
+        },
+        "invoice_no": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "invoice_no",
+          "label": "請求番号",
+          "unique": true,
+          "maxLength": "64"
+        },
+        "client_name_kana": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "client_name_kana",
+          "label": "お客様名ふりがな",
+          "maxLength": "100"
+        },
+        "wasai_in_date": {
+          "type": "DATE",
+          "code": "wasai_in_date",
+          "label": "和裁士入庫日"
+        },
+        "delivery_no": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "delivery_no",
+          "label": "納品番号",
+          "maxLength": "64"
+        },
+        "order_date": {
+          "type": "DATE",
+          "code": "order_date",
+          "label": "受注日",
+          "defaultNowValue": true
+        },
+        "delivery_date": {
+          "type": "DATE",
+          "code": "delivery_date",
+          "label": "納品日"
+        },
+        "personal_customer_id": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "personal_customer_id",
+          "label": "個人顧客ID",
+          "maxLength": "16"
+        },
+        "kimono_type_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "kimono_type_code",
+          "label": "着物種類コード",
+          "lookup": {
+            "relatedApp": {
+              "app": "11"
+            },
+            "relatedKeyField": "kimono_type_code",
+            "fieldMappings": [
+              {
+                "field": "kimono_type",
+                "relatedField": "kimono_type"
+              }
+            ],
+            "lookupPickerFields": [
+              "kimono_type",
+              "kimono_type_code"
+            ],
+            "sort": "レコード番号 desc"
+          }
+        },
+        "process_status": {
+          "type": "DROP_DOWN",
+          "code": "process_status",
+          "label": "工程ステータス",
+          "options": {
+            "受注": {
+              "label": "受注",
+              "index": "0"
+            },
+            "問合中": {
+              "label": "問合中",
+              "index": "1"
+            },
+            "外注中": {
+              "label": "外注中",
+              "index": "2"
+            },
+            "外注戻り": {
+              "label": "外注戻り",
+              "index": "3"
+            },
+            "海外外注中": {
+              "label": "海外外注中",
+              "index": "4"
+            },
+            "海外戻り": {
+              "label": "海外戻り",
+              "index": "5"
+            },
+            "和裁士作業中": {
+              "label": "和裁士作業中",
+              "index": "6"
+            },
+            "和裁士戻り": {
+              "label": "和裁士戻り",
+              "index": "7"
+            },
+            "工場作業中": {
+              "label": "工場作業中",
+              "index": "8"
+            },
+            "店舗作業中": {
+              "label": "店舗作業中",
+              "index": "9"
+            },
+            "検品仕上中": {
+              "label": "検品仕上中",
+              "index": "10"
+            },
+            "完了": {
+              "label": "完了",
+              "index": "11"
+            }
+          },
+          "defaultValue": "受注"
+        },
+        "kimono_spec": {
+          "type": "DROP_DOWN",
+          "code": "kimono_spec",
+          "label": "着物仕様",
+          "options": {
+            "袷": {
+              "label": "袷",
+              "index": "0"
+            },
+            "単衣": {
+              "label": "単衣",
+              "index": "1"
+            },
+            "絽": {
+              "label": "絽",
+              "index": "2"
+            },
+            "紗": {
+              "label": "紗",
+              "index": "3"
+            },
+            "袖無双": {
+              "label": "袖無双",
+              "index": "4"
+            },
+            "胴抜き": {
+              "label": "胴抜き",
+              "index": "5"
+            }
+          }
+        },
+        "completion_date": {
+          "type": "DATE",
+          "code": "completion_date",
+          "label": "完了日"
+        },
+        "customer_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "customer_name",
+          "label": "顧客名",
+          "maxLength": "64"
+        },
+        "kimono_type": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "kimono_type",
+          "label": "着物種類名"
+        },
+        "category": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "category",
+          "label": "大分類"
+        },
+        "subcategory": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "subcategory",
+          "label": "中分類"
+        },
+        "delivery_status": {
+          "type": "DROP_DOWN",
+          "code": "delivery_status",
+          "label": "納品状態",
+          "options": {
+            "未納品": {
+              "label": "未納品",
+              "index": "0"
+            },
+            "納品待ち": {
+              "label": "納品待ち",
+              "index": "1"
+            },
+            "引き取り待ち": {
+              "label": "引き取り待ち",
+              "index": "2"
+            },
+            "納品済": {
+              "label": "納品済",
+              "index": "3"
+            }
+          },
+          "defaultValue": "未納品"
+        }
+      }
+    },
+    "19": {
+      "name": "09_納品書作成",
+      "optional": false,
+      "properties": {
+        "delivery_detail": {
+          "type": "SUBTABLE",
+          "code": "delivery_detail",
+          "label": "納品明細テーブル",
+          "fields": {
+            "amount": {
+              "type": "CALC",
+              "code": "amount",
+              "label": "金額",
+              "expression": "unit_price * qty",
+              "format": "NUMBER_DIGIT"
+            },
+            "slip_no": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "slip_no",
+              "label": "得意先伝票番号"
+            },
+            "qty": {
+              "type": "NUMBER",
+              "code": "qty",
+              "label": "数量",
+              "defaultValue": "1"
+            },
+            "in_charge": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "in_charge",
+              "label": "担当・係"
+            },
+            "manage_no": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "manage_no",
+              "label": "管理番号"
+            },
+            "kimono_spec": {
+              "type": "DROP_DOWN",
+              "code": "kimono_spec",
+              "label": "着物仕様",
+              "options": {
+                "袷": {
+                  "label": "袷",
+                  "index": "0"
+                },
+                "単衣": {
+                  "label": "単衣",
+                  "index": "1"
+                },
+                "絽": {
+                  "label": "絽",
+                  "index": "2"
+                },
+                "袖無双": {
+                  "label": "袖無双",
+                  "index": "3"
+                },
+                "胴抜き": {
+                  "label": "胴抜き",
+                  "index": "4"
+                }
+              }
+            },
+            "item_name": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "item_name",
+              "label": "商品名"
+            },
+            "kimono_type": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "kimono_type",
+              "label": "着物種類名"
+            },
+            "unit_price": {
+              "type": "NUMBER",
+              "code": "unit_price",
+              "label": "単価",
+              "digit": true
+            },
+            "client_name": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "client_name",
+              "label": "お客様名"
+            }
+          }
+        },
+        "sales_date": {
+          "type": "DATE",
+          "code": "sales_date",
+          "label": "納品書作成日",
+          "defaultNowValue": true
+        },
+        "tax": {
+          "type": "CALC",
+          "code": "tax",
+          "label": "消費税",
+          "expression": "subtotal*0.1",
+          "format": "NUMBER"
+        },
+        "delivery_no": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "delivery_no",
+          "label": "納品番号"
+        },
+        "barcode_input": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "barcode_input",
+          "label": "バーコード入力"
+        },
+        "delivery_date": {
+          "type": "DATE",
+          "code": "delivery_date",
+          "label": "納品日",
+          "defaultNowValue": true
+        },
+        "total_amount": {
+          "type": "CALC",
+          "code": "total_amount",
+          "label": "税込合計",
+          "expression": "subtotal+tax",
+          "format": "NUMBER_DIGIT"
+        },
+        "delivery_type": {
+          "type": "DROP_DOWN",
+          "code": "delivery_type",
+          "label": "納品方法",
+          "required": true,
+          "options": {
+            "本社納品": {
+              "label": "本社納品",
+              "index": "0"
+            },
+            "発送": {
+              "label": "発送",
+              "index": "1"
+            },
+            "店舗引渡し": {
+              "label": "店舗引渡し",
+              "index": "2"
+            },
+            "工場引渡し": {
+              "label": "工場引渡し",
+              "index": "3"
+            }
+          },
+          "defaultValue": "本社納品"
+        },
+        "subtotal": {
+          "type": "CALC",
+          "code": "subtotal",
+          "label": "税抜合計",
+          "expression": "SUM(amount)",
+          "format": "NUMBER_DIGIT",
+          "displayScale": "0"
+        },
+        "aggregation_status": {
+          "type": "DROP_DOWN",
+          "code": "aggregation_status",
+          "label": "集計状態",
+          "options": {
+            "有効": {
+              "label": "有効",
+              "index": "0"
+            },
+            "取消": {
+              "label": "取消",
+              "index": "1"
+            }
+          }
+        },
+        "customer_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "customer_name",
+          "label": "顧客名"
+        },
+        "customer_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "customer_code",
+          "label": "顧客コード"
+        },
+        "invoice_status": {
+          "type": "DROP_DOWN",
+          "code": "invoice_status",
+          "label": "請求状態",
+          "options": {
+            "未請求": {
+              "label": "未請求",
+              "index": "0"
+            },
+            "請求済": {
+              "label": "請求済",
+              "index": "1"
+            },
+            "取消": {
+              "label": "取消",
+              "index": "2"
+            }
+          },
+          "defaultValue": "未請求"
+        }
+      }
+    },
+    "21": {
+      "name": "11_入金管理",
+      "optional": false,
+      "properties": {
+        "payment_allocation": {
+          "type": "SUBTABLE",
+          "code": "payment_allocation",
+          "label": "入金充当明細",
+          "fields": {
+            "allocation_amount": {
+              "type": "NUMBER",
+              "code": "allocation_amount",
+              "label": "今回充当額"
+            },
+            "balance_after": {
+              "type": "NUMBER",
+              "code": "balance_after",
+              "label": "入金後残高"
+            },
+            "invoice_no": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "invoice_no",
+              "label": "請求番号",
+              "lookup": {
+                "relatedApp": {
+                  "app": "35"
+                },
+                "relatedKeyField": "invoice_no",
+                "fieldMappings": [
+                  {
+                    "field": "invoice_record_id",
+                    "relatedField": "レコード番号"
+                  },
+                  {
+                    "field": "invoice_date",
+                    "relatedField": "invoice_date"
+                  },
+                  {
+                    "field": "invoice_amount",
+                    "relatedField": "invoice_amount"
+                  }
+                ],
+                "lookupPickerFields": [],
+                "sort": "レコード番号 desc"
+              }
+            },
+            "cash_allocation": {
+              "type": "NUMBER",
+              "code": "cash_allocation",
+              "label": "うち現金充当",
+              "displayScale": "0"
+            },
+            "discount_total_before": {
+              "type": "NUMBER",
+              "code": "discount_total_before",
+              "label": "値引き済額",
+              "defaultValue": "0"
+            },
+            "invoice_amount": {
+              "type": "NUMBER",
+              "code": "invoice_amount",
+              "label": "請求額"
+            },
+            "billing_target_amount": {
+              "type": "NUMBER",
+              "code": "billing_target_amount",
+              "label": "回収対象額"
+            },
+            "balance_before": {
+              "type": "NUMBER",
+              "code": "balance_before",
+              "label": "入金前残高"
+            },
+            "invoice_date": {
+              "type": "DATE",
+              "code": "invoice_date",
+              "label": "請求日"
+            },
+            "paid_total_before": {
+              "type": "NUMBER",
+              "code": "paid_total_before",
+              "label": "既入金額",
+              "defaultValue": "0"
+            },
+            "discount_allocation": {
+              "type": "NUMBER",
+              "code": "discount_allocation",
+              "label": "うち値引充当",
+              "displayScale": "0"
+            },
+            "invoice_record_id": {
+              "type": "NUMBER",
+              "code": "invoice_record_id",
+              "label": "請求書レコードID"
+            },
+            "fee_allocation": {
+              "type": "NUMBER",
+              "code": "fee_allocation",
+              "label": "うち手数料充当",
+              "displayScale": "0"
+            }
+          }
+        },
+        "discount_amount": {
+          "type": "NUMBER",
+          "code": "discount_amount",
+          "label": "値引き",
+          "digit": true,
+          "defaultValue": "0"
+        },
+        "display_current_balance": {
+          "type": "NUMBER",
+          "code": "display_current_balance",
+          "label": "充当前残高"
+        },
+        "fee": {
+          "type": "NUMBER",
+          "code": "fee",
+          "label": "手数料",
+          "digit": true,
+          "defaultValue": "0"
+        },
+        "allocation_total": {
+          "type": "NUMBER",
+          "code": "allocation_total",
+          "label": "充当額合計"
+        },
+        "allocation_diff": {
+          "type": "NUMBER",
+          "code": "allocation_diff",
+          "label": "差額"
+        },
+        "payment_record_status": {
+          "type": "DROP_DOWN",
+          "code": "payment_record_status",
+          "label": "入金ステータス",
+          "options": {
+            "有効": {
+              "label": "有効",
+              "index": "0"
+            },
+            "取消": {
+              "label": "取消",
+              "index": "1"
+            }
+          },
+          "defaultValue": "有効"
+        },
+        "display_balance_after": {
+          "type": "NUMBER",
+          "code": "display_balance_after",
+          "label": "入金後残高"
+        },
+        "bank_name": {
+          "type": "DROP_DOWN",
+          "code": "bank_name",
+          "label": "銀行名",
+          "options": {
+            "検証銀行1": {
+              "label": "検証銀行1",
+              "index": "0"
+            },
+            "検証銀行2": {
+              "label": "検証銀行2",
+              "index": "1"
+            },
+            "検証銀行3": {
+              "label": "検証銀行3",
+              "index": "2"
+            },
+            "検証銀行4": {
+              "label": "検証銀行4",
+              "index": "3"
+            },
+            "検証銀行5": {
+              "label": "検証銀行5",
+              "index": "4"
+            }
+          }
+        },
+        "bank_reference": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "bank_reference",
+          "label": "通帳参照"
+        },
+        "client_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "client_name",
+          "label": "お客様名"
+        },
+        "customer_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "customer_code",
+          "label": "取引先コード",
+          "lookup": {
+            "relatedApp": {
+              "app": "8"
+            },
+            "relatedKeyField": "customer_code",
+            "fieldMappings": [
+              {
+                "field": "customer_name",
+                "relatedField": "customer_name"
+              }
+            ],
+            "lookupPickerFields": [],
+            "sort": "レコード番号 desc"
+          }
+        },
+        "payment_date": {
+          "type": "DATE",
+          "code": "payment_date",
+          "label": "入金日"
+        },
+        "payment_method": {
+          "type": "DROP_DOWN",
+          "code": "payment_method",
+          "label": "入金方法",
+          "options": {
+            "現金": {
+              "label": "現金",
+              "index": "0"
+            },
+            "振込": {
+              "label": "振込",
+              "index": "1"
+            },
+            "クレジットカード": {
+              "label": "クレジットカード",
+              "index": "2"
+            },
+            "その他": {
+              "label": "その他",
+              "index": "3"
+            }
+          }
+        },
+        "payment_amount": {
+          "type": "NUMBER",
+          "code": "payment_amount",
+          "label": "今回入金額",
+          "digit": true
+        },
+        "writeoff_amount": {
+          "type": "NUMBER",
+          "code": "writeoff_amount",
+          "label": "今回消込額"
+        },
+        "display_last_invoice_amount": {
+          "type": "NUMBER",
+          "code": "display_last_invoice_amount",
+          "label": "前回請求額"
+        },
+        "payment_no": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "payment_no",
+          "label": "入金番号"
+        },
+        "customer_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "customer_name",
+          "label": "取引先名"
+        },
+        "remarks": {
+          "type": "MULTI_LINE_TEXT",
+          "code": "remarks",
+          "label": "備考"
+        }
+      }
+    },
+    "22": {
+      "name": "13_売掛一覧",
+      "optional": true,
+      "properties": {}
+    },
+    "23": {
+      "name": "95_外注加工マスタ",
+      "optional": true,
+      "properties": {
+        "processing_details": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "processing_details",
+          "label": "加工内容"
+        },
+        "outsource_company_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "outsource_company_code",
+          "label": "加工コード"
+        }
+      }
+    },
+    "26": {
+      "name": "94_外注先マスタ",
+      "optional": true,
+      "properties": {
+        "文字列__1行__1": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "文字列__1行__1",
+          "label": "〒"
+        },
+        "outsource_company_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "outsource_company_code",
+          "label": "外注先コード"
+        },
+        "文字列__1行__4": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "文字列__1行__4",
+          "label": "番地以下"
+        },
+        "文字列__1行__5": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "文字列__1行__5",
+          "label": "ビル名"
+        },
+        "文字列__1行__2": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "文字列__1行__2",
+          "label": "都道府県"
+        },
+        "outsource_company": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "outsource_company",
+          "label": "外注先名"
+        },
+        "文字列__1行__3": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "文字列__1行__3",
+          "label": "市区町村"
+        },
+        "文字列__1行__8": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "文字列__1行__8",
+          "label": "FAX"
+        },
+        "文字列__1行__6": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "文字列__1行__6",
+          "label": "電話"
+        }
+      }
+    },
+    "27": {
+      "name": "02_外注出庫",
+      "optional": true,
+      "properties": {
+        "outsourcing_status": {
+          "type": "DROP_DOWN",
+          "code": "outsourcing_status",
+          "label": "状況",
+          "options": {
+            "出庫中": {
+              "label": "出庫中",
+              "index": "0"
+            },
+            "入庫": {
+              "label": "入庫",
+              "index": "1"
+            }
+          }
+        },
+        "outsource_detail": {
+          "type": "SUBTABLE",
+          "code": "outsource_detail",
+          "label": "外注内容",
+          "fields": {
+            "line_in_date": {
+              "type": "DATE",
+              "code": "line_in_date",
+              "label": "入庫日"
+            },
+            "manage_no": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "manage_no",
+              "label": "管理番号"
+            },
+            "kimono_type": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "kimono_type",
+              "label": "着物種類"
+            },
+            "customer_code": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "customer_code",
+              "label": "顧客コード"
+            },
+            "client_name": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "client_name",
+              "label": "お客様名"
+            }
+          }
+        },
+        "barcode_input": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "barcode_input",
+          "label": "バーコード入力"
+        },
+        "outsource_company_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "outsource_company_code",
+          "label": "外注先コード",
+          "lookup": {
+            "relatedApp": {
+              "app": "26"
+            },
+            "relatedKeyField": "outsource_company_code",
+            "fieldMappings": [
+              {
+                "field": "outsource_company",
+                "relatedField": "outsource_company"
+              }
+            ],
+            "lookupPickerFields": [
+              "outsource_company_code",
+              "outsource_company"
+            ],
+            "sort": "レコード番号 desc"
+          }
+        },
+        "outsource_company": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "outsource_company",
+          "label": "外注先名"
+        },
+        "Notes_for_processing": {
+          "type": "MULTI_LINE_TEXT",
+          "code": "Notes_for_processing",
+          "label": "備考"
+        },
+        "processing_details_0": {
+          "type": "SUBTABLE",
+          "code": "processing_details_0",
+          "label": "加工詳細",
+          "fields": {
+            "processing_code": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "processing_code",
+              "label": "加工コード",
+              "lookup": {
+                "relatedApp": {
+                  "app": "23"
+                },
+                "relatedKeyField": "outsource_company_code",
+                "fieldMappings": [
+                  {
+                    "field": "processing_details",
+                    "relatedField": "processing_details"
+                  }
+                ],
+                "lookupPickerFields": [
+                  "outsource_company_code",
+                  "processing_details"
+                ],
+                "sort": "レコード番号 desc"
+              }
+            },
+            "processing_details": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "processing_details",
+              "label": "加工内容"
+            }
+          }
+        },
+        "ship_date": {
+          "type": "DATE",
+          "code": "ship_date",
+          "label": "出庫日",
+          "defaultNowValue": true
+        },
+        "return_date": {
+          "type": "DATE",
+          "code": "return_date",
+          "label": "入庫予定日"
+        }
+      }
+    },
+    "28": {
+      "name": "03_海外外注出庫",
+      "optional": true,
+      "properties": {
+        "overseas_details": {
+          "type": "SUBTABLE",
+          "code": "overseas_details",
+          "label": "内容",
+          "fields": {
+            "manage_no": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "manage_no",
+              "label": "管理番号"
+            },
+            "kimono_spec": {
+              "type": "DROP_DOWN",
+              "code": "kimono_spec",
+              "label": "着物仕様",
+              "options": {
+                "袷": {
+                  "label": "袷",
+                  "index": "0"
+                },
+                "単衣": {
+                  "label": "単衣",
+                  "index": "1"
+                },
+                "絽": {
+                  "label": "絽",
+                  "index": "2"
+                },
+                "袖無双": {
+                  "label": "袖無双",
+                  "index": "3"
+                },
+                "胴抜き": {
+                  "label": "胴抜き",
+                  "index": "4"
+                }
+              }
+            },
+            "customer_name": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "customer_name",
+              "label": "顧客名"
+            },
+            "kimono_type": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "kimono_type",
+              "label": "着物種類"
+            },
+            "deadline": {
+              "type": "DATE",
+              "code": "deadline",
+              "label": "納期"
+            },
+            "customer_code": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "customer_code",
+              "label": "顧客コード"
+            },
+            "client_name": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "client_name",
+              "label": "お客様名"
+            }
+          }
+        },
+        "overseas_manage_no": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "overseas_manage_no",
+          "label": "海外管理番号"
+        },
+        "overseas_status": {
+          "type": "DROP_DOWN",
+          "code": "overseas_status",
+          "label": "ステータス",
+          "options": {
+            "出庫中": {
+              "label": "出庫中",
+              "index": "0"
+            },
+            "全戻り": {
+              "label": "全戻り",
+              "index": "1"
+            }
+          }
+        },
+        "barcode_input": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "barcode_input",
+          "label": "バーコード入力"
+        },
+        "scheduled_arrival_date": {
+          "type": "DATE",
+          "code": "scheduled_arrival_date",
+          "label": "入庫予定日"
+        },
+        "overseas_in_date": {
+          "type": "DATE",
+          "code": "overseas_in_date",
+          "label": "入庫日"
+        },
+        "carton_no": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "carton_no",
+          "label": "カートン番号"
+        },
+        "ship_date": {
+          "type": "DATE",
+          "code": "ship_date",
+          "label": "出庫日",
+          "defaultNowValue": true
+        }
+      }
+    },
+    "30": {
+      "name": "06_仕上げ完了登録",
+      "optional": true,
+      "properties": {}
+    },
+    "34": {
+      "name": "07_社内入庫登録",
+      "optional": true,
+      "properties": {
+        "barcode_input": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "barcode_input",
+          "label": "バーコード入力",
+          "unique": true,
+          "maxLength": "64"
+        },
+        "location_status": {
+          "type": "DROP_DOWN",
+          "code": "location_status",
+          "label": "保管場所",
+          "required": true,
+          "options": {
+            "本社": {
+              "label": "本社",
+              "index": "0"
+            },
+            "工場": {
+              "label": "工場",
+              "index": "1"
+            },
+            "店舗": {
+              "label": "店舗",
+              "index": "2"
+            }
+          }
+        }
+      }
+    },
+    "35": {
+      "name": "10_請求書作成",
+      "optional": false,
+      "properties": {
+        "closing_date": {
+          "type": "DROP_DOWN",
+          "code": "closing_date",
+          "label": "締日",
+          "options": {
+            "１０日": {
+              "label": "１０日",
+              "index": "0"
+            },
+            "１５日": {
+              "label": "１５日",
+              "index": "1"
+            },
+            "２０日": {
+              "label": "２０日",
+              "index": "2"
+            },
+            "３０日": {
+              "label": "３０日",
+              "index": "3"
+            },
+            "月末": {
+              "label": "月末",
+              "index": "4"
+            },
+            "都度払い": {
+              "label": "都度払い",
+              "index": "5"
+            },
+            "10.20.月末": {
+              "label": "10.20.月末",
+              "index": "6"
+            }
+          }
+        },
+        "billing_to": {
+          "type": "DATE",
+          "code": "billing_to",
+          "label": "請求対象期間to",
+          "defaultNowValue": true
+        },
+        "discount_amount": {
+          "type": "NUMBER",
+          "code": "discount_amount",
+          "label": "値引累計",
+          "digit": true,
+          "minValue": "0",
+          "displayScale": "0",
+          "defaultValue": "0"
+        },
+        "invoice_amount": {
+          "type": "NUMBER",
+          "code": "invoice_amount",
+          "label": "当月税込売上"
+        },
+        "billing_from": {
+          "type": "DATE",
+          "code": "billing_from",
+          "label": "請求対象期間from",
+          "defaultNowValue": true
+        },
+        "invoice_date": {
+          "type": "DATE",
+          "code": "invoice_date",
+          "label": "請求日",
+          "defaultNowValue": true
+        },
+        "total": {
+          "type": "NUMBER",
+          "code": "total",
+          "label": "税込合計"
+        },
+        "balance": {
+          "type": "CALC",
+          "code": "balance",
+          "label": "請求後残高",
+          "expression": "invoice_amount+carry_over-payment_amount",
+          "format": "NUMBER"
+        },
+        "carry_over_0": {
+          "type": "NUMBER",
+          "code": "carry_over_0",
+          "label": "繰越額"
+        },
+        "customer_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "customer_code",
+          "label": "請求先コード",
+          "lookup": {
+            "relatedApp": {
+              "app": "8"
+            },
+            "relatedKeyField": "customer_code",
+            "fieldMappings": [
+              {
+                "field": "closing_date",
+                "relatedField": "closing_date"
+              },
+              {
+                "field": "customer_name",
+                "relatedField": "customer_name"
+              }
+            ],
+            "lookupPickerFields": [
+              "closing_date"
+            ],
+            "sort": "レコード番号 desc"
+          }
+        },
+        "item_count": {
+          "type": "NUMBER",
+          "code": "item_count",
+          "label": "点数"
+        },
+        "closing_ym": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "closing_ym",
+          "label": "請求締年月"
+        },
+        "invoice_no": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "invoice_no",
+          "label": "請求番号"
+        },
+        "payment_status": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "payment_status",
+          "label": "入金確認"
+        },
+        "due_date": {
+          "type": "DATE",
+          "code": "due_date",
+          "label": "支払期日"
+        },
+        "payment_amount": {
+          "type": "NUMBER",
+          "code": "payment_amount",
+          "label": "今回入金額"
+        },
+        "tax": {
+          "type": "NUMBER",
+          "code": "tax",
+          "label": "消費税"
+        },
+        "carry_over": {
+          "type": "NUMBER",
+          "code": "carry_over",
+          "label": "前回請求残高"
+        },
+        "invoice_detail": {
+          "type": "SUBTABLE",
+          "code": "invoice_detail",
+          "label": "請求明細",
+          "fields": {
+            "delivery_date": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "delivery_date",
+              "label": "納品日"
+            },
+            "amount": {
+              "type": "CALC",
+              "code": "amount",
+              "label": "金額",
+              "expression": "unit_price*qty",
+              "format": "NUMBER"
+            },
+            "slip_no": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "slip_no",
+              "label": "得意先伝票番号"
+            },
+            "qty": {
+              "type": "NUMBER",
+              "code": "qty",
+              "label": "数量",
+              "defaultValue": "1"
+            },
+            "in_charge": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "in_charge",
+              "label": "担当・係"
+            },
+            "manage_no": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "manage_no",
+              "label": "管理番号"
+            },
+            "kimono_spec": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "kimono_spec",
+              "label": "仕様"
+            },
+            "item_name": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "item_name",
+              "label": "加工内容"
+            },
+            "kimono_type": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "kimono_type",
+              "label": "着物種類"
+            },
+            "unit_price": {
+              "type": "NUMBER",
+              "code": "unit_price",
+              "label": "単価"
+            },
+            "client_name": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "client_name",
+              "label": "お客様名"
+            },
+            "delivery_no": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "delivery_no",
+              "label": "納品番号"
+            }
+          }
+        },
+        "invoice_kind": {
+          "type": "DROP_DOWN",
+          "code": "invoice_kind",
+          "label": "請求種別",
+          "options": {
+            "通常": {
+              "label": "通常",
+              "index": "0"
+            },
+            "開始残高移行": {
+              "label": "開始残高移行",
+              "index": "1"
+            }
+          },
+          "defaultValue": "通常"
+        },
+        "subtotal": {
+          "type": "NUMBER",
+          "code": "subtotal",
+          "label": "税抜合計"
+        },
+        "qty_total": {
+          "type": "NUMBER",
+          "code": "qty_total",
+          "label": "点数合計"
+        },
+        "customer_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "customer_name",
+          "label": "請求先名"
+        },
+        "remarks": {
+          "type": "MULTI_LINE_TEXT",
+          "code": "remarks",
+          "label": "備考"
+        },
+        "invoice_status": {
+          "type": "DROP_DOWN",
+          "code": "invoice_status",
+          "label": "請求状態",
+          "options": {
+            "未請求": {
+              "label": "未請求",
+              "index": "0"
+            },
+            "請求済": {
+              "label": "請求済",
+              "index": "1"
+            },
+            "取消": {
+              "label": "取消",
+              "index": "2"
+            }
+          }
+        }
+      }
+    },
+    "73": {
+      "name": "96_和裁士マスタ",
+      "optional": true,
+      "properties": {
+        "payment_closing_date": {
+          "type": "DROP_DOWN",
+          "code": "payment_closing_date",
+          "label": "支払締日",
+          "options": {
+            "月末締め": {
+              "label": "月末締め",
+              "index": "0"
+            },
+            "10日締め": {
+              "label": "10日締め",
+              "index": "1"
+            },
+            "20日締め": {
+              "label": "20日締め",
+              "index": "2"
+            },
+            "その他": {
+              "label": "その他",
+              "index": "3"
+            }
+          },
+          "defaultValue": "月末締め"
+        },
+        "bank_branch": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "bank_branch",
+          "label": "支店名"
+        },
+        "prefecture": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "prefecture",
+          "label": "都道府県"
+        },
+        "city": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "city",
+          "label": "市区町村"
+        },
+        "bank_account_holder": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "bank_account_holder",
+          "label": "口座名義"
+        },
+        "monthly_capacity": {
+          "type": "NUMBER",
+          "code": "monthly_capacity",
+          "label": "月間処理可能枚数",
+          "minValue": "0",
+          "displayScale": "0"
+        },
+        "building": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "building",
+          "label": "ビル名"
+        },
+        "trade_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "trade_name",
+          "label": "屋号"
+        },
+        "wasai_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "wasai_code",
+          "label": "和裁士コード",
+          "required": true,
+          "unique": true,
+          "maxLength": "64"
+        },
+        "payment_due_rule": {
+          "type": "DROP_DOWN",
+          "code": "payment_due_rule",
+          "label": "支払日",
+          "options": {
+            "翌月末払い": {
+              "label": "翌月末払い",
+              "index": "0"
+            },
+            "当月末払い": {
+              "label": "当月末払い",
+              "index": "1"
+            },
+            "翌月10日払い": {
+              "label": "翌月10日払い",
+              "index": "2"
+            },
+            "翌月15日払い": {
+              "label": "翌月15日払い",
+              "index": "3"
+            },
+            "その他": {
+              "label": "その他",
+              "index": "4"
+            }
+          },
+          "defaultValue": "翌月末払い"
+        },
+        "bank_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "bank_name",
+          "label": "振込先銀行名"
+        },
+        "tel": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "tel",
+          "label": "電話番号"
+        },
+        "bank_account_type": {
+          "type": "DROP_DOWN",
+          "code": "bank_account_type",
+          "label": "口座種別",
+          "options": {
+            "普通": {
+              "label": "普通",
+              "index": "0"
+            },
+            "当座": {
+              "label": "当座",
+              "index": "1"
+            }
+          }
+        },
+        "email": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "email",
+          "label": "メール"
+        },
+        "address": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "address",
+          "label": "番地以下"
+        },
+        "registration_statu": {
+          "type": "DROP_DOWN",
+          "code": "registration_statu",
+          "label": "登録状態",
+          "options": {
+            "有効": {
+              "label": "有効",
+              "index": "0"
+            },
+            "休止": {
+              "label": "休止",
+              "index": "1"
+            },
+            "退会": {
+              "label": "退会",
+              "index": "2"
+            }
+          },
+          "defaultValue": "有効"
+        },
+        "bank_account_no": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "bank_account_no",
+          "label": "口座番号"
+        },
+        "wasai_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "wasai_name",
+          "label": "氏名",
+          "required": true
+        },
+        "post_no": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "post_no",
+          "label": "郵便番号"
+        },
+        "remarks": {
+          "type": "MULTI_LINE_TEXT",
+          "code": "remarks",
+          "label": "備考"
+        }
+      }
+    },
+    "74": {
+      "name": "04_和裁士出庫",
+      "optional": true,
+      "properties": {
+        "wasai_outbound_lines": {
+          "type": "SUBTABLE",
+          "code": "wasai_outbound_lines",
+          "label": "出庫明細",
+          "fields": {
+            "error_message": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "error_message",
+              "label": "エラー内容"
+            },
+            "eligible_line_coun": {
+              "type": "NUMBER",
+              "code": "eligible_line_coun",
+              "label": "対象明細件数"
+            },
+            "rework_note": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "rework_note",
+              "label": "再加工理由"
+            },
+            "order_record_id": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "order_record_id",
+              "label": "受注レコードID"
+            },
+            "inbound_date": {
+              "type": "DATE",
+              "code": "inbound_date",
+              "label": "入庫日",
+              "defaultNowValue": true
+            },
+            "inspection_date": {
+              "type": "DATE",
+              "code": "inspection_date",
+              "label": "検品日"
+            },
+            "payment_amount": {
+              "type": "NUMBER",
+              "code": "payment_amount",
+              "label": "支払額"
+            },
+            "line_status": {
+              "type": "DROP_DOWN",
+              "code": "line_status",
+              "label": "行状態",
+              "required": true,
+              "options": {
+                "出庫中": {
+                  "label": "出庫中",
+                  "index": "0"
+                },
+                "入庫済": {
+                  "label": "入庫済",
+                  "index": "1"
+                },
+                "検品OK": {
+                  "label": "検品OK",
+                  "index": "2"
+                },
+                "再加工": {
+                  "label": "再加工",
+                  "index": "3"
+                },
+                "支払対象": {
+                  "label": "支払対象",
+                  "index": "4"
+                },
+                "計上済": {
+                  "label": "計上済",
+                  "index": "5"
+                },
+                "支払済": {
+                  "label": "支払済",
+                  "index": "6"
+                }
+              },
+              "defaultValue": "出庫中"
+            },
+            "inspection_result": {
+              "type": "DROP_DOWN",
+              "code": "inspection_result",
+              "label": "検品結果",
+              "options": {
+                "OK": {
+                  "label": "OK",
+                  "index": "0"
+                },
+                "再加工": {
+                  "label": "再加工",
+                  "index": "1"
+                },
+                "保留": {
+                  "label": "保留",
+                  "index": "2"
+                },
+                "検品NG": {
+                  "label": "検品NG",
+                  "index": "3"
+                }
+              }
+            },
+            "processing_summary": {
+              "type": "MULTI_LINE_TEXT",
+              "code": "processing_summary",
+              "label": "加工内容摘要"
+            },
+            "kimono_type_code": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "kimono_type_code",
+              "label": "着物種類コード"
+            },
+            "transaction_price": {
+              "type": "NUMBER",
+              "code": "transaction_price",
+              "label": "取引価格"
+            },
+            "adjustment_amount": {
+              "type": "NUMBER",
+              "code": "adjustment_amount",
+              "label": "調整額"
+            },
+            "manage_no": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "manage_no",
+              "label": "管理番号",
+              "required": true
+            },
+            "billing_status": {
+              "type": "DROP_DOWN",
+              "code": "billing_status",
+              "label": "計上状態",
+              "required": true,
+              "options": {
+                "未計上": {
+                  "label": "未計上",
+                  "index": "0"
+                },
+                "明細作成中": {
+                  "label": "明細作成中",
+                  "index": "1"
+                },
+                "計上済": {
+                  "label": "計上済",
+                  "index": "2"
+                },
+                "支払済": {
+                  "label": "支払済",
+                  "index": "3"
+                }
+              },
+              "defaultValue": "未計上"
+            },
+            "payment_rate": {
+              "type": "NUMBER",
+              "code": "payment_rate",
+              "label": "支払率"
+            },
+            "kimono_spec": {
+              "type": "DROP_DOWN",
+              "code": "kimono_spec",
+              "label": "着物仕様",
+              "options": {
+                "袷": {
+                  "label": "袷",
+                  "index": "0"
+                },
+                "単衣": {
+                  "label": "単衣",
+                  "index": "1"
+                },
+                "絽": {
+                  "label": "絽",
+                  "index": "2"
+                },
+                "紗": {
+                  "label": "紗",
+                  "index": "3"
+                },
+                "袖無双": {
+                  "label": "袖無双",
+                  "index": "4"
+                },
+                "胴抜き": {
+                  "label": "胴抜き",
+                  "index": "5"
+                }
+              }
+            },
+            "customer_name": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "customer_name",
+              "label": "顧客名"
+            },
+            "deadline": {
+              "type": "DATE",
+              "code": "deadline",
+              "label": "納期"
+            },
+            "customer_code": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "customer_code",
+              "label": "顧客コード"
+            },
+            "client_name": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "client_name",
+              "label": "お客様名"
+            },
+            "payment_statement_no": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "payment_statement_no",
+              "label": "支払明細番号"
+            },
+            "base_payment_amount": {
+              "type": "NUMBER",
+              "code": "base_payment_amount",
+              "label": "支払基準額"
+            }
+          }
+        },
+        "wasai_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "wasai_name",
+          "label": "和裁士氏名"
+        },
+        "日ship_date": {
+          "type": "DATE",
+          "code": "日ship_date",
+          "label": "出庫日",
+          "defaultNowValue": true
+        },
+        "barcode_input": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "barcode_input",
+          "label": "バーコード入力"
+        },
+        "trade_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "trade_name",
+          "label": "屋号"
+        },
+        "wasai_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "wasai_code",
+          "label": "和裁士コード",
+          "required": true,
+          "lookup": {
+            "relatedApp": {
+              "app": "73"
+            },
+            "relatedKeyField": "wasai_code",
+            "fieldMappings": [
+              {
+                "field": "wasai_name",
+                "relatedField": "wasai_name"
+              },
+              {
+                "field": "trade_name",
+                "relatedField": "trade_name"
+              }
+            ],
+            "lookupPickerFields": [],
+            "sort": "レコード番号 desc"
+          }
+        },
+        "wasai_payment_item_snapshots": {
+          "type": "SUBTABLE",
+          "code": "wasai_payment_item_snapshots",
+          "label": "支払対象加工",
+          "fields": {
+            "item_code": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "item_code",
+              "label": "商品コード",
+              "required": true
+            },
+            "transaction_price_0": {
+              "type": "NUMBER",
+              "code": "transaction_price_0",
+              "label": "取引価格",
+              "required": true
+            },
+            "order_detail_row_id": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "order_detail_row_id",
+              "label": "受注明細行ID",
+              "required": true
+            },
+            "item_name": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "item_name",
+              "label": "商品名",
+              "required": true
+            },
+            "line_base_payment_amount": {
+              "type": "NUMBER",
+              "code": "line_base_payment_amount",
+              "label": "行支払基準額",
+              "required": true
+            },
+            "manage_no_0": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "manage_no_0",
+              "label": "管理番号",
+              "required": true
+            },
+            "subcategory": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "subcategory",
+              "label": "中分類",
+              "required": true
+            },
+            "outbound_line_key": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "outbound_line_key",
+              "label": "出庫明細行キー"
+            },
+            "payment_rate_0": {
+              "type": "NUMBER",
+              "code": "payment_rate_0",
+              "label": "支払率",
+              "required": true
+            }
+          }
+        },
+        "outbound_status": {
+          "type": "DROP_DOWN",
+          "code": "outbound_status",
+          "label": "伝票状態",
+          "options": {
+            "下書き": {
+              "label": "下書き",
+              "index": "0"
+            },
+            "出庫確定": {
+              "label": "出庫確定",
+              "index": "1"
+            },
+            "取消": {
+              "label": "取消",
+              "index": "2"
+            }
+          },
+          "defaultValue": "下書き"
+        },
+        "outbound_no": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "outbound_no",
+          "label": "出庫番号"
+        },
+        "remarks": {
+          "type": "MULTI_LINE_TEXT",
+          "code": "remarks",
+          "label": "備考"
+        },
+        "return_date": {
+          "type": "DATE",
+          "code": "return_date",
+          "label": "入庫予定日"
+        }
+      }
+    },
+    "75": {
+      "name": "12_和裁士支払明細",
+      "optional": true,
+      "properties": {
+        "payment_status": {
+          "type": "DROP_DOWN",
+          "code": "payment_status",
+          "label": "支払状態",
+          "options": {
+            "作成中": {
+              "label": "作成中",
+              "index": "0"
+            },
+            "確定": {
+              "label": "確定",
+              "index": "1"
+            },
+            "支払済": {
+              "label": "支払済",
+              "index": "2"
+            },
+            "取消": {
+              "label": "取消",
+              "index": "3"
+            }
+          },
+          "defaultValue": "作成中"
+        },
+        "period_fro": {
+          "type": "DATE",
+          "code": "period_fro",
+          "label": "対象期間",
+          "required": true
+        },
+        "wasai_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "wasai_name",
+          "label": "和裁士名"
+        },
+        "payment_statement_lines": {
+          "type": "SUBTABLE",
+          "code": "payment_statement_lines",
+          "label": "支払明細行",
+          "fields": {
+            "inbound_date": {
+              "type": "DATE",
+              "code": "inbound_date",
+              "label": "入庫日"
+            },
+            "eligible_line_count": {
+              "type": "NUMBER",
+              "code": "eligible_line_count",
+              "label": "対象明細件数"
+            },
+            "outbound_line_id": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "outbound_line_id",
+              "label": "出庫明細行ID",
+              "required": true
+            },
+            "processing_summary": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "processing_summary",
+              "label": "加工内容摘要"
+            },
+            "outbound_record_id": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "outbound_record_id",
+              "label": "出庫レコードID",
+              "required": true
+            },
+            "transaction_price": {
+              "type": "NUMBER",
+              "code": "transaction_price",
+              "label": "取引価格"
+            },
+            "adjustment_amount": {
+              "type": "NUMBER",
+              "code": "adjustment_amount",
+              "label": "調整額"
+            },
+            "manage_no": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "manage_no",
+              "label": "管理番号",
+              "required": true
+            },
+            "payment_rate": {
+              "type": "NUMBER",
+              "code": "payment_rate",
+              "label": "支払率"
+            },
+            "line_payment_amount": {
+              "type": "NUMBER",
+              "code": "line_payment_amount",
+              "label": "支払額"
+            },
+            "customer_name": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "customer_name",
+              "label": "顧客名"
+            },
+            "kimono_type": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "kimono_type",
+              "label": "着物種類"
+            },
+            "client_name": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "client_name",
+              "label": "お客様名"
+            },
+            "base_payment_amount": {
+              "type": "NUMBER",
+              "code": "base_payment_amount",
+              "label": "支払基準額"
+            }
+          }
+        },
+        "payment_total": {
+          "type": "NUMBER",
+          "code": "payment_total",
+          "label": "支払合計"
+        },
+        "trade_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "trade_name",
+          "label": "屋号"
+        },
+        "wasai_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "wasai_code",
+          "label": "和裁士コード",
+          "required": true
+        },
+        "inbound_period_ym": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "inbound_period_ym",
+          "label": "入庫対象月"
+        },
+        "payment_due_date": {
+          "type": "DATE",
+          "code": "payment_due_date",
+          "label": "支払予定日"
+        },
+        "period_to": {
+          "type": "DATE",
+          "code": "period_to",
+          "label": "対象期間To",
+          "required": true
+        },
+        "confirmed_at": {
+          "type": "DATETIME",
+          "code": "confirmed_at",
+          "label": "確定日時"
+        },
+        "payment_statement_no": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "payment_statement_no",
+          "label": "支払明細番号",
+          "required": true,
+          "unique": true,
+          "maxLength": "64"
+        },
+        "payment_date": {
+          "type": "DATE",
+          "code": "payment_date",
+          "label": "支払日"
+        },
+        "remarks": {
+          "type": "MULTI_LINE_TEXT",
+          "code": "remarks",
+          "label": "備考"
+        }
+      }
+    },
+    "78": {
+      "name": "05_外注入庫",
+      "optional": true,
+      "properties": {
+        "inbound_status": {
+          "type": "DROP_DOWN",
+          "code": "inbound_status",
+          "label": "入庫状態",
+          "required": true,
+          "options": {
+            "下書き": {
+              "label": "下書き",
+              "index": "0"
+            },
+            "入庫確定": {
+              "label": "入庫確定",
+              "index": "1"
+            },
+            "取消": {
+              "label": "取消",
+              "index": "2"
+            }
+          },
+          "defaultValue": "下書き"
+        },
+        "line_count": {
+          "type": "NUMBER",
+          "code": "line_count",
+          "label": "読取件数"
+        },
+        "inbound_date": {
+          "type": "DATE",
+          "code": "inbound_date",
+          "label": "入庫日",
+          "required": true,
+          "defaultNowValue": true
+        },
+        "success_count": {
+          "type": "NUMBER",
+          "code": "success_count",
+          "label": "成功件数"
+        },
+        "inbound_remarks": {
+          "type": "MULTI_LINE_TEXT",
+          "code": "inbound_remarks",
+          "label": "備考"
+        },
+        "error_count": {
+          "type": "NUMBER",
+          "code": "error_count",
+          "label": "エラー件数"
+        },
+        "inbound_operator": {
+          "type": "USER_SELECT",
+          "code": "inbound_operator",
+          "label": "ユーザー選択",
+          "defaultValue": [
+            {
+              "code": "LOGINUSER()",
+              "type": "FUNCTION"
+            }
+          ]
+        },
+        "barcode_input": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "barcode_input",
+          "label": "バーコード入力"
+        },
+        "inbound_batch_no": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "inbound_batch_no",
+          "label": "入庫番号"
+        },
+        "inbound_lines": {
+          "type": "SUBTABLE",
+          "code": "inbound_lines",
+          "label": "サブテーブル",
+          "fields": {
+            "error_message": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "error_message",
+              "label": "エラー内容"
+            },
+            "applied_at": {
+              "type": "DATETIME",
+              "code": "applied_at",
+              "label": "入庫反映日時"
+            },
+            "source_outbound_record_id": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "source_outbound_record_id",
+              "label": "出庫元レコードID"
+            },
+            "source_outbound_line_id": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "source_outbound_line_id",
+              "label": "出庫元明細ID"
+            },
+            "order_record_id": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "order_record_id",
+              "label": "App16レコードID"
+            },
+            "scanned_at": {
+              "type": "DATETIME",
+              "code": "scanned_at",
+              "label": "読取日時"
+            },
+            "inbound_route": {
+              "type": "DROP_DOWN",
+              "code": "inbound_route",
+              "label": "入庫ルート",
+              "required": true,
+              "options": {
+                "国内外注": {
+                  "label": "国内外注",
+                  "index": "0"
+                },
+                "海外外注": {
+                  "label": "海外外注",
+                  "index": "1"
+                },
+                "和裁士": {
+                  "label": "和裁士",
+                  "index": "2"
+                }
+              }
+            },
+            "destination_name": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "destination_name",
+              "label": "出庫先名"
+            },
+            "outbound_date": {
+              "type": "DATE",
+              "code": "outbound_date",
+              "label": "出庫日"
+            },
+            "processing_summary": {
+              "type": "MULTI_LINE_TEXT",
+              "code": "processing_summary",
+              "label": "加工内容"
+            },
+            "destination_code": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "destination_code",
+              "label": "出庫先コード"
+            },
+            "source_outbound_app": {
+              "type": "DROP_DOWN",
+              "code": "source_outbound_app",
+              "label": "出庫元アプリ",
+              "options": {
+                "外注出庫": {
+                  "label": "外注出庫",
+                  "index": "0"
+                },
+                "海外外注出庫": {
+                  "label": "海外外注出庫",
+                  "index": "1"
+                },
+                "和裁士出庫": {
+                  "label": "和裁士出庫",
+                  "index": "2"
+                }
+              }
+            },
+            "manage_no": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "manage_no",
+              "label": "管理番号",
+              "required": true
+            },
+            "kimono_spec": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "kimono_spec",
+              "label": "着物仕様"
+            },
+            "customer_name": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "customer_name",
+              "label": "顧客名"
+            },
+            "scheduled_inbound_date": {
+              "type": "DATE",
+              "code": "scheduled_inbound_date",
+              "label": "入庫予定日"
+            },
+            "kimono_type": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "kimono_type",
+              "label": "着物種類"
+            },
+            "customer_code": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "customer_code",
+              "label": "顧客コード"
+            },
+            "client_name": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "client_name",
+              "label": "お客様名"
+            },
+            "line_result": {
+              "type": "DROP_DOWN",
+              "code": "line_result",
+              "label": "処理結果",
+              "required": true,
+              "options": {
+                "待機": {
+                  "label": "待機",
+                  "index": "0"
+                },
+                "確定成功": {
+                  "label": "確定成功",
+                  "index": "1"
+                },
+                "エラー": {
+                  "label": "エラー",
+                  "index": "2"
+                }
+              },
+              "defaultValue": "待機"
+            }
+          }
+        },
+        "confirmed_at": {
+          "type": "DATETIME",
+          "code": "confirmed_at",
+          "label": "確定日時"
+        }
+      }
+    },
+    "82": {
+      "name": "14_業務ダッシュボード",
+      "optional": true,
+      "properties": {}
+    },
+    "84": {
+      "name": "08_社内作業登録",
+      "optional": true,
+      "properties": {}
+    },
+    "86": {
+      "name": "工場作業状況ポータル",
+      "optional": true,
+      "properties": {}
+    },
+    "87": {
+      "name": "店舗ポータル",
+      "optional": false,
+      "properties": {}
+    },
+    "88": {
+      "name": "受注検索",
+      "optional": true,
+      "properties": {}
+    },
+    "90": {
+      "name": "工場ポータル",
+      "optional": true,
+      "properties": {}
+    },
+    "91": {
+      "name": "AYANASU 業務メニュー",
+      "optional": true,
+      "properties": {
+        "文字列__1行_": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "文字列__1行_",
+          "label": "文字列 (1行)"
+        }
+      }
+    },
+    "92": {
+      "name": "店舗納期カレンダー",
+      "optional": false,
+      "properties": {}
+    },
+    "95": {
+      "name": "個人顧客ID採番",
+      "optional": true,
+      "properties": {
+        "next_seq": {
+          "type": "NUMBER",
+          "code": "next_seq",
+          "label": "次番号",
+          "required": true,
+          "minValue": "1",
+          "defaultValue": "1"
+        },
+        "counter_key": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "counter_key",
+          "label": "採番キー",
+          "required": true,
+          "unique": true,
+          "minLength": "1",
+          "maxLength": "64"
+        },
+        "remarks": {
+          "type": "MULTI_LINE_TEXT",
+          "code": "remarks",
+          "label": "備考"
+        }
+      }
+    },
+    "96": {
+      "name": "個人顧客マスタ",
+      "optional": false,
+      "properties": {
+        "birthday": {
+          "type": "DATE",
+          "code": "birthday",
+          "label": "生年月日"
+        },
+        "member_type": {
+          "type": "DROP_DOWN",
+          "code": "member_type",
+          "label": "会員区分",
+          "options": {
+            "一般": {
+              "label": "一般",
+              "index": "0"
+            },
+            "店舗会員": {
+              "label": "店舗会員",
+              "index": "1"
+            },
+            "優待": {
+              "label": "優待",
+              "index": "2"
+            },
+            "その他": {
+              "label": "その他",
+              "index": "3"
+            }
+          },
+          "defaultValue": "一般"
+        },
+        "gender": {
+          "type": "DROP_DOWN",
+          "code": "gender",
+          "label": "性別",
+          "options": {
+            "未設定": {
+              "label": "未設定",
+              "index": "0"
+            },
+            "女性": {
+              "label": "女性",
+              "index": "1"
+            },
+            "男性": {
+              "label": "男性",
+              "index": "2"
+            },
+            "その他": {
+              "label": "その他",
+              "index": "3"
+            },
+            "回答しない": {
+              "label": "回答しない",
+              "index": "4"
+            }
+          },
+          "defaultValue": "未設定"
+        },
+        "prefecture": {
+          "type": "DROP_DOWN",
+          "code": "prefecture",
+          "label": "都道府県",
+          "options": {
+            "北海道": {
+              "label": "北海道",
+              "index": "0"
+            },
+            "青森県": {
+              "label": "青森県",
+              "index": "1"
+            },
+            "岩手県": {
+              "label": "岩手県",
+              "index": "2"
+            },
+            "宮城県": {
+              "label": "宮城県",
+              "index": "3"
+            },
+            "秋田県": {
+              "label": "秋田県",
+              "index": "4"
+            },
+            "山形県": {
+              "label": "山形県",
+              "index": "5"
+            },
+            "福島県": {
+              "label": "福島県",
+              "index": "6"
+            },
+            "茨城県": {
+              "label": "茨城県",
+              "index": "7"
+            },
+            "栃木県": {
+              "label": "栃木県",
+              "index": "8"
+            },
+            "群馬県": {
+              "label": "群馬県",
+              "index": "9"
+            },
+            "埼玉県": {
+              "label": "埼玉県",
+              "index": "10"
+            },
+            "千葉県": {
+              "label": "千葉県",
+              "index": "11"
+            },
+            "東京都": {
+              "label": "東京都",
+              "index": "12"
+            },
+            "神奈川県": {
+              "label": "神奈川県",
+              "index": "13"
+            },
+            "新潟県": {
+              "label": "新潟県",
+              "index": "14"
+            },
+            "富山県": {
+              "label": "富山県",
+              "index": "15"
+            },
+            "石川県": {
+              "label": "石川県",
+              "index": "16"
+            },
+            "福井県": {
+              "label": "福井県",
+              "index": "17"
+            },
+            "山梨県": {
+              "label": "山梨県",
+              "index": "18"
+            },
+            "長野県": {
+              "label": "長野県",
+              "index": "19"
+            },
+            "岐阜県": {
+              "label": "岐阜県",
+              "index": "20"
+            },
+            "静岡県": {
+              "label": "静岡県",
+              "index": "21"
+            },
+            "愛知県": {
+              "label": "愛知県",
+              "index": "22"
+            },
+            "三重県": {
+              "label": "三重県",
+              "index": "23"
+            },
+            "滋賀県": {
+              "label": "滋賀県",
+              "index": "24"
+            },
+            "京都府": {
+              "label": "京都府",
+              "index": "25"
+            },
+            "大阪府": {
+              "label": "大阪府",
+              "index": "26"
+            },
+            "兵庫県": {
+              "label": "兵庫県",
+              "index": "27"
+            },
+            "奈良県": {
+              "label": "奈良県",
+              "index": "28"
+            },
+            "和歌山県": {
+              "label": "和歌山県",
+              "index": "29"
+            },
+            "鳥取県": {
+              "label": "鳥取県",
+              "index": "30"
+            },
+            "島根県": {
+              "label": "島根県",
+              "index": "31"
+            },
+            "岡山県": {
+              "label": "岡山県",
+              "index": "32"
+            },
+            "広島県": {
+              "label": "広島県",
+              "index": "33"
+            },
+            "山口県": {
+              "label": "山口県",
+              "index": "34"
+            },
+            "徳島県": {
+              "label": "徳島県",
+              "index": "35"
+            },
+            "香川県": {
+              "label": "香川県",
+              "index": "36"
+            },
+            "愛媛県": {
+              "label": "愛媛県",
+              "index": "37"
+            },
+            "高知県": {
+              "label": "高知県",
+              "index": "38"
+            },
+            "福岡県": {
+              "label": "福岡県",
+              "index": "39"
+            },
+            "佐賀県": {
+              "label": "佐賀県",
+              "index": "40"
+            },
+            "長崎県": {
+              "label": "長崎県",
+              "index": "41"
+            },
+            "熊本県": {
+              "label": "熊本県",
+              "index": "42"
+            },
+            "大分県": {
+              "label": "大分県",
+              "index": "43"
+            },
+            "宮崎県": {
+              "label": "宮崎県",
+              "index": "44"
+            },
+            "鹿児島県": {
+              "label": "鹿児島県",
+              "index": "45"
+            },
+            "沖縄県": {
+              "label": "沖縄県",
+              "index": "46"
+            }
+          }
+        },
+        "city": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "city",
+          "label": "市区町村",
+          "maxLength": "100"
+        },
+        "member_no": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "member_no",
+          "label": "会員番号",
+          "maxLength": "64"
+        },
+        "first_order_date": {
+          "type": "DATE",
+          "code": "first_order_date",
+          "label": "初回利用日"
+        },
+        "member_expiry_date": {
+          "type": "DATE",
+          "code": "member_expiry_date",
+          "label": "有効期限"
+        },
+        "customer_note": {
+          "type": "MULTI_LINE_TEXT",
+          "code": "customer_note",
+          "label": "顧客メモ"
+        },
+        "dm_permission": {
+          "type": "DROP_DOWN",
+          "code": "dm_permission",
+          "label": "DM郵送可否",
+          "options": {
+            "未設定": {
+              "label": "未設定",
+              "index": "0"
+            },
+            "可": {
+              "label": "可",
+              "index": "1"
+            },
+            "不可": {
+              "label": "不可",
+              "index": "2"
+            }
+          },
+          "defaultValue": "未設定"
+        },
+        "line_permission": {
+          "type": "DROP_DOWN",
+          "code": "line_permission",
+          "label": "LINE配信同意",
+          "options": {
+            "未設定": {
+              "label": "未設定",
+              "index": "0"
+            },
+            "同意": {
+              "label": "同意",
+              "index": "1"
+            },
+            "不同意": {
+              "label": "不同意",
+              "index": "2"
+            }
+          },
+          "defaultValue": "未設定"
+        },
+        "mobile_phone": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "mobile_phone",
+          "label": "携帯電話",
+          "maxLength": "32"
+        },
+        "member_status": {
+          "type": "DROP_DOWN",
+          "code": "member_status",
+          "label": "会員状態",
+          "options": {
+            "非会員": {
+              "label": "非会員",
+              "index": "0"
+            },
+            "会員": {
+              "label": "会員",
+              "index": "1"
+            },
+            "退会": {
+              "label": "退会",
+              "index": "2"
+            },
+            "停止": {
+              "label": "停止",
+              "index": "3"
+            }
+          },
+          "defaultValue": "非会員"
+        },
+        "measure_history": {
+          "type": "SUBTABLE",
+          "code": "measure_history",
+          "label": "寸法履歴",
+          "fields": {
+            "yuki_cm": {
+              "type": "NUMBER",
+              "code": "yuki_cm",
+              "label": "裄",
+              "displayScale": "1"
+            },
+            "bust_cm": {
+              "type": "NUMBER",
+              "code": "bust_cm",
+              "label": "胸囲(cm)",
+              "displayScale": "1"
+            },
+            "measured_at": {
+              "type": "DATE",
+              "code": "measured_at",
+              "label": "採寸日"
+            },
+            "kurikosi": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "kurikosi",
+              "label": "繰越"
+            },
+            "tukekomi": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "tukekomi",
+              "label": "付込"
+            },
+            "garment_type": {
+              "type": "DROP_DOWN",
+              "code": "garment_type",
+              "label": "対象",
+              "options": {
+                "身体": {
+                  "label": "身体",
+                  "index": "0"
+                },
+                "長着": {
+                  "label": "長着",
+                  "index": "1"
+                },
+                "長襦袢": {
+                  "label": "長襦袢",
+                  "index": "2"
+                },
+                "羽織": {
+                  "label": "羽織",
+                  "index": "3"
+                },
+                "コート": {
+                  "label": "コート",
+                  "index": "4"
+                },
+                "袴": {
+                  "label": "袴",
+                  "index": "5"
+                },
+                "その他": {
+                  "label": "その他",
+                  "index": "6"
+                }
+              }
+            },
+            "height_cm": {
+              "type": "NUMBER",
+              "code": "height_cm",
+              "label": "身長(cm)",
+              "displayScale": "1"
+            },
+            "ushirohaba_cm": {
+              "type": "NUMBER",
+              "code": "ushirohaba_cm",
+              "label": "後幅",
+              "displayScale": "1"
+            },
+            "hip_cm": {
+              "type": "NUMBER",
+              "code": "hip_cm",
+              "label": "ヒップ(cm)",
+              "displayScale": "1"
+            },
+            "maehaba_cm": {
+              "type": "NUMBER",
+              "code": "maehaba_cm",
+              "label": "前幅",
+              "displayScale": "1"
+            },
+            "sode_cm": {
+              "type": "NUMBER",
+              "code": "sode_cm",
+              "label": "袖丈",
+              "displayScale": "1"
+            },
+            "mitake_cm": {
+              "type": "NUMBER",
+              "code": "mitake_cm",
+              "label": "身丈",
+              "displayScale": "1"
+            },
+            "measure_kind": {
+              "type": "DROP_DOWN",
+              "code": "measure_kind",
+              "label": "寸法区分",
+              "options": {
+                "身体寸法": {
+                  "label": "身体寸法",
+                  "index": "0"
+                },
+                "仕上がり寸法": {
+                  "label": "仕上がり寸法",
+                  "index": "1"
+                }
+              }
+            },
+            "measure_label": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "measure_label",
+              "label": "寸法名称",
+              "maxLength": "100"
+            },
+            "katahaba_cm": {
+              "type": "NUMBER",
+              "code": "katahaba_cm",
+              "label": "肩幅",
+              "displayScale": "1"
+            },
+            "sodehaba_cm": {
+              "type": "NUMBER",
+              "code": "sodehaba_cm",
+              "label": "袖幅",
+              "displayScale": "1"
+            },
+            "measure_note": {
+              "type": "MULTI_LINE_TEXT",
+              "code": "measure_note",
+              "label": "備考"
+            },
+            "waist_cm": {
+              "type": "NUMBER",
+              "code": "waist_cm",
+              "label": "ウエスト(cm)",
+              "displayScale": "1"
+            },
+            "suso_cm": {
+              "type": "NUMBER",
+              "code": "suso_cm",
+              "label": "褄下",
+              "displayScale": "1"
+            },
+            "manage_no": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "manage_no",
+              "label": "関連管理番号",
+              "maxLength": "64"
+            },
+            "is_current": {
+              "type": "CHECK_BOX",
+              "code": "is_current",
+              "label": "現行",
+              "align": "HORIZONTAL",
+              "options": {
+                "現行": {
+                  "label": "現行",
+                  "index": "0"
+                }
+              }
+            },
+            "eri_cm": {
+              "type": "NUMBER",
+              "code": "eri_cm",
+              "label": "衽巾",
+              "displayScale": "1"
+            },
+            "sodetuke": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "sodetuke",
+              "label": "袖付"
+            }
+          }
+        },
+        "email": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "email",
+          "label": "メールアドレス",
+          "maxLength": "200"
+        },
+        "dormant_status": {
+          "type": "DROP_DOWN",
+          "code": "dormant_status",
+          "label": "休眠区分",
+          "options": {
+            "通常": {
+              "label": "通常",
+              "index": "0"
+            },
+            "休眠候補": {
+              "label": "休眠候補",
+              "index": "1"
+            },
+            "休眠": {
+              "label": "休眠",
+              "index": "2"
+            }
+          },
+          "defaultValue": "通常"
+        },
+        "building_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "building_name",
+          "label": "建物名",
+          "maxLength": "200"
+        },
+        "registration_source": {
+          "type": "DROP_DOWN",
+          "code": "registration_source",
+          "label": "初回登録経路",
+          "options": {
+            "店舗": {
+              "label": "店舗",
+              "index": "0"
+            },
+            "WEB": {
+              "label": "WEB",
+              "index": "1"
+            },
+            "移行": {
+              "label": "移行",
+              "index": "2"
+            },
+            "その他": {
+              "label": "その他",
+              "index": "3"
+            }
+          },
+          "defaultValue": "店舗"
+        },
+        "address_line": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "address_line",
+          "label": "番地以下",
+          "maxLength": "200"
+        },
+        "web_verified": {
+          "type": "DROP_DOWN",
+          "code": "web_verified",
+          "label": "WEB本人確認状態",
+          "options": {
+            "未連携": {
+              "label": "未連携",
+              "index": "0"
+            },
+            "本人確認済": {
+              "label": "本人確認済",
+              "index": "1"
+            },
+            "停止": {
+              "label": "停止",
+              "index": "2"
+            }
+          },
+          "defaultValue": "未連携"
+        },
+        "member_start_date": {
+          "type": "DATE",
+          "code": "member_start_date",
+          "label": "入会日"
+        },
+        "order_count": {
+          "type": "NUMBER",
+          "code": "order_count",
+          "label": "利用回数(App16未連携)"
+        },
+        "email_permission": {
+          "type": "DROP_DOWN",
+          "code": "email_permission",
+          "label": "メール配信同意",
+          "options": {
+            "未設定": {
+              "label": "未設定",
+              "index": "0"
+            },
+            "同意": {
+              "label": "同意",
+              "index": "1"
+            },
+            "不同意": {
+              "label": "不同意",
+              "index": "2"
+            }
+          }
+        },
+        "last_order_date": {
+          "type": "DATE",
+          "code": "last_order_date",
+          "label": "最終利用日"
+        },
+        "web_account_id": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "web_account_id",
+          "label": "WEBアカウントID",
+          "maxLength": "128"
+        },
+        "line_account_id": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "line_account_id",
+          "label": "LINE連携ID",
+          "maxLength": "128"
+        },
+        "personal_customer_id": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "personal_customer_id",
+          "label": "個人顧客ID",
+          "unique": true,
+          "minLength": "1",
+          "maxLength": "16"
+        },
+        "phone": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "phone",
+          "label": "電話番号",
+          "maxLength": "32"
+        },
+        "lifetime_amount": {
+          "type": "NUMBER",
+          "code": "lifetime_amount",
+          "label": "累計利用金額(App16未連携)",
+          "digit": true
+        },
+        "customer_name": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "customer_name",
+          "label": "氏名",
+          "required": true,
+          "maxLength": "100"
+        },
+        "customer_kana": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "customer_kana",
+          "label": "ふりがな",
+          "maxLength": "100"
+        },
+        "postal_code": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "postal_code",
+          "label": "郵便番号",
+          "maxLength": "16"
+        }
+      }
+    },
+    "97": {
+      "name": "店舗入金管理",
+      "optional": false,
+      "properties": {
+        "record_kind": {
+          "type": "DROP_DOWN",
+          "code": "record_kind",
+          "label": "レコード種別",
+          "required": true,
+          "options": {
+            "入金": {
+              "label": "入金",
+              "index": "0"
+            },
+            "返金": {
+              "label": "返金",
+              "index": "1"
+            }
+          },
+          "defaultValue": "入金"
+        },
+        "notes": {
+          "type": "MULTI_LINE_TEXT",
+          "code": "notes",
+          "label": "メモ"
+        },
+        "cancel_datetime": {
+          "type": "DATETIME",
+          "code": "cancel_datetime",
+          "label": "取消日時"
+        },
+        "client_name_snapshot": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "client_name_snapshot",
+          "label": "お客様名（当時）",
+          "maxLength": "100"
+        },
+        "pos_transaction_id": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "pos_transaction_id",
+          "label": "スマレジ取引番号",
+          "maxLength": "64"
+        },
+        "store_payment_lines": {
+          "type": "SUBTABLE",
+          "code": "store_payment_lines",
+          "label": "入金充当明細",
+          "fields": {
+            "balance_after_line": {
+              "type": "NUMBER",
+              "code": "balance_after_line",
+              "label": "充当後残額",
+              "digit": true
+            },
+            "line_note": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "line_note",
+              "label": "行メモ",
+              "maxLength": "200"
+            },
+            "order_record_id": {
+              "type": "NUMBER",
+              "code": "order_record_id",
+              "label": "App16レコードID",
+              "required": true,
+              "minValue": "1"
+            },
+            "personal_customer_id_line": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "personal_customer_id_line",
+              "label": "個人顧客ID（行）",
+              "required": true,
+              "minLength": "1",
+              "maxLength": "16"
+            },
+            "manage_no": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "manage_no",
+              "label": "管理番号",
+              "required": true,
+              "maxLength": "32"
+            },
+            "allocated_amount": {
+              "type": "NUMBER",
+              "code": "allocated_amount",
+              "label": "今回充当額",
+              "required": true,
+              "digit": true
+            },
+            "previously_paid_amount": {
+              "type": "NUMBER",
+              "code": "previously_paid_amount",
+              "label": "充当前累計入金",
+              "required": true,
+              "digit": true
+            },
+            "billed_ex_tax": {
+              "type": "NUMBER",
+              "code": "billed_ex_tax",
+              "label": "請求税抜（スナップショット）",
+              "digit": true
+            },
+            "kimono_type_snapshot": {
+              "type": "SINGLE_LINE_TEXT",
+              "code": "kimono_type_snapshot",
+              "label": "着物種類（当時）",
+              "maxLength": "100"
+            },
+            "billed_amount": {
+              "type": "NUMBER",
+              "code": "billed_amount",
+              "label": "請求税込（スナップショット）",
+              "required": true,
+              "digit": true
+            }
+          }
+        },
+        "payment_staff": {
+          "type": "USER_SELECT",
+          "code": "payment_staff",
+          "label": "担当者",
+          "required": true
+        },
+        "payment_date": {
+          "type": "DATE",
+          "code": "payment_date",
+          "label": "入金日",
+          "required": true
+        },
+        "payment_method": {
+          "type": "DROP_DOWN",
+          "code": "payment_method",
+          "label": "入金方法",
+          "required": true,
+          "options": {
+            "現金": {
+              "label": "現金",
+              "index": "0"
+            },
+            "クレジットカード": {
+              "label": "クレジットカード",
+              "index": "1"
+            },
+            "その他": {
+              "label": "その他",
+              "index": "2"
+            }
+          },
+          "defaultValue": "現金"
+        },
+        "transaction_id": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "transaction_id",
+          "label": "処理ID",
+          "required": true,
+          "unique": true,
+          "minLength": "1",
+          "maxLength": "64"
+        },
+        "payment_status": {
+          "type": "DROP_DOWN",
+          "code": "payment_status",
+          "label": "入金処理状態",
+          "required": true,
+          "options": {
+            "有効": {
+              "label": "有効",
+              "index": "0"
+            },
+            "取消": {
+              "label": "取消",
+              "index": "1"
+            },
+            "返金済": {
+              "label": "返金済",
+              "index": "2"
+            }
+          },
+          "defaultValue": "有効"
+        },
+        "payment_timing": {
+          "type": "DROP_DOWN",
+          "code": "payment_timing",
+          "label": "入金タイミング",
+          "options": {
+            "受付時": {
+              "label": "受付時",
+              "index": "0"
+            },
+            "引き取り時": {
+              "label": "引き取り時",
+              "index": "1"
+            },
+            "その他": {
+              "label": "その他",
+              "index": "2"
+            }
+          }
+        },
+        "payment_amount": {
+          "type": "NUMBER",
+          "code": "payment_amount",
+          "label": "入金額",
+          "required": true,
+          "digit": true
+        },
+        "related_refund_of": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "related_refund_of",
+          "label": "返金元入金番号",
+          "maxLength": "32"
+        },
+        "personal_customer_id": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "personal_customer_id",
+          "label": "個人顧客ID",
+          "required": true,
+          "minLength": "1",
+          "maxLength": "16"
+        },
+        "cancel_reason": {
+          "type": "MULTI_LINE_TEXT",
+          "code": "cancel_reason",
+          "label": "取消・返金理由"
+        },
+        "store_payment_no": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "store_payment_no",
+          "label": "入金番号",
+          "unique": true,
+          "maxLength": "32"
+        },
+        "payment_channel": {
+          "type": "DROP_DOWN",
+          "code": "payment_channel",
+          "label": "入金チャネル",
+          "options": {
+            "店舗": {
+              "label": "店舗",
+              "index": "0"
+            },
+            "WEB": {
+              "label": "WEB",
+              "index": "1"
+            },
+            "移行": {
+              "label": "移行",
+              "index": "2"
+            }
+          },
+          "defaultValue": "店舗"
+        },
+        "unpaid_handover_approved": {
+          "type": "CHECK_BOX",
+          "code": "unpaid_handover_approved",
+          "label": "未収入金引き渡し承認",
+          "align": "HORIZONTAL",
+          "options": {
+            "承認済": {
+              "label": "承認済",
+              "index": "0"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -384,3 +384,13 @@ test('管理者による終了が途中で失敗しても、履歴を重複さ�
   assert.equal(x.history().filter((h) => v(h, 'st_action') === '価格更新の管理者確認').length, 1);
   assert.equal(x.mock.find('order', 1).detail_table.value[0].value.unit_price.value, '');
 });
+
+test('復旧時に取消済み請求書があり法人入金の確認先が未設定なら管理者確認待ちにする', async () => {
+  const x = await interrupted(true);
+  x.mock.seed('invoice', Object.assign(doc('invoice_detail', 'T-O001'), { invoice_no: 'T-I9', invoice_status: '取消' }));
+  x.config.APPS.corporatePayment = null;
+  const svc = x.make();
+  await assert.rejects(svc.recoverEstimate(v(est(x), 'st_estimate_key')), /法人入金を確認するアプリID/);
+  assert.ok(review(x).required);
+  assert.equal(v(est(x), 'st_status'), '作成中');
+});

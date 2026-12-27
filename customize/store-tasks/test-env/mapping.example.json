@@ -1,0 +1,142 @@
+{
+  "formatVersion": 1,
+  "kind": "ayanas-store-tasks-test-env",
+  "example": true,
+  "environmentId": null,
+  "host": "example-dev.cybozu.com",
+  "space": {
+    "id": "1",
+    "thread": "1"
+  },
+  "withoutApp21": false,
+  "apps": {
+    "8": {
+      "source": "App8",
+      "appId": "1001",
+      "name": "検証_App8_90_顧客マスタ [00000000]",
+      "status": "verified",
+      "published": true,
+      "marked": true
+    },
+    "11": {
+      "source": "App11",
+      "appId": "1002",
+      "name": "検証_App11_93_着物種類マスタ [00000000]",
+      "status": "verified",
+      "published": true,
+      "marked": true
+    },
+    "13": {
+      "source": "App13",
+      "appId": "1003",
+      "name": "検証_App13_92_商品マスタ [00000000]",
+      "status": "verified",
+      "published": true,
+      "marked": true
+    },
+    "14": {
+      "source": "App14",
+      "appId": "1011",
+      "name": "検証_App14_91_価格マスタ [00000000]",
+      "status": "verified",
+      "published": true,
+      "marked": true
+    },
+    "16": {
+      "source": "App16",
+      "appId": "1012",
+      "name": "検証_App16_01_受注明細管理 [00000000]",
+      "status": "verified",
+      "published": true,
+      "marked": true
+    },
+    "19": {
+      "source": "App19",
+      "appId": "1013",
+      "name": "検証_App19_09_納品書作成 [00000000]",
+      "status": "verified",
+      "published": true,
+      "marked": true
+    },
+    "21": {
+      "source": "App21",
+      "appId": "1016",
+      "name": "検証_App21_11_入金管理 [00000000]",
+      "status": "verified",
+      "published": true,
+      "marked": true
+    },
+    "35": {
+      "source": "App35",
+      "appId": "1014",
+      "name": "検証_App35_10_請求書作成 [00000000]",
+      "status": "verified",
+      "published": true,
+      "marked": true
+    },
+    "87": {
+      "source": "App87",
+      "appId": "1005",
+      "name": "検証_App87_店舗ポータル [00000000]",
+      "status": "verified",
+      "published": true,
+      "marked": true
+    },
+    "92": {
+      "source": "App92",
+      "appId": "1006",
+      "name": "検証_App92_店舗納期カレンダー [00000000]",
+      "status": "verified",
+      "published": true,
+      "marked": true
+    },
+    "96": {
+      "source": "App96",
+      "appId": "1004",
+      "name": "検証_App96_個人顧客マスタ [00000000]",
+      "status": "verified",
+      "published": true,
+      "marked": true
+    },
+    "97": {
+      "source": "App97",
+      "appId": "1015",
+      "name": "検証_App97_店舗入金管理 [00000000]",
+      "status": "verified",
+      "published": true,
+      "marked": true
+    },
+    "tasks": {
+      "source": "専用:tasks",
+      "appId": "1007",
+      "name": "検証_tasks_A550 店舗対応タスク [00000000]",
+      "status": "verified",
+      "published": true,
+      "marked": true
+    },
+    "history": {
+      "source": "専用:history",
+      "appId": "1008",
+      "name": "検証_history_A550 店舗連絡履歴 [00000000]",
+      "status": "verified",
+      "published": true,
+      "marked": true
+    },
+    "estimates": {
+      "source": "専用:estimates",
+      "appId": "1009",
+      "name": "検証_estimates_A550 店舗見積り [00000000]",
+      "status": "verified",
+      "published": true,
+      "marked": true
+    },
+    "settings": {
+      "source": "専用:settings",
+      "appId": "1010",
+      "name": "検証_settings_A550 店舗対応設定 [00000000]",
+      "status": "verified",
+      "published": true,
+      "marked": true
+    }
+  }
+}

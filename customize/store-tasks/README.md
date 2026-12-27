@@ -17,6 +17,14 @@ Chromeを `--remote-debugging-port=9222` で起動している場合、別のタ
 node tests/store-tasks/browser_test.mjs
 node tests/store-tasks/browser_estimates_test.mjs
 node tests/store-tasks/browser_performance_test.mjs
+node tests/store-tasks/browser_stage3_test.mjs
+node tests/store-tasks/browser_measure_test.mjs
+```
+
+価格入力から見積り確定までのローカル測定：
+
+```sh
+node tests/store-tasks/measure_price.js --out /tmp/price-measurement.json
 ```
 
 見積りと価格入力は、非本番用の設定でのみ有効です。価格更新の本番有効化には別途承認が必要です。
@@ -36,3 +44,13 @@ node tests/store-tasks/browser_performance_test.mjs
 6. 管理者がApp87で初期移行を事前確認し、実行します。
 
 `baseline/` は2026-12-27に取得した本番のApp87・App92のコピーで、ローカル検証に使います。再配布・再反映する必要はありません。`deferred/` は保留機能であり、読み込み対象に含めません。
+
+## 初期移行と価格更新の復旧
+
+初期移行時に存在する商品の見積りと価格確認は、「初期移行・要確認」に登録します。「過去の対応を確認」で、受注の備考、関連伝票、入金、対応履歴、受注コメントを確認し、導入前の対応状況を登録します。確認前の商品は自動確定しません。
+
+価格更新の復旧時は、最新の単価、関連伝票、入金状況（App21の法人入金を含む）を再確認します。安全性を確認できない場合は管理者の確認待ちにし、自動復旧を止めます。管理者は最新情報を確認して再復旧するか、受注を変更せずに保存未完了を終了できます。
+
+## 再利用できる検証環境
+
+REST APIによる検証アプリの構築、アプリID対応表、架空の試験データ、検証手順は `test-env/README.md` を参照してください。

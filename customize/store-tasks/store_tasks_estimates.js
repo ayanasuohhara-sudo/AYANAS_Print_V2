@@ -819,8 +819,8 @@
     }
 
     // App21の法人入金は請求書に紐づく。取消済み請求書への入金も復旧時に確認する。
-    async function corporatePayments(order) {
-      if (!A.corporatePayment) return [];
+    async function corporatePayments(order, required) {
+      if (!A.corporatePayment && !required) return [];
       const manage = text(order, 'manage_no');
       const invoices = manage ? await fetchAll(A.invoice, `manage_no in (${q(manage)})`, ['$id', 'invoice_no', 'invoice_detail']) : [];
       const numbers = new Set();
@@ -835,6 +835,7 @@
         for (const inv of direct) ids.add(Number(idOf(inv)));
       }
       if (!numbers.size && !ids.size) return [];
+      if (!A.corporatePayment) return ['法人入金を確認するアプリIDが設定されていません'];
       const conditions = [];
       if (numbers.size) conditions.push(`invoice_no in (${[...numbers].map(q).join(',')})`);
       if (ids.size) conditions.push(`invoice_record_id in (${[...ids].join(',')})`);
@@ -899,11 +900,11 @@
           reasons.push('最新の単価または加工内容が、保存開始時および入力した内容と一致しません');
         }
 
-        const [related, corporate] = await Promise.all([relatedDocuments(order), corporatePayments(order)]);
+        const [related, corporate] = await Promise.all([relatedDocuments(order), corporatePayments(order, true)]);
         reasons.push(...related, ...corporate);
         if (originalManage && text(order, 'manage_no') !== originalManage) {
           const oldOrder = Object.assign({}, order, { manage_no: { value: originalManage } });
-          reasons.push(...await relatedDocuments(oldOrder), ...await corporatePayments(oldOrder));
+          reasons.push(...await relatedDocuments(oldOrder), ...await corporatePayments(oldOrder, true));
         }
         // 関連伝票の確認中に受注が変わっていないことを確認する。
         const again = await getOrder(p.orderId);
