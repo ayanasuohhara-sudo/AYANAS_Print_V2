@@ -78,6 +78,8 @@ node $T verify --apply --host "$TEST_HOST" --confirm-host "$TEST_HOST"
 
 フィールドはkintoneが自動配置します。作成後に `node $T layout --apply --host "$TEST_HOST" --confirm-host "$TEST_HOST"` を実行すると、App16・19・30・34・84の既存JavaScriptが使うスペース要素を追加します。既存のフィールド配置は保持します。アプリアクションは作成しません。
 
+外注加工を確認する場合は、既存の対応表を使って `build --include 95,30,34,84,23,26,27` を実行します。合計23アプリになります。App95は個人顧客ID採番、App23は外注加工マスタ、App26は外注先マスタ、App27は外注出庫です。App27のJavaScriptとCSSは `--regression` または `--apps 27` で生成できます。アプリを追加した後は、`generate --stage price --regression` で再生成し、すべての対象アプリへ再配布します。
+
 App30・34・84のJavaScriptとCSSは `customizations.json` に登録されており、`generate --regression` または `generate --apps 30,34,84` で生成できます。App95にはJavaScriptはありません。検証用の `fields.json` では、App35の `invoice_no` を重複禁止にしています。App21のルックアップから請求書を登録するとき、kintoneが参照先フィールドの重複禁止を要求するためです。以前の定義で作成した検証環境で `GAIA_LO03` が発生した場合は、検証環境のApp35だけで既存の請求番号に重複がないことを確認し、`invoice_no` を重複禁止に変更してから再実行してください。
 
 ## 3. 権限
