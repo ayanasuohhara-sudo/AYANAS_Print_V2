@@ -56,7 +56,11 @@
       e.code = code || 'ST_ERROR';
       return e;
     };
-    const messageOf = (e) => e && (e.message || e.errorMessage || e.code) ? String(e.message || e.errorMessage || e.code) : String(e);
+    const messageOf = (e) => {
+      if (e && (e.message || e.errorMessage || e.code)) return String(e.message || e.errorMessage || e.code);
+      if (typeof e === 'string' && e) return e;
+      return '通信エラーが発生しました。通信状態を確認して、もう一度お試しください。';
+    };
 
     function checkEnvironment() {
       const host = options.host || '';

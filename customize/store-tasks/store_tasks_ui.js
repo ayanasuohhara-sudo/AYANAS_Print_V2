@@ -13,7 +13,11 @@
   const esc = (v) => String(v == null ? '' : v)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  const msg = (e) => e && (e.message || e.errorMessage || e.code) ? String(e.message || e.errorMessage || e.code) : String(e);
+  const msg = (e) => {
+    if (e && (e.message || e.errorMessage || e.code)) return String(e.message || e.errorMessage || e.code);
+    if (typeof e === 'string' && e) return e;
+    return '通信エラーが発生しました。通信状態を確認して、もう一度お試しください。';
+  };
   const yen = (n) => Number(n || 0).toLocaleString('ja-JP') + '円';
   const fmt = (s) => {
     if (!s) return '';
