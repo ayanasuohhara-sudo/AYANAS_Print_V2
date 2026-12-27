@@ -555,6 +555,21 @@
       return map;
     }
 
+    // 異なる受注は最大3件まで同時に同期する。同じ受注内の処理順序は維持する。
+    async function eachOrder(ids, fn) {
+      const list = [...ids];
+      let next = 0;
+      let failure = null;
+      const worker = async () => {
+        while (!failure && next < list.length) {
+          const id = list[next++];
+          try { await fn(id); } catch (e) { failure = failure || e; }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(3, list.length) }, worker));
+      if (failure) throw failure;
+    }
+
     async function runSync(ctx, initial) {
       const report = { created: 0, updated: 0, pending: 0, errors: [], warnings: [], at: '' };
       const estimatesEnabled = !!(estimatesModule && estimatesModule.enabled());
@@ -587,14 +602,14 @@
       const ids = new Set([...byOrder.keys()]);
       for (const o of orders) if (E.isReady(o)) ids.add(idOf(o));
 
-      for (const id of ids) {
+      await eachOrder(ids, async (id) => {
         try {
           const order = orderMap.get(id) || await getOrder(id);
           await reconcileOrder(id, order, byOrder.get(id) || [], ctx, initial, deliveryMap, report);
         } catch (e) {
           report.errors.push({ orderId: id, message: messageOf(e) });
         }
-      }
+      });
       if (estimatesModule && estimatesModule.enabled()) {
         const estimates = await fetchAll(A.estimates, 'st_store_code = "A550"');
         estimatesForView = estimates;
@@ -650,14 +665,14 @@
             if (s.explicit.length || s.price) estimateIds.add(idOf(o));
           }
         }
-        for (const id of estimateIds) {
+        await eachOrder(estimateIds, async (id) => {
           try {
             const order = orderMap.get(id) || await getOrder(id);
             await estimatesModule.reconcile(id, order, ctx, report, byEstimate.get(id) || []);
           } catch (e) {
             report.errors.push({ orderId: id, message: messageOf(e) });
           }
-        }
+        });
       }
       if (!initial && report.initialEstimates && !report.errors.length && !report.pending && ctx.role === 'admin') {
         try {
