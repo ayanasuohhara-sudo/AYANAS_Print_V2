@@ -3,7 +3,7 @@
 
   /**
    * 外注追加加工 — 共通エンジン
-   * VERSION: 1.2.2
+   * VERSION: 1.2.3
    *
    * 照合: App27.processing_code → App23.outsource_company_code（加工コード）
    *       → App13.item_code → App16.detail_table.item_code
@@ -11,11 +11,11 @@
    * 名称一致・subcategory 絞り込みはしない。ステータスは変更しない。
    *
    * App23 = 外注加工マスタ（business_menu / master_list_service と同一）。
-   * ※旧コードの App95 は存在しないアプリIDのため、納品保存が失敗していた。
-   * ※App27 の outsource_detail.manage_no は = だと 400 になる環境があるため in / like / 走査で取得。
+   * App95 は個人顧客ID採番専用。
+   * App27 のサブテーブル内 manage_no は、フィールドコード自体で検索する。
    */
 
-  const VERSION = '1.2.2';
+  const VERSION = '1.2.3';
 
   const APP = {
     product: 13,
@@ -40,7 +40,7 @@
   /** App23 外注加工マスタ — master_list_service.js と同一フィールド */
   const F23 = {
     processingCode: 'outsource_company_code',
-    processingName: '文字列__1行__0',
+    processingName: 'processing_details',
   };
 
   const F13 = {
@@ -108,7 +108,13 @@
   };
 
   const formatKintoneError = (err) => {
-    let message = err?.message || String(err);
+    let message = err?.message || err?.code || err?.errorCode || '';
+
+    if (!message) {
+      message = typeof err === 'string' && err
+        ? err
+        : '通信または保存に失敗しました。通信状態と最新の状態を確認してください。';
+    }
 
     if (err?.errors && typeof err.errors === 'object') {
       const lines = [];
@@ -128,6 +134,9 @@
   };
 
   const isRevisionConflict = (err) => {
+    if (String(err?.code || err?.errorCode || '') === 'GAIA_CO02' || Number(err?.status) === 409) {
+      return true;
+    }
     const text = String(err?.message || '') + JSON.stringify(err?.errors || {});
     return /revision|リビジョン|GAIA_RE|CB_VA01|排他|競合/i.test(text);
   };
@@ -433,6 +442,14 @@
         return { ok: true, added: [] };
       }
 
+      if (norm(getFieldValue(latest, 'delivery_status')) === '納品済') {
+        return { ok: true, added: [], delivered: true };
+      }
+
+      if (revision === undefined || revision === null || String(revision).trim() === '') {
+        throw new Error('受注のリビジョン番号を取得できないため、加工明細を追加しませんでした。');
+      }
+
       try {
         await kintone.api(
           kintone.api.url('/k/v1/record.json', true),
@@ -453,6 +470,10 @@
 
         if (isRevisionConflict(err) && attempt < MAX_REVISION_RETRY - 1) {
           continue;
+        }
+
+        if (isRevisionConflict(err)) {
+          throw new Error('他の操作で更新されました。最新の状態を確認してください');
         }
 
         throw err;
@@ -571,6 +592,10 @@
           }
         );
 
+        if (putResult.delivered) {
+          result.warnings.push(manageNo + ': 納品済のため、加工明細を追加しませんでした。');
+        }
+
         skipsThisManage.forEach(function (row) {
           result.skippedExisting.push(row);
         });
@@ -600,52 +625,80 @@
   };
 
   /**
-   * App27 サブテーブル manage_no 検索。
-   * `=` は環境によって GAIA_IQ* / 400 になるため、in → like → 走査の順で試す。
+   * App27 サブテーブル内の manage_no は、テーブル名を付けずに検索する。
+   * $id を基準にページ送りし、500件を超える場合も全件取得する。
    */
+  const fetchAllApp27Records = async (condition) => {
+    const all = [];
+    let lastId = null;
+
+    while (true) {
+      const conditions = [];
+      if (condition) {
+        conditions.push(condition);
+      }
+      if (lastId !== null) {
+        conditions.push('$id > ' + lastId);
+      }
+
+      const query = (conditions.length > 0 ? conditions.join(' and ') + ' ' : '')
+        + 'order by $id asc limit 500';
+      const resp = await kintone.api(
+        kintone.api.url('/k/v1/records.json', true),
+        'GET',
+        { app: APP.outsourceOutbound, query: query }
+      );
+
+      if (!resp || !Array.isArray(resp.records)) {
+        throw new Error('App27 の検索結果を確認できませんでした。');
+      }
+
+      const records = resp.records;
+      all.push(...records);
+
+      if (records.length < 500) {
+        return all;
+      }
+
+      const nextId = String(records[records.length - 1]?.$id?.value ?? '');
+      if (!/^\d+$/.test(nextId) || (lastId !== null && Number(nextId) <= Number(lastId))) {
+        throw new Error('App27 の検索結果を最後まで取得できませんでした。');
+      }
+      lastId = nextId;
+    }
+  };
+
   const fetchApp27RecordsByManageNo = async (manageNo) => {
     const code = norm(manageNo);
-    const escaped = escapeQueryValue(code);
-    const fieldPath = F27.detailTable + '.' + F27.detailManageNo;
-    const queries = [
-      fieldPath + ' in ("' + escaped + '") order by $id desc limit 100',
-      fieldPath + ' like "' + escaped + '" order by $id desc limit 100',
-    ];
+    const matches = (rec) => listManageNosFromApp27(rec).indexOf(code) >= 0;
 
-    for (let i = 0; i < queries.length; i += 1) {
-      try {
-        const records = await fetchRecords(APP.outsourceOutbound, queries[i]);
-        return records;
-      } catch (err) {
-        console.warn('[additional_item] App27 検索失敗:', queries[i], err);
-      }
+    if (code === '') {
+      return [];
     }
 
     try {
-      const all = await fetchRecords(
-        APP.outsourceOutbound,
-        'order by $id desc limit 500'
+      const records = await fetchAllApp27Records(
+        F27.detailManageNo + ' in ("' + escapeQueryValue(code) + '")'
       );
-
-      return all.filter(function (rec) {
-        return listManageNosFromApp27(rec).indexOf(code) >= 0;
-      });
+      return records.filter(matches);
     } catch (err) {
-      console.warn('[additional_item] App27 走査失敗', err);
-      return [];
+      console.warn('[additional_item] App27 検索失敗、全件走査に切替:', err);
+    }
+
+    try {
+      const all = await fetchAllApp27Records('');
+      return all.filter(matches);
+    } catch (err) {
+      throw new Error(
+        '管理番号 ' + code + ' の外注出庫（App27）を確認できませんでした: '
+        + formatKintoneError(err)
+      );
     }
   };
 
   const collectProcessingCodesForManageNo = async (manageNo) => {
     const codes = new Map();
-    let records = [];
-
-    try {
-      records = await fetchApp27RecordsByManageNo(manageNo);
-    } catch (err) {
-      console.warn('[additional_item] App27 取得失敗', err);
-      return codes;
-    }
+    const records = await fetchApp27RecordsByManageNo(manageNo);
 
     records.forEach(function (rec) {
       if (isCancelledApp27(rec)) {

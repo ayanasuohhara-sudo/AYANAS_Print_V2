@@ -164,6 +164,15 @@
             return stopSave(event, '納品書の作成を中止しました。');
         }
 
+        // 納品前チェックで保存できない場合は、受注を完了に変更しない。
+        const additionalGuard = window.CAYANAS_DeliveryAdditionalItemGuard;
+        if (additionalGuard && typeof additionalGuard.checkDelivery === 'function') {
+            const error = await additionalGuard.checkDelivery(event);
+            if (error) {
+                return stopSave(event, error);
+            }
+        }
+
         const putRecord = Engine.buildCompletePutRecord();
         let result;
 
