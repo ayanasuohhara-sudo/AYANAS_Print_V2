@@ -75,17 +75,39 @@
       }
     }
 
+    const atomic = () => !!(C.FEATURES && C.FEATURES.atomicWrites);
+    const isConflict = (e) => !!(e && (e.code === 'GAIA_CO01' || e.code === 'GAIA_CO02'
+      || e.code === 'CB_VA10' || e.code === 'ST_CONFLICT' || /revision|リビジョン/i.test(messageOf(e))));
+
+    function checkWrite(method, body) {
+      const allowed = [A.tasks, A.history, A.settings].map(Number);
+      if (C.FEATURES && C.FEATURES.estimates) allowed.push(Number(A.estimates));
+      if (!allowed.includes(Number(body && body.app)) || !['POST', 'PUT'].includes(method)) {
+        throw err('許可されていない書き込みです。', 'ST_WRITE_DENIED');
+      }
+      if (Number(body.app) === Number(A.history) && method !== 'POST') {
+        throw err('連絡履歴は追加のみ可能です。', 'ST_WRITE_DENIED');
+      }
+    }
+
     async function request(method, path, body) {
       checkEnvironment();
-      if (method !== 'GET') {
-        const allowed = [A.tasks, A.history, A.settings].map(Number);
-        if (C.FEATURES && C.FEATURES.estimates) allowed.push(Number(A.estimates));
-        if (!allowed.includes(Number(body && body.app)) || !['POST', 'PUT'].includes(method)) {
-          throw err('許可されていない書き込みです。', 'ST_WRITE_DENIED');
+      if (path === '/k/v1/bulkRequest.json') {
+        if (method !== 'POST' || !body || !Array.isArray(body.requests)
+          || !body.requests.length || body.requests.length > 20) {
+          throw err('許可されていない一括書き込みです。', 'ST_WRITE_DENIED');
         }
-        if (Number(body.app) === Number(A.history) && method !== 'POST') {
-          throw err('連絡履歴は追加のみ可能です。', 'ST_WRITE_DENIED');
+        for (const r of body.requests) {
+          if (!r || r.api !== '/k/v1/record.json' || !r.payload) {
+            throw err('許可されていない一括書き込みです。', 'ST_WRITE_DENIED');
+          }
+          checkWrite(r.method, r.payload);
+          if (r.method === 'PUT' && (r.payload.revision == null || r.payload.revision === '')) {
+            throw err('更新対象のリビジョンがありません。', 'ST_WRITE_DENIED');
+          }
         }
+      } else if (method !== 'GET') {
+        checkWrite(method, body);
       }
       let attempt = 0;
       while (true) {
@@ -122,7 +144,7 @@
           record: { detail_table: { value: rows } }
         });
       } catch (e) {
-        if (e && (e.code === 'GAIA_CO01' || e.code === 'CB_VA10' || /revision|リビジョン/i.test(messageOf(e)))) {
+        if (isConflict(e)) {
           throw err('別の操作で更新されました。最新の内容を確認してください。', 'ST_CONFLICT');
         }
         throw e;
@@ -198,11 +220,50 @@
           app, id: idOf(rec), revision: revOf(rec), record: pack(data)
         });
       } catch (e) {
-        if (e && (e.code === 'GAIA_CO01' || e.code === 'CB_VA10' || /revision|リビジョン/i.test(messageOf(e)))) {
+        if (isConflict(e)) {
           throw err('別の操作で更新されました。最新の内容を確認してください。', 'ST_CONFLICT');
         }
         throw e;
       }
+    }
+
+    const putItem = (app, rec, data) => ({
+      method: 'PUT', api: '/k/v1/record.json',
+      payload: { app, id: idOf(rec), revision: revOf(rec), record: pack(data) }
+    });
+    const postItem = (app, data) => ({
+      method: 'POST', api: '/k/v1/record.json', payload: { app, record: pack(data) }
+    });
+
+    // kintoneの一括リクエストは、1件でも失敗するとすべて取り消される。
+    async function bulkWrite(requests) {
+      try {
+        const res = await request('POST', '/k/v1/bulkRequest.json', { requests });
+        if (!res || !Array.isArray(res.results) || res.results.length !== requests.length) {
+          throw err('一括保存の結果を確認できませんでした。');
+        }
+        const failed = res.results.find((r) => r && r.code);
+        if (failed) throw failed;
+        return res.results;
+      } catch (e) {
+        const inner = e && Array.isArray(e.results) ? e.results.find((r) => r && (r.code || r.message)) : null;
+        const cause = inner || e;
+        if (isConflict(cause)) throw err('別の操作で更新されました。最新の内容を確認してください。', 'ST_CONFLICT');
+        if (cause instanceof Error) throw cause;
+        throw err(messageOf(cause), cause && cause.code);
+      }
+    }
+
+    // 応答が失われた場合に、同じ操作の履歴が保存されたかを確認する。
+    async function atomicResult(histories, reload) {
+      const keys = histories.map((x) => x.st_history_key);
+      const [current, found] = await Promise.all([
+        reload(),
+        fetchAll(A.history, `st_history_key in (${keys.map(q).join(',')})`, ['$id', 'st_history_key', 'st_operation_id', 'st_task_key'])
+      ]);
+      const all = histories.every((x) => found.some((f) => text(f, 'st_history_key') === x.st_history_key
+        && text(f, 'st_operation_id') === x.st_operation_id && text(f, 'st_task_key') === x.st_task_key));
+      return { current, saved: all, any: found.length > 0 };
     }
 
     // kintoneが返す保存後のリビジョンを使い、保存直後の再取得を省く。
@@ -282,7 +343,31 @@
       }
     }
 
-    async function mutate(task, order, patch, info, actor, operationId) {
+    function collect(collector, requests, history, base, data, created) {
+      const simulated = Object.assign({}, base, JSON.parse(JSON.stringify(pack(data))));
+      if (!created) simulated.$revision = { value: String(Number(revOf(base)) + 1) };
+      const entry = { requests, history, record: simulated };
+      collector.push(entry);
+      return simulated;
+    }
+
+    async function flushCollector(collector, prefix) {
+      const requests = [...(prefix || [])];
+      for (const entry of collector) {
+        entry.offset = requests.length;
+        requests.push(...entry.requests);
+      }
+      if (!requests.length) return [];
+      const results = await bulkWrite(requests);
+      for (const entry of collector) {
+        const r = results[entry.offset];
+        if (r && r.id != null) entry.record.$id = { value: String(r.id) };
+        if (r && r.revision != null) entry.record.$revision = { value: String(r.revision) };
+      }
+      return results;
+    }
+
+    async function mutate(task, order, patch, info, actor, operationId, collector) {
       if (text(task, 'st_pending_operation')) {
         throw err('このタスクは保存未完了です。「再試行」で保存を完了してください。', 'ST_PENDING');
       }
@@ -290,6 +375,33 @@
       const before = stateOf(task);
       const after = Object.assign({}, before, patch);
       const history = historyData(task, order, info, before, after, op, actor);
+      if (atomic()) {
+        const finalPatch = Object.assign({}, patch, {
+          st_pending_operation: '', st_pending_data: '', st_last_operation: history.st_history_key
+        });
+        if (collector) {
+          return collect(collector, [putItem(A.tasks, task, finalPatch), postItem(A.history, history)],
+            history, task, finalPatch, false);
+        }
+        let res;
+        try {
+          res = await bulkWrite([putItem(A.tasks, task, finalPatch), postItem(A.history, history)]);
+        } catch (e) {
+          let checked;
+          try { checked = await atomicResult([history], () => getTask(idOf(task))); }
+          catch (checkError) {
+            throw err('保存できませんでした。保存結果を確認できません。画面を更新して確認してください。' + messageOf(e), 'ST_SAVE_FAILED');
+          }
+          if (checked.saved && checked.current && !text(checked.current, 'st_pending_operation')
+            && text(checked.current, 'st_last_operation') === history.st_history_key) return checked.current;
+          if (checked.any) throw err('連絡履歴の重複を検出しました。最新の内容を確認してください。', 'ST_CONFLICT');
+          if (e && e.code === 'ST_CONFLICT') throw e;
+          const wrapped = err('保存できませんでした。' + messageOf(e), 'ST_SAVE_FAILED');
+          wrapped.taskId = idOf(task);
+          throw wrapped;
+        }
+        return savedRecord(task, finalPatch, res[0]) || await getTask(idOf(task));
+      }
       const lock = {
         st_pending_operation: op,
         st_pending_data: JSON.stringify({ history, patch })
@@ -317,7 +429,7 @@
       }
     }
 
-    async function createTask(order, type, generation, ctx, extra, info) {
+    async function createTask(order, type, generation, ctx, extra, info, collector) {
       const day = E.today(now());
       const isCorrection = type === T.correction;
       let days = isCorrection ? ctx.settings.correctionDueDays : ctx.settings.readyDueDays;
@@ -365,6 +477,33 @@
       const history = historyData(pseudo, order, info || { action: '自動生成', result: type }, {}, stateOf(pseudo), op, null);
       data.st_pending_operation = op;
       data.st_pending_data = JSON.stringify({ history, patch: {} });
+      if (atomic()) {
+        const finalData = Object.assign({}, data, {
+          st_pending_operation: '', st_pending_data: '', st_last_operation: history.st_history_key
+        });
+        if (collector) {
+          const record = collect(collector, [postItem(A.tasks, finalData), postItem(A.history, history)],
+            history, { $id: { value: '' } }, finalData, true);
+          return { task: record, created: true };
+        }
+        let res;
+        try {
+          res = await bulkWrite([postItem(A.tasks, finalData), postItem(A.history, history)]);
+        } catch (e) {
+          const checked = await atomicResult([history], () => findOne(A.tasks, 'st_task_key', key)).catch(() => null);
+          if (!checked || !checked.current) throw e;
+          const existing = checked.current;
+          if (text(existing, 'st_order_id') !== idOf(order) || text(existing, 'st_task_type') !== type) {
+            throw err('タスクの一意キーが重複しています。', 'ST_CONFLICT');
+          }
+          if (checked.saved && text(existing, 'st_last_operation') === history.st_history_key) {
+            return { task: existing, created: true };
+          }
+          return { task: existing, created: false };
+        }
+        const created = savedRecord({ $id: { value: String(res[0].id) } }, finalData, res[0]);
+        return { task: created || await getTask(res[0].id), created: true };
+      }
       const res = await createUnique(A.tasks, 'st_task_key', data);
       if (!res.created) {
         const existing = res.existing || await getTask(res.id);
@@ -575,8 +714,18 @@
       const estimatesEnabled = !!(estimatesModule && estimatesModule.enabled());
       report.initialEstimates = estimatesEnabled && (!!initial || text(ctx.rec, 'st_estimates_initialized') !== '完了');
       let estimatesForView = [];
-      const orders = await fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS);
-      const tasks = await fetchAll(A.tasks, 'st_store_code = "A550"');
+      const supplied = !initial && ctx && ctx.syncInput ? ctx.syncInput : null;
+      if (ctx) delete ctx.syncInput;
+      const ordersPromise = supplied ? Promise.resolve(supplied.orders) : fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS);
+      const [orders, tasks, prefetchedEstimates, deliveryMap] = await Promise.all([
+        ordersPromise,
+        supplied ? Promise.resolve(supplied.tasks) : fetchAll(A.tasks, 'st_store_code = "A550"'),
+        estimatesEnabled
+          ? (supplied ? Promise.resolve(supplied.estimates) : fetchAll(A.estimates, 'st_store_code = "A550"'))
+          : Promise.resolve([]),
+        ordersPromise.then((rows) => rows.some((o) => E.isReady(o) && text(o, 'delivery_no'))
+          ? loadDeliveryMap(report) : new Map())
+      ]);
       // 10分以上残っている保存未完了操作は、同じ操作内容で復旧する。
       for (let i = 0; i < tasks.length; i += 1) {
         const t = tasks[i];
@@ -597,8 +746,6 @@
         if (!byOrder.has(id)) byOrder.set(id, []);
         byOrder.get(id).push(t);
       }
-      const needsDelivery = orders.some((o) => E.isReady(o) && text(o, 'delivery_no'));
-      const deliveryMap = needsDelivery ? await loadDeliveryMap(report) : new Map();
       const ids = new Set([...byOrder.keys()]);
       for (const o of orders) if (E.isReady(o)) ids.add(idOf(o));
 
@@ -611,7 +758,7 @@
         }
       });
       if (estimatesModule && estimatesModule.enabled()) {
-        const estimates = await fetchAll(A.estimates, 'st_store_code = "A550"');
+        const estimates = prefetchedEstimates;
         estimatesForView = estimates;
         const byEstimate = new Map();
         for (let i = 0; i < estimates.length; i += 1) {
@@ -730,14 +877,24 @@
       }
     }
 
-    function sync() {
+    function sync(options) {
       if (syncPromise) return syncPromise;
       syncPromise = (async () => {
-        const ctx = await context();
+        const input = options && options.input;
+        const ctx = input && input.ctx && String(input.ctx.user.code || '') === String((getUser() || {}).code || '')
+          ? Object.assign({}, input.ctx) : await context();
+        if (!ctx.role) throw err('お客様対応を利用する権限がありません。', 'ST_FORBIDDEN');
+        if (!ctx.settings.enabled) throw err('お客様対応機能は設定により停止しています。', 'ST_DISABLED');
         if (ctx.initialized !== '完了') {
           const skipped = { created: 0, updated: 0, pending: 0, errors: [], warnings: [], skipped: true, at: '' };
           Object.defineProperty(skipped, 'viewContext', { value: ctx });
           return skipped;
+        }
+        if (input && input.orders && input.tasks && input.estimates) {
+          // 表示用の配列とは分け、同期中の復旧処理が表示内容を直接変更しないようにする。
+          ctx.syncInput = {
+            orders: [...input.orders], tasks: [...input.tasks], estimates: [...input.estimates]
+          };
         }
         const report = await runSync(ctx, false);
         await saveSyncStatus(report, ctx);
@@ -809,29 +966,39 @@
     async function loadCustomers(ids) {
       const unique = [...new Set(ids.filter(Boolean))];
       const map = new Map();
-      for (let i = 0; i < unique.length; i += 50) {
-        const chunk = unique.slice(i, i + 50);
-        const rows = await fetchAll(A.customer, `personal_customer_id in (${chunk.map(q).join(',')})`,
+      const chunks = [];
+      for (let i = 0; i < unique.length; i += 50) chunks.push(unique.slice(i, i + 50));
+      const results = new Array(chunks.length);
+      await eachOrder(chunks.map((_, i) => i), async (i) => {
+        results[i] = await fetchAll(A.customer, `personal_customer_id in (${chunks[i].map(q).join(',')})`,
           ['$id', 'personal_customer_id', 'customer_name', 'phone', 'mobile_phone', 'line_permission']);
-        for (const r of rows) map.set(text(r, 'personal_customer_id'), r);
-      }
+      });
+      for (const rows of results) for (const r of rows) map.set(text(r, 'personal_customer_id'), r);
       return map;
     }
 
     async function load(syncResult) {
       const previous = syncResult && syncResult.viewContext;
-      const ctx = previous && !previous.settingsRefreshNeeded
-        && String(previous.user.code || '') === String((getUser() || {}).code || '')
-        ? previous : await context(false);
+      const reuse = previous && !previous.settingsRefreshNeeded
+        && String(previous.user.code || '') === String((getUser() || {}).code || '');
       const estimatesEnabled = !!(estimatesModule && estimatesModule.enabled());
       const cached = syncResult && syncResult.viewSnapshot;
-      const [tasks, orders, estimates] = cached
-        ? [cached.tasks, cached.orders, cached.estimates]
-        : await Promise.all([
-          fetchAll(A.tasks, 'st_store_code = "A550"'),
-          fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS),
-          estimatesEnabled ? fetchAll(A.estimates, 'st_store_code = "A550"') : Promise.resolve([])
-        ]);
+      const contextPromise = reuse ? Promise.resolve(previous) : context(false);
+      // 権限のない利用者には、取得したデータを返さない。
+      const [ctx, [tasks, orders, estimates]] = await Promise.all([
+        contextPromise,
+        cached
+          ? Promise.resolve([cached.tasks, cached.orders, cached.estimates])
+          : Promise.all([
+            fetchAll(A.tasks, 'st_store_code = "A550"'),
+            fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS),
+            estimatesEnabled ? fetchAll(A.estimates, 'st_store_code = "A550"') : Promise.resolve([])
+          ])
+      ]).catch(async (e) => {
+        // 権限エラーを優先して表示する。
+        await contextPromise;
+        throw e;
+      });
       const orderMap = new Map(orders.map((o) => [idOf(o), o]));
       const ids = tasks.map((t) => text(t, 'st_personal_customer_id'));
       for (const o of orders) if (!E.terminalReason(o)) ids.push(text(o, 'personal_customer_id'));
@@ -839,11 +1006,90 @@
       let customerError = '';
       try { customers = await loadCustomers(ids); }
       catch (e) { customerError = '顧客情報を取得できませんでした。' + messageOf(e); }
-      return {
+      const view = {
         ctx, tasks: tasks.filter((t) => [T.ready, T.correction].includes(text(t, 'st_task_type'))
           || (estimatesEnabled && E.isEstimateType(text(t, 'st_task_type')))),
         orders, orderMap, customers, customerError, estimates
       };
+      Object.defineProperty(view, 'syncInput', {
+        value: { ctx, orders, tasks, estimates }, enumerable: false, configurable: true
+      });
+      return view;
+    }
+
+    // 同期結果から表示を作る。顧客情報が変わっていなければ、取得済みの顧客情報を使う。
+    async function loadAfterSync(syncResult, previousView, options) {
+      if (!previousView || previousView.customerError || !syncResult) return load(syncResult);
+      const previous = syncResult.viewContext;
+      if (!previous || previous.settingsRefreshNeeded
+        || String(previous.user.code || '') !== String((getUser() || {}).code || '')) return load(syncResult);
+      const estimatesEnabled = !!(estimatesModule && estimatesModule.enabled());
+      const cached = syncResult.viewSnapshot;
+      const [tasks, orders, estimates] = cached
+        ? [cached.tasks, cached.orders, cached.estimates]
+        : await Promise.all([
+          fetchAll(A.tasks, 'st_store_code = "A550"'),
+          fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS),
+          estimatesEnabled ? fetchAll(A.estimates, 'st_store_code = "A550"') : Promise.resolve([])
+        ]);
+      const ids = [...new Set([
+        ...tasks.map((t) => text(t, 'st_personal_customer_id')),
+        ...orders.filter((o) => !E.terminalReason(o)).map((o) => text(o, 'personal_customer_id'))
+      ].filter(Boolean))];
+      const refreshCustomers = !!(options && options.refreshCustomers);
+      const missing = refreshCustomers ? ids : ids.filter((id) => !previousView.customers.has(id));
+      let customers = refreshCustomers ? new Map() : new Map(previousView.customers);
+      let customerError = '';
+      if (missing.length) {
+        try {
+          const added = await loadCustomers(missing);
+          for (const [k, v] of added) customers.set(k, v);
+        } catch (e) { customerError = '顧客情報を取得できませんでした。' + messageOf(e); }
+      }
+      return {
+        ctx: previous,
+        tasks: tasks.filter((t) => [T.ready, T.correction].includes(text(t, 'st_task_type'))
+          || (estimatesEnabled && E.isEstimateType(text(t, 'st_task_type')))),
+        orders, orderMap: new Map(orders.map((o) => [idOf(o), o])),
+        customers, customerError, estimates
+      };
+    }
+
+    // 保存した商品だけを読み直し、他の商品の一覧を再取得しない。
+    async function loadOrderView(previousView, orderId) {
+      if (!previousView || !orderId) return load();
+      const id = numericId(orderId);
+      const estimatesEnabled = !!(estimatesModule && estimatesModule.enabled());
+      const [order, tasks, estimates] = await Promise.all([
+        getOrder(id),
+        fetchAll(A.tasks, `st_order_id = ${q(id)}`),
+        estimatesEnabled ? fetchAll(A.estimates, `st_order_id = ${q(id)}`) : Promise.resolve([])
+      ]);
+      const byId = (a, b) => Number(idOf(a)) - Number(idOf(b));
+      const visible = (t) => [T.ready, T.correction].includes(text(t, 'st_task_type'))
+        || (estimatesEnabled && E.isEstimateType(text(t, 'st_task_type')));
+      const orders = previousView.orders.filter((o) => idOf(o) !== id);
+      if (order && E.isStore(order)) orders.push(order);
+      orders.sort(byId);
+      const mergedTasks = previousView.tasks.filter((t) => text(t, 'st_order_id') !== id)
+        .concat(tasks.filter((t) => text(t, 'st_store_code') === 'A550' && visible(t))).sort(byId);
+      const mergedEstimates = (previousView.estimates || []).filter((e) => text(e, 'st_order_id') !== id)
+        .concat(estimates.filter((e) => text(e, 'st_store_code') === 'A550')).sort(byId);
+      const customers = new Map(previousView.customers);
+      const customerIds = [...new Set([
+        ...tasks.map((t) => text(t, 'st_personal_customer_id')),
+        order ? text(order, 'personal_customer_id') : ''
+      ].filter(Boolean))].filter((c) => !customers.has(c));
+      let customerError = previousView.customerError || '';
+      if (customerIds.length) {
+        try {
+          for (const [k, v] of await loadCustomers(customerIds)) customers.set(k, v);
+        } catch (e) { customerError = '顧客情報を取得できませんでした。' + messageOf(e); }
+      }
+      return Object.assign({}, previousView, {
+        orders, orderMap: new Map(orders.map((o) => [idOf(o), o])),
+        tasks: mergedTasks, estimates: mergedEstimates, customers, customerError
+      });
     }
 
     async function freshTask(taskId, expectedRevision) {
@@ -861,6 +1107,10 @@
 
     async function checkedOrder(task) {
       const order = await getOrder(text(task, 'st_order_id'));
+      return validateOrder(task, order);
+    }
+
+    function validateOrder(task, order) {
       if (!order || !E.isStore(order)) throw err('対象のA550受注を確認できません。');
       const terminal = E.terminalReason(order);
       if (terminal) throw err(`対象商品は${terminal}です。最新の内容を確認してください。`, 'ST_CONFLICT');
@@ -910,16 +1160,30 @@
       return patch;
     }
 
-    async function recordContact(taskId, expectedRevision, resultKey, operationId) {
-      const ctx = await context();
-      const task = await freshTask(taskId, expectedRevision);
+    // 画面に表示していた受注IDは、並行して最新データを取得するためだけに使う。
+    // 保存前の判定には、必ずkintoneから取得し直したデータを使う。
+    async function recordContact(taskId, expectedRevision, resultKey, operationId, hint) {
+      const contextPromise = context();
+      const taskPromise = freshTask(taskId, expectedRevision);
+      const hintedOrder = hint && hint.orderId ? String(hint.orderId) : '';
+      const orderPromise = hintedOrder ? getOrder(hintedOrder) : null;
+      const estimatePromise = hint && hint.estimateKey && estimatesModule && estimatesModule.enabled()
+        ? estimatesModule.prefetchEstimate(String(hint.estimateKey), hintedOrder) : null;
+      for (const p of [contextPromise, taskPromise, orderPromise, estimatePromise]) if (p) p.catch(() => {});
+      const ctx = await contextPromise;
+      const task = await taskPromise;
       if (E.isEstimateType(text(task, 'st_task_type'))) {
-        return estimatesModule.recordContact(taskId, expectedRevision, resultKey, operationId);
+        return estimatesModule.recordContact(taskId, expectedRevision, resultKey, operationId, {
+          ctx, task,
+          prefetched: estimatePromise && String(hint.estimateKey) === text(task, 'st_estimate_key')
+            && hintedOrder === text(task, 'st_order_id') ? await estimatePromise : null
+        });
       }
       if (E.isClosed(task)) throw err('このタスクは終了しています。', 'ST_CONFLICT');
       if (text(task, 'st_origin') === '初期移行・要確認') throw err('初期移行の連絡状況を先に確認してください。');
       if (['自動', '異常'].includes(text(task, 'st_hold_type'))) throw err('このタスクは保留中です。');
-      const order = await checkedOrder(task);
+      const order = orderPromise && hintedOrder === text(task, 'st_order_id')
+        ? validateOrder(task, await orderPromise) : await checkedOrder(task);
       const patch = contactPatch(stateOf(task), resultKey, ctx);
       const r = E.RESULTS[resultKey];
       return mutate(task, order, patch, { action: '連絡', method: r.method, result: r.label }, ctx.user, operationId);
@@ -1145,7 +1409,8 @@
         C, E, A, S, T, text, val, idOf, revOf, q, uid, pack, users, err, messageOf,
         request, fetchAll, findOne, createUnique, update, context, getOrder, getTask,
         mutate, createTask, closePatch, now, userCode, freshTask, contactPatch,
-        stateOf, writeOrderPrice, ORDER_FIELDS, savedRecord, updateSaved
+        stateOf, writeOrderPrice, ORDER_FIELDS, savedRecord, updateSaved,
+        atomic, bulkWrite, putItem, postItem, atomicResult, flushCollector
       });
     } else if (C.FEATURES && C.FEATURES.estimates) {
       throw err('見積り機能のJavaScriptが読み込まれていません。', 'ST_CONFIG');
@@ -1197,7 +1462,7 @@
     return {
       ...publicEstimates,
       checkEnvironment, loadSettings, context, sync, previewInitial, executeInitial,
-      load, recordContact, recordBulk, decideInitial, reschedule, history, correct,
+      load, loadAfterSync, loadOrderView, recordContact, recordBulk, decideInitial, reschedule, history, correct,
       addNote, recover, recoverStalePending, saveSettings, getTask, uid, userCode
     };
   }

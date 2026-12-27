@@ -249,7 +249,9 @@ test('価格更新のリビジョン競合と直前の関連伝票追加を検�
     config: x.config, engine: E, host: 'localhost', now: () => x.state.now, getUser: () => x.state.user,
     request: async (m, p, b) => {
       const res = await original(m, p, b);
-      if (!injected && m === 'POST' && Number(b.app) === 102 && b.record.st_action.value === '価格更新開始') {
+      const writes = p === '/k/v1/bulkRequest.json' ? b.requests.map((r) => Object.assign({ method: r.method }, r.payload))
+        : [Object.assign({ method: m }, b)];
+      if (!injected && writes.some((w) => w.method === 'POST' && Number(w.app) === 102 && w.record.st_action.value === '価格更新開始')) {
         injected = true;
         x.mock.seed('delivery', doc('delivery_detail', 'A550-EST-1'));
       }
@@ -313,6 +315,8 @@ test('価格更新が未適用で失敗した場合、再試行で保存する',
 
 test('連絡の保存未完了を翌日以降も検出し、手動または自動で復旧する', async () => {
   const x = await fixture();
+  // 以前の分割保存で残った保存未完了データの復旧を確認する。
+  x.config.FEATURES.atomicWrites = false;
   x.addOrder({ manage_no: 'R1' });
   x.addOrder({ manage_no: 'R2' });
   await x.service.sync();
@@ -365,6 +369,8 @@ test('顧客変更時に旧顧客の出来上がり連絡・訂正連絡・見�
 
 test('見積り保存の途中失敗から復旧し、同時同期でも重複しない', async () => {
   const x = await fixture();
+  // 以前の分割保存で残った保存未完了データの復旧を確認する。
+  x.config.FEATURES.atomicWrites = false;
   x.add();
   x.mock.fault((c) => c.method === 'POST' && Number(c.body.app) === 102);
   let r = await x.service.sync();
@@ -439,6 +445,8 @@ test('価格更新後に関連伝票が見つかった場合は警告を返す',
 
 test('見積りの顧客回答を保存できなかった場合、30日後も復旧できる', async () => {
   const x = await fixture();
+  // 以前の分割保存で残った保存未完了データの復旧を確認する。
+  x.config.FEATURES.atomicWrites = false;
   x.add();
   await x.service.sync();
   await x.confirm();

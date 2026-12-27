@@ -146,6 +146,84 @@
     return `/k/${A.portal}/?storeTask=${encodeURIComponent(id)}`;
   }
 
+  let background = null;
+  let generation = 0;
+  let changeVersion = 0;
+  let resyncNeeded = false;
+
+  function interacting() {
+    return busy || dialogOpen || expanded.size > 0 || editing();
+  }
+
+  function startBackground(input) {
+    if (!container) return Promise.resolve();
+    if (background) return background;
+    if (data && (!data.ctx.settings.enabled)) return Promise.resolve();
+    const gen = generation;
+    const version = changeVersion;
+    background = (async () => {
+      // 呼び出し元がbackgroundを保持してから描画する。
+      await Promise.resolve();
+      render();
+      try {
+        let synced = null;
+        let syncError = null;
+        try {
+          synced = await service.sync(input ? { input } : undefined);
+        } catch (e) {
+          if (e && (e.code === 'ST_FORBIDDEN' || e.code === 'ST_ENV')) throw e;
+          syncError = e;
+        }
+        if (gen !== generation || !container) return;
+        if (busy || version !== changeVersion) {
+          resyncNeeded = true;
+          return;
+        }
+        let next;
+        if (synced && synced.viewSnapshot && input && data && !data.customerError) {
+          // 初回表示と同じデータを使って同期し、変更がなければ再取得しない。
+          next = await service.loadAfterSync(synced, data);
+        } else if (synced && synced.viewSnapshot && data && !data.customerError) {
+          next = await service.loadAfterSync(synced, data, { refreshCustomers: true });
+        } else {
+          next = await service.load(synced);
+        }
+        const histories = tab === 'history' ? await service.history() : null;
+        if (gen !== generation || !container) return;
+        if (busy || version !== changeVersion) {
+          resyncNeeded = true;
+          return;
+        }
+        data = next;
+        if (histories && tab === 'history') historyRows = histories;
+        loadError = '';
+        if (syncError) {
+          syncReport = syncError.code === 'ST_DISABLED' ? null
+            : { errors: [{ orderId: '', message: msg(syncError) }], warnings: [], created: 0, updated: 0, pending: 0 };
+        } else syncReport = synced && synced.skipped ? null : synced;
+      } catch (e) {
+        if (gen !== generation || !container) return;
+        if (e && (e.code === 'ST_FORBIDDEN' || e.code === 'ST_ENV')) {
+          data = null;
+          historyRows = [];
+          loadError = msg(e);
+        } else {
+          syncReport = { errors: [{ orderId: '', message: msg(e) }], warnings: [], created: 0, updated: 0, pending: 0 };
+        }
+      } finally {
+        if (gen === generation) {
+          background = null;
+          if (container) render();
+          if (resyncNeeded && !busy && container) {
+            resyncNeeded = false;
+            startBackground(null);
+          }
+        }
+      }
+    })();
+    return background;
+  }
+
   async function refresh(options) {
     const opts = options || {};
     if (!container) return;
@@ -153,24 +231,27 @@
       await refreshing;
       if (!opts.force) return;
     }
-    if (opts.auto && (busy || dialogOpen || expanded.size || editing())) return;
+    if (opts.auto && interacting()) return;
+    if (opts.auto && background) return background;
+    if (data && opts.sync !== false) {
+      if (background) {
+        if (!opts.force) return background;
+        await background;
+        if (background) return background;
+      }
+      return startBackground(null);
+    }
+    const gen = generation;
     refreshing = (async () => {
       try {
-        let synced = null;
-        if (opts.sync !== false) {
-          try {
-            synced = await service.sync();
-            syncReport = synced.skipped ? null : synced;
-          } catch (e) {
-            if (e && (e.code === 'ST_FORBIDDEN' || e.code === 'ST_ENV')) throw e;
-            syncReport = e && e.code === 'ST_DISABLED' ? null
-              : { errors: [{ orderId: '', message: msg(e) }], warnings: [], created: 0, updated: 0, pending: 0 };
-          }
-        }
-        data = await service.load(synced);
-        if (tab === 'history') historyRows = await service.history();
+        const loaded = await service.load();
+        const histories = tab === 'history' ? await service.history() : null;
+        if (gen !== generation) return;
+        data = loaded;
+        if (histories) historyRows = histories;
         loadError = '';
       } catch (e) {
+        if (gen !== generation) return;
         loadError = msg(e);
         if (e && (e.code === 'ST_FORBIDDEN' || e.code === 'ST_ENV')) {
           data = null;
@@ -178,10 +259,25 @@
         }
       } finally {
         refreshing = null;
-        render();
+        if (gen === generation) render();
       }
     })();
-    return refreshing;
+    await refreshing;
+    if (gen === generation && container && data && !loadError && opts.sync !== false) {
+      const pending = startBackground(data.syncInput);
+      if (opts.initial) {
+        scrollToFocus();
+        pending.then(scrollToFocus);
+        return;
+      }
+      return pending;
+    }
+  }
+
+  function scrollToFocus() {
+    if (!focusTask || !container) return;
+    const el = container.querySelector(`[data-task-id="${CSS.escape(focusTask)}"]`);
+    if (el) el.scrollIntoView({ block: 'center' });
   }
 
   function editing() {
@@ -190,31 +286,81 @@
     return !!(a && container.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName));
   }
 
-  async function perform(fn, taskId) {
+  function mergeView(change) {
+    if (!data || !change) return false;
+    const byId = (a, b) => Number(idOf(a)) - Number(idOf(b));
+    let tasks = [...data.tasks];
+    for (const t of change.tasks || []) {
+      if (!t || !idOf(t)) return false;
+      const i = tasks.findIndex((x) => idOf(x) === idOf(t));
+      if (i >= 0) tasks[i] = t; else tasks.push(t);
+    }
+    let orders = data.orders;
+    let orderMap = data.orderMap;
+    if (change.order) {
+      orders = data.orders.filter((o) => idOf(o) !== idOf(change.order));
+      if (E.isStore(change.order)) orders.push(change.order);
+      orders.sort(byId);
+      orderMap = new Map(orders.map((o) => [idOf(o), o]));
+    }
+    let estimates = data.estimates || [];
+    if (change.estimate) {
+      estimates = estimates.filter((e) => idOf(e) !== idOf(change.estimate)).concat([change.estimate]).sort(byId);
+    }
+    tasks.sort(byId);
+    data = Object.assign({}, data, { tasks, orders, orderMap, estimates });
+    return true;
+  }
+
+  async function perform(fn, taskId, options) {
     if (busy) return;
+    const opts = options || {};
     busy = true;
+    changeVersion += 1;
+    let applied = false;
+    let failed = false;
+    const apply = (change) => { applied = mergeView(change); };
     render();
     renderDialog();
     try {
       if (refreshing) await refreshing;
-      await fn();
+      await fn(apply);
       if (taskId) rowErrors.delete(String(taskId));
     } catch (e) {
+      failed = true;
+      applied = false;
       const m = msg(e);
       if (taskId) rowErrors.set(String(taskId), { message: m });
       if (dialogOpen) dialogError = m;
       else if (!taskId) notice = { error: true, message: m };
     } finally {
       try {
-        data = await service.load();
+        if (!applied) {
+          const task = taskId ? taskById(taskId) : null;
+          const orderId = opts.orderId || (task && text(task, 'st_order_id'));
+          if (data && orderId && service.loadOrderView) data = await service.loadOrderView(data, orderId);
+          else data = await service.load();
+        }
         if (tab === 'history') historyRows = await service.history();
         loadError = '';
       } catch (e) {
         loadError = msg(e);
+        if (e && (e.code === 'ST_FORBIDDEN' || e.code === 'ST_ENV')) {
+          data = null;
+          historyRows = [];
+        }
       }
       busy = false;
+      changeVersion += 1;
       render();
       renderDialog();
+      if (container && data && (resyncNeeded || (failed && opts.resyncOnError))) {
+        if (background) resyncNeeded = true;
+        else {
+          resyncNeeded = false;
+          startBackground(null);
+        }
+      }
     }
   }
 
@@ -241,10 +387,18 @@
     if (!lineAllowed(t, key)) return;
     const id = idOf(t), revision = revOf(t);
     const operationId = service.uid();
-    const run = async () => {
+    const hint = {
+      orderId: text(t, 'st_order_id'),
+      estimateKey: E.isEstimateType(text(t, 'st_task_type')) ? text(t, 'st_estimate_key') : ''
+    };
+    const run = async (apply) => {
       try {
-        const saved = await service.recordContact(id, revision, key, operationId);
+        const saved = await service.recordContact(id, revision, key, operationId, hint);
         successNotice([saved], E.RESULTS[key].label);
+        if (typeof apply === 'function' && saved) {
+          if (!E.isEstimateType(text(t, 'st_task_type'))) apply({ tasks: [saved] });
+          else if (saved.viewTasks) apply({ tasks: saved.viewTasks });
+        }
       } catch (e) {
         const current = await service.getTask(id).catch(() => null);
         if (current && text(current, 'st_pending_operation') === operationId) {
@@ -489,20 +643,22 @@
 
   async function openPrice(e) {
     try {
-      const p = await service.previewPrice(text(e, 'st_estimate_key'));
+      const displayedOrder = data && data.orderMap.get(text(e, 'st_order_id'));
+      const p = await service.previewPrice(text(e, 'st_estimate_key'), displayedOrder ? { order: displayedOrder } : undefined);
       const input = {};
       openDialog(() => `<h3>不足単価の入力 ${esc(text(p.order, 'manage_no'))}</h3>
         ${p.reasons.length ? `<div class="st-error">この商品の価格はApp87から更新できません。${esc(p.reasons.join('／'))}</div>` : ''}
         ${p.rows.length ? p.rows.map((r) => `<label class="st-field"><span>${esc(r.name)} ×${esc(r.qty)}　税抜単価（円）</span>
           <input class="st-input" type="text" inputmode="numeric" name="price-${esc(r.id)}" data-price-row="${esc(r.id)}" value="${esc(input[r.id] || '')}" ${p.reasons.length ? 'disabled' : ''} data-st-input="${on((el) => { input[r.id] = el.value; })}"></label>`).join('') : '<p>単価が空欄の加工行はありません。</p>'}
         <div class="st-actions">
-          ${btn('価格を登録', () => perform(async () => {
-            const saved = await service.updatePrices(text(p.estimate, 'st_estimate_key'), revOf(p.estimate), revOf(p.order), input);
+          ${btn('価格を登録', () => perform(async (apply) => {
+            const saved = await service.updatePrices(text(p.estimate, 'st_estimate_key'), revOf(p.estimate), revOf(p.order), input, { order: p.order });
             dialogOpen = false; dialogRender = null;
+            if (saved && saved.viewChange) apply(saved.viewChange);
             notice = saved && saved.priceWarning
               ? { error: true, message: saved.priceWarning }
               : { message: '価格を登録しました。' };
-          }), 'is-primary', p.reasons.length > 0 || !p.rows.length)}
+          }, null, { orderId: idOf(p.order) }), 'is-primary', p.reasons.length > 0 || !p.rows.length)}
           ${btn('キャンセル', closeDialog)}
         </div>`);
     } catch (ex) {
@@ -932,6 +1088,7 @@
 
   function statusHtml() {
     let h = '';
+    if (background) h += '<div class="st-muted st-syncing" role="status" data-st-syncing="1">自動同期中です。表示中のタスクはそのまま操作できます。</div>';
     if (loadError) h += `<div class="st-error" role="alert">お客様対応のデータを取得できませんでした。${esc(loadError)}${data ? ' 表示は前回取得した内容です。' : ''}</div>`;
     if (data && data.customerError) h += `<div class="st-error" role="alert">${esc(data.customerError)}</div>`;
     if (syncReport) {
@@ -1299,12 +1456,7 @@
       if (attach() && (!started || previous !== container)) {
         started = true;
         if (mode === 'calendar' && params.get('storeTasks') === '1') switchCalendar('tasks');
-        refresh({ force: true }).then(() => {
-          if (focusTask && container) {
-            const el = container.querySelector(`[data-task-id="${CSS.escape(focusTask)}"]`);
-            if (el) el.scrollIntoView({ block: 'center' });
-          }
-        });
+        refresh({ force: true, initial: true });
       }
     };
     tryAttach();
@@ -1321,6 +1473,9 @@
   }
 
   function stop() {
+    generation += 1;
+    background = null;
+    resyncNeeded = false;
     if (timer) clearInterval(timer);
     timer = 0;
     if (observer) observer.disconnect();

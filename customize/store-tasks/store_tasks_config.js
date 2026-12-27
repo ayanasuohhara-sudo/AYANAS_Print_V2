@@ -29,6 +29,8 @@
       estimateAutoDetect: true,
       estimateAutoConfirm: true,
       priceUpdate: true,
+      // タスク・見積りと履歴を、kintoneの一括リクエストで同時に保存する。
+      atomicWrites: true,
       scheduledJob: false,
       lineAutomation: false,
       longPickup: false

@@ -263,6 +263,8 @@ test('T16 同時同期・連打・古いリビジョンによる重複を防ぐ'
 
 test('T17 履歴保存の失敗時は完了にせず、再試行で一度だけ保存する', async () => {
   const x = setup();
+  // 以前の分割保存で残った保存未完了データの復旧を確認する。
+  x.config.FEATURES.atomicWrites = false;
   await x.ready();
   x.mock.fault((c) => c.method === 'POST' && Number(c.body.app) === 102);
   await assert.rejects(x.contact(x.task(), 'phone'), /保存できませんでした/);
@@ -276,6 +278,8 @@ test('T17 履歴保存の失敗時は完了にせず、再試行で一度だけ�
 
 test('T17 履歴保存後の応答喪失と最終更新の失敗から復旧する', async () => {
   const x = setup();
+  // 以前の分割保存で残った保存未完了データの復旧を確認する。
+  x.config.FEATURES.atomicWrites = false;
   await x.ready();
   x.mock.fault((c) => c.method === 'POST' && Number(c.body.app) === 102, { when: 'after' });
   x.mock.fault((c) => c.method === 'PUT' && Number(c.body.app) === 101 && c.body.record.st_pending_operation && c.body.record.st_pending_operation.value === '');

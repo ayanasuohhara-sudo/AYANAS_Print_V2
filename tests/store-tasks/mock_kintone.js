@@ -225,6 +225,30 @@
 
     async function request(method, path, body) {
       await Promise.resolve();
+      if (method === 'POST' && path === '/k/v1/bulkRequest.json') {
+        const call = { method, path, body: clone(body) };
+        calls.push(call);
+        const inner = body.requests.map((r) => ({ method: r.method, path: r.api, body: clone(r.payload) }));
+        const idx = faults.findIndex((f) => f.match(call) || inner.some((c) => f.match(c)));
+        const fault = idx >= 0 ? faults.splice(idx, 1)[0] : null;
+        if (fault && fault.when !== 'after') throw fail(fault.message || '通信に失敗しました', fault.code || 'MOCK_FAIL', fault.status);
+        const snapshot = clone(db);
+        const ids = clone(nextId);
+        const results = [];
+        try {
+          for (const c of inner) results.push(execute(c.method, c.path, clone(c.body)));
+        } catch (e) {
+          for (const k of Object.keys(db)) delete db[k];
+          Object.assign(db, snapshot);
+          nextId = ids;
+          const out = fail(e.message, e.code, e.status);
+          out.results = inner.map((_, i) => i === results.length ? { code: e.code, message: e.message } : {});
+          throw out;
+        }
+        if (opts.onChange) opts.onChange(db);
+        if (fault && fault.when === 'after') throw fail(fault.message || '応答を受信できませんでした', fault.code || 'MOCK_FAIL', fault.status);
+        return { results };
+      }
       const call = { method, path, body: clone(body) };
       calls.push(call);
       const idx = faults.findIndex((f) => f.match(call));

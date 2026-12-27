@@ -171,6 +171,8 @@ test('初期移行の確認結果に応じて通常対応へ移し、導入前�
 
 test('初期移行の確認保存に失敗した場合は完了にせず、復旧後に一覧を更新する', async () => {
   const x = setup();
+  // 以前の分割保存で残った保存未完了データの復旧を確認する。
+  x.config.FEATURES.atomicWrites = false;
   add(x);
   await x.init();
   x.mock.fault((c) => c.method === 'POST' && Number(c.body.app) === 102);
@@ -267,6 +269,8 @@ test('保存応答にリビジョンがない場合と、応答を失った場�
 
 test('保存後に別の利用者がタスクを変更した場合、上書きしない', async () => {
   const x = setup();
+  // 以前の分割保存で残った保存未完了データの復旧を確認する。
+  x.config.FEATURES.atomicWrites = false;
   await x.init();
   add(x);
   await x.service.sync();
