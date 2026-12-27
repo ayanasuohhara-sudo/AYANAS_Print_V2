@@ -17,6 +17,7 @@
       calendar: 92,
       invoice: 35,
       payment: 97,
+      corporatePayment: 21,
       tasks: null,
       history: null,
       estimates: null,
@@ -32,6 +33,7 @@
       lineAutomation: false,
       longPickup: false
     },
+    READ_ORDER_COMMENTS: true,
     REFRESH_MS: 120000
   };
 

@@ -304,6 +304,14 @@
         "st_pending_data": [
           "MULTI_LINE_TEXT",
           "保存未完了データ"
+        ],
+        "st_origin": [
+          "SINGLE_LINE_TEXT",
+          "発生区分"
+        ],
+        "st_initial_result": [
+          "SINGLE_LINE_TEXT",
+          "導入前の対応状況"
         ]
       }
     },
@@ -334,6 +342,10 @@
         "st_last_sync_error": [
           "MULTI_LINE_TEXT",
           "最終同期エラー"
+        ],
+        "st_estimates_initialized": [
+          "SINGLE_LINE_TEXT",
+          "見積りの初期移行状態"
         ]
       }
     }

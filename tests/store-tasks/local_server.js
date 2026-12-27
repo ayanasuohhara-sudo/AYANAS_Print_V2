@@ -54,6 +54,26 @@ async function reset(mode) {
     config, engine: E, request: mock.request, host: 'localhost',
     getUser: () => ({ code: 'admin' }), retryDelay: 0
   });
+  if (mode === 'stage3') {
+    const baseOrder = { location_status: '工場', delivery_status: '未納品', process_status: '問合中', work_status: '問合せ・見積り' };
+    const detail = (price) => [{
+      id: '1', value: {
+        item_code: { value: 'X1' }, item_name: { value: '着物修理' },
+        qty: { value: '1' }, unit_price: { value: price }, amount: { value: price },
+        price_unconfirmed: { value: price === '' ? ['価格未定'] : [] }
+      }
+    }];
+    addOrder(Object.assign({}, baseOrder, { detail_table: detail(''), remark: '検証用：まだ見積りを連絡していない' })); // 2
+    const contacted = addOrder(Object.assign({}, baseOrder, { detail_table: detail('3000'), remark: '検証用：12月20日に電話で見積りを伝えた' })); // 3
+    addOrder(Object.assign({}, baseOrder, { process_status: '受注', work_status: '未着', detail_table: detail(''), remark: '検証用：価格確認のみ' })); // 4
+    mock.seed('delivery', {
+      customer_code: 'A550', delivery_no: 'T-D001', aggregation_status: '取消', invoice_status: '未請求',
+      delivery_date: E.today(new Date()),
+      delivery_detail: [{ id: '1', value: { manage_no: { value: E.text(contacted, 'manage_no') } } }]
+    });
+    mock.db.__comments = { '16:3': [{ text: '検証用コメント：お客様の回答待ち', createdAt: new Date().toISOString(), creator: { code: 'staff1' } }] };
+    return;
+  }
   const p = await service.previewInitial();
   await service.executeInitial(p.orderIds);
   addOrder();
@@ -251,6 +271,19 @@ const server = http.createServer(async (req, res) => {
             }
           }
         }
+        else if (b.action === 'stage3') await reset('stage3');
+        else if (b.action === 'stage3-new') {
+          const o = addOrder({
+            location_status: '工場', delivery_status: '未納品', process_status: '問合中', work_status: '問合せ・見積り',
+            detail_table: [{ id: '1', value: {
+              item_code: { value: 'X1' }, item_name: { value: '着物修理' }, qty: { value: '1' },
+              unit_price: { value: '' }, amount: { value: '' }, price_unconfirmed: { value: ['価格未定'] }
+            } }]
+          });
+          return json(200, { ok: true, id: E.idOf(o) });
+        }
+        else if (b.action === 'seed') mock.seed(b.kind, b.data);
+        else if (b.action === 'fail-read') mock.fault((c) => c.method === 'GET' && Number(c.body.app) === Number(b.app));
         else if (b.action === 'fail-price') mock.fault((c) => c.method === 'PUT' && Number(c.body.app) === 16);
         else if (b.action === 'add') addOrder();
         else if (b.action === 'fail') mock.fault((c) => c.method === 'POST' && Number(c.body.app) === 102);

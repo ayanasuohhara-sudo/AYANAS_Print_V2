@@ -391,6 +391,7 @@
     if (!t || !h || text(t, 'st_pending_operation')) return false;
     if (text(t, 'st_last_operation') !== text(h, 'st_history_key')) return false;
     if (!['連絡', '初期移行確認', '保留', '期限変更', '訂正'].includes(text(h, 'st_action'))) return false;
+    if (E.isEstimateType(text(t, 'st_task_type')) && text(h, 'st_action') === '初期移行確認') return false;
     return isAdmin() || service.userCode(h, 'st_operator') === String(data.ctx.user.code || '');
   }
 
@@ -468,6 +469,7 @@
       ／ ${esc(text(e, 'st_status'))} ／ ${esc(amount)}
       <div class="st-muted">${rows.map((r) => esc(`${r.name || r.code} ×${r.qty || '?'}：${r.unitPrice === '' ? '単価空欄' : yen(r.unitPrice)}${r.unconfirmed ? '（価格未定）' : ''}`)).join('、')}</div>
       <div class="st-muted">検出理由：${esc(E.parseJson(E.val(e, 'st_detection'), []).join('、'))}</div>
+      ${text(e, 'st_initial_result') ? `<div class="st-muted">初期移行の確認結果：${esc(text(e, 'st_initial_result'))}</div>` : ''}
       ${text(e, 'st_kind') === '価格確認' ? '<div class="st-muted">価格の確認だけを行います。お客様への見積りが必要な場合は「見積りが必要」を押してください。</div>' : ''}
     </div>`;
   }
@@ -513,7 +515,7 @@
     try {
       const rows = await service.history(text(e, 'st_estimate_key'));
       const last = rows[0];
-      const canUndo = last && ['顧客回答', '見積り確定', '見積り不要', '返却確認'].includes(text(last, 'st_action'))
+      const canUndo = last && ['顧客回答', '見積り確定', '見積り不要', '返却確認', '初期移行確認'].includes(text(last, 'st_action'))
         && (isAdmin() || service.userCode(last, 'st_operator') === String(data.ctx.user.code || ''));
       openDialog(() => `<h3>見積りの履歴 ${esc(text(e, 'st_manage_no'))}</h3>
         ${rows.map((h) => historyHtml(h, true)).join('') || '<p>履歴はありません。</p>'}
@@ -523,6 +525,118 @@
     } catch (ex) {
       notice = { error: true, message: msg(ex) };
       render();
+    }
+  }
+
+  async function openInitialEstimate(e) {
+    try {
+      const info = await service.initialEstimateInfo(text(e, 'st_estimate_key'));
+      const current = info.estimate, o = info.order;
+      const priceOnly = text(current, 'st_kind') === '価格確認';
+      const complete = E.priceInputComplete(o);
+      const readOnly = text(current, 'st_origin') !== '初期移行・要確認';
+      let note = '';
+      const choose = (decision, label, cls, disabled) => btn(label, () => estimateAction(
+        '初期移行の確認結果を登録しました：' + label,
+        () => service.decideInitialEstimate(text(current, 'st_estimate_key'), revOf(current), revOf(o), decision, note),
+        true
+      ), cls || '', !!disabled);
+      const show = (v) => esc(v || 'なし');
+      openDialog(() => `<h3>初期移行：過去の対応状況 ${esc(text(o, 'manage_no'))}</h3>
+        <p>${esc(text(o, 'client_name'))} ／ ${esc(itemName(o))}</p>
+        ${estimateSummary(current, o)}
+        <div class="st-past">
+          <h4>受注の現在の記録</h4>
+          <dl>
+            <dt>受注日</dt><dd>${show(text(o, 'order_date'))}</dd>
+            <dt>作業・工程</dt><dd>${show(text(o, 'work_status'))} ／ ${show(text(o, 'process_status'))}</dd>
+            <dt>保管場所・納品</dt><dd>${show(text(o, 'location_status'))} ／ ${show(text(o, 'delivery_status'))}</dd>
+            <dt>納品番号・請求番号</dt><dd>${show(text(o, 'delivery_no'))} ／ ${show(text(o, 'invoice_no'))}</dd>
+            <dt>入金状況</dt><dd>${esc(text(o, 'store_payment_status') || '未確認')}</dd>
+            <dt>備考</dt><dd class="st-prewrap">${show(text(o, 'remark'))}</dd>
+          </dl>
+          <a href="/k/${A.order}/show#record=${encodeURIComponent(idOf(o))}" target="_blank" rel="noopener noreferrer">App16の受注を開く</a>
+        </div>
+        ${info.errors.length ? `<div class="st-error" role="alert">${info.errors.map(esc).join('<br>')}<br>取得できなかった情報があります。App16などで確認してください。</div>` : ''}
+        <h4>関連伝票・入金</h4>
+        ${info.documents.length ? info.documents.map((d) => `<div class="st-history">
+          ${d.id ? `<a href="/k/${esc(d.app)}/show#record=${encodeURIComponent(d.id)}" target="_blank" rel="noopener noreferrer">${esc(d.label)} ${esc(d.number)}</a>` : esc(d.label)}
+          ${d.date ? ' ／ ' + esc(d.date) : ''} ${d.status ? ' ／ ' + esc(d.status) : ''}${d.cancelled ? '（取消済み）' : ''}
+          ${d.note ? `<div class="st-prewrap">${esc(d.note)}</div>` : ''}</div>`).join('')
+          : `<p class="st-muted">${info.errors.length ? '表示できる関連伝票はありません。' : '関連伝票はありません。'}</p>`}
+        <h4>この商品の対応履歴</h4>
+        ${info.history.length ? info.history.map((h) => `<div class="st-history">
+          <div><strong>${esc(fmt(text(h, 'st_performed_at')))}</strong> ${esc(userName(h, 'st_operator') || '自動処理')}</div>
+          <div>${esc(text(h, 'st_action'))}${text(h, 'st_result') ? '：' + esc(text(h, 'st_result')) : ''}</div>
+          ${text(h, 'st_note') ? `<div class="st-prewrap">備考：${esc(text(h, 'st_note'))}</div>` : ''}</div>`).join('')
+          : '<p class="st-muted">対応履歴はありません。</p>'}
+        ${info.tasks.some((t) => Number(text(t, 'st_attempt_count')) > 0 || text(t, 'st_last_result'))
+          ? `<h4>連絡の記録</h4>${info.tasks.filter((t) => Number(text(t, 'st_attempt_count')) > 0 || text(t, 'st_last_result')).map((t) =>
+            `<div class="st-history">${esc(text(t, 'st_task_type'))} ／ 連絡 ${esc(text(t, 'st_attempt_count') || '0')}回 ／ ${esc(text(t, 'st_last_result'))} ${esc(fmt(text(t, 'st_last_attempt_at')))}</div>`).join('')}` : ''}
+        ${C.READ_ORDER_COMMENTS ? `<h4>受注のコメント（最新10件）</h4>${info.comments.length ? info.comments.map((c) =>
+          `<div class="st-history"><div><strong>${esc(fmt(c.at))}</strong> ${esc(c.user)}</div><div class="st-prewrap">${esc(c.text)}</div></div>`).join('')
+          : '<p class="st-muted">表示できるコメントはありません。</p>'}` : ''}
+        ${readOnly ? '' : `<h4>確認結果を登録</h4>
+        <p class="st-muted">導入前の対応を登録しても、新しい連絡回数には加算されません。</p>
+        ${!priceOnly && !complete ? '<p class="st-warning">単価が揃っていないため、「導入前に見積り連絡済み」と「導入前に承認済み」は登録できません。</p>' : ''}
+        <label class="st-field"><span>備考（任意）</span><textarea class="st-input" maxlength="2000" name="initial-estimate-note" data-st-input="${on((el) => { note = el.value; })}">${esc(note)}</textarea></label>
+        <div class="st-actions">
+          ${priceOnly
+            ? choose('needed', '価格確認が必要', 'is-primary') + choose('estimate', '見積りが必要')
+            : choose('needed', '見積り作成が必要', 'is-primary')
+              + choose('contacted', '導入前に見積り連絡済み', '', !complete)
+              + choose('approved', '導入前に承認済み', '', !complete)
+              + choose('declined', '導入前に辞退・返却確認が必要')
+              + choose('declinedDone', '導入前に辞退・返却対応済み')}
+          ${choose('unnecessary', '対応不要')}
+        </div>`}
+        <div class="st-actions">${btn('閉じる', closeDialog)}</div>`);
+    } catch (ex) {
+      notice = { error: true, message: '過去の対応状況を取得できませんでした。' + msg(ex) };
+      render();
+    }
+  }
+
+  function openReviewedEstimate(e) {
+    return openInitialEstimate(e);
+  }
+
+  async function openPriceRecovery(e) {
+    try {
+      const key = text(e, 'st_estimate_key');
+      const p = await service.previewPriceRecovery(key);
+      let note = '';
+      const o = p.order;
+      openDialog(() => `<h3>価格更新の管理者確認 ${esc(text(p.estimate, 'st_manage_no'))}</h3>
+        <p>入力しようとした単価：${esc(p.changes.map((c) => `${c.name}：${yen(c.price)}`).join('、'))}</p>
+        <h4>App16の最新の内容</h4>
+        ${o ? `<div class="st-past">
+          ${E.details(o).map((d) => `<div>${esc(d.name || d.code)} ×${esc(d.qty)}：${esc(d.unitPrice === '' ? '単価空欄' : yen(d.unitPrice))}${d.unconfirmed ? '（価格未定）' : ''}</div>`).join('')}
+          <div>入金状況：${esc(text(o, 'store_payment_status') || '未確認')}</div>
+          <div>納品番号：${esc(text(o, 'delivery_no') || 'なし')} ／ 請求番号：${esc(text(o, 'invoice_no') || 'なし')}</div>
+          <a href="/k/${A.order}/show#record=${encodeURIComponent(idOf(o))}" target="_blank" rel="noopener noreferrer">App16の受注を開く</a>
+        </div>` : '<p class="st-error">対象の受注を取得できませんでした。</p>'}
+        ${p.safe
+          ? `<div class="st-info">${p.state === 'applied' ? '入力した単価は保存済みです。' : '単価はまだ保存されていません。'}関連伝票・入金に問題はありません。再確認して復旧できます。</div>`
+          : `<div class="st-error">自動では復旧できません。<ul>${p.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>`}
+        <div class="st-actions">
+          ${btn('再確認して復旧', () => estimateAction('価格更新を復旧しました。', () => service.recoverEstimate(key, true), false), 'is-primary', !p.safe)}
+          ${btn('最新の内容を再取得', () => openPriceRecovery(p.estimate))}
+        </div>
+        <h4>受注を変更せずに終了する</h4>
+        <p>App16の現在の価格を残し、この保存未完了だけを終了します。見積りは自動確定しません。</p>
+        <label class="st-field"><span>確認した内容（必須）</span><textarea class="st-input" maxlength="2000" name="price-recovery-note" data-st-input="${on((el) => { note = el.value; })}">${esc(note)}</textarea></label>
+        <div class="st-actions">
+          ${btn('確認済みとして終了', () => {
+            if (!note.trim()) { dialogError = '確認した内容を入力してください。'; renderDialog(); return; }
+            estimateAction('受注を変更せず、保存未完了を終了しました。', () => service.cancelPriceUpdate(
+              key, revOf(p.estimate), o ? revOf(o) : '', note), false);
+          }, 'is-danger')}
+          ${btn('閉じる', closeDialog)}
+        </div>`);
+    } catch (ex) {
+      if (dialogOpen) { dialogError = msg(ex); renderDialog(); }
+      else { notice = { error: true, message: msg(ex) }; render(); }
     }
   }
 
@@ -581,7 +695,9 @@
         const o = r.order;
         const active = r.estimate && ['作成中', '確定'].includes(text(r.estimate, 'st_status'));
         return `<div class="st-history"><strong>${esc(text(o, 'manage_no'))}</strong> ${esc(text(o, 'client_name'))} ${esc(itemName(o))}
-          <div class="st-actions">${active ? '<span class="st-muted">見積り登録済み</span>' :
+          <div class="st-actions">${r.estimate && text(r.estimate, 'st_origin') === '初期移行・要確認' && ['作成中', '価格確認中'].includes(text(r.estimate, 'st_status'))
+            ? '<span class="st-muted">初期移行・要確認で過去の対応を確認してください</span>' :
+            active ? '<span class="st-muted">見積り登録済み</span>' :
             btn('見積り対象にする', () => estimateAction('見積りを追加しました。', () => service.addEstimate(idOf(o), revOf(o)), false), 'is-primary')}</div></div>`;
       }).join('')}
       <div class="st-actions">${btn('閉じる', closeDialog)}</div>`);
@@ -600,7 +716,14 @@
     } else if (E.isActive(t) && customerChanged(t)) {
       actions = '<span class="st-warning">対象商品の顧客情報が変わりました。</span>';
     } else if (E.isActive(t)) {
-      if (initial) {
+      if (initial && E.isEstimateType(text(t, 'st_task_type'))) {
+        const e = estimateOf(t);
+        actions = e
+          ? (text(e, 'st_pending_operation')
+            ? '<span class="st-error">見積りは保存未完了です。</span>'
+            : btn('過去の対応を確認', () => openInitialEstimate(e), 'is-primary'))
+          : '<span class="st-warning">最新の内容を確認してください。</span>';
+      } else if (initial) {
         const can = o && E.isReady(o);
         actions = btn('連絡済みだった', () => perform(async () => {
           const saved = await service.decideInitial(id, revOf(t), 'contacted');
@@ -632,7 +755,7 @@
           ${btn('指定日に変更', () => schedule(customDate, false))}${btn('指定日まで保留', () => schedule(customDate, true))}</div>` : ''}
         <div class="st-actions">${btn('備考を追加', () => openNote(id))}${btn('履歴・訂正', () => openHistory(t))}
         ${estimateOf(t) ? btn('見積りの履歴', () => openEstimateHistory(estimateOf(t))) : ''}
-        ${estimateOf(t) && E.isActive(t) && ['作成中', '確定'].includes(text(estimateOf(t), 'st_status')) && !customerChanged(t)
+        ${estimateOf(t) && !initial && E.isActive(t) && ['作成中', '確定'].includes(text(estimateOf(t), 'st_status')) && !customerChanged(t)
           ? btn('見積り不要', () => { const e = estimateOf(t); expanded.delete(id); estimateAction('見積り不要として終了しました。', () => service.dismissEstimate(text(e, 'st_estimate_key'), revOf(e)), true); }) : ''}
         </div>
       </div>`;
@@ -654,6 +777,11 @@
         <span>担当：${esc(userName(t, 'st_assignee') || '未設定')}</span>
       </div>
       ${estimateOf(t) ? estimateSummary(estimateOf(t), o) : ''}
+      ${initial && estimateOf(t) && o ? `<div class="st-past">
+        <div>受注日：${esc(text(o, 'order_date') || 'なし')} ／ 作業：${esc(text(o, 'work_status') || 'なし')} ／ 工程：${esc(text(o, 'process_status') || 'なし')}</div>
+        <div>納品：${esc(text(o, 'delivery_status') || 'なし')}${text(o, 'delivery_no') ? '（' + esc(text(o, 'delivery_no')) + '）' : ''}
+          ／ 請求番号：${esc(text(o, 'invoice_no') || 'なし')} ／ 入金状況：${esc(text(o, 'store_payment_status') || '未確認')}</div>
+      </div>` : ''}
       ${text(t, 'st_hold_reason') ? `<div class="st-muted">保留理由：${esc(text(t, 'st_hold_reason'))}</div>` : ''}
       ${E.isClosed(t) ? `<div class="st-muted">終了理由：${esc(text(t, 'st_close_reason'))}</div>` : ''}
       ${w.length ? `<div class="st-warning">要確認：${esc(w.join('／'))}</div>` : ''}
@@ -745,12 +873,14 @@
       const p = await service.previewInitial();
       openDialog(() => `<h3>初期移行の事前確認</h3>
         <p>A550の受注 ${p.total}件のうち、現在引き渡し可能な商品は ${p.ready}件です。</p>
-        <ul><li>新規に「初期移行・要確認」として登録：${p.create}件</li>
+        <ul><li>新規に「初期移行・要確認」として登録：出来上がり連絡 ${p.create}件</li>
+        ${C.FEATURES.estimates ? `<li>見積り（初期移行・要確認）：${p.estimates || 0}件</li>
+        <li>価格確認（初期移行・要確認）：${p.priceChecks || 0}件</li>` : ''}
         <li>納品済（対象外）：${p.delivered}件</li><li>取消（対象外）：${p.cancelled}件</li></ul>
         <p>受注データは変更しません。お客様への連絡も送信しません。</p>
         <div class="st-actions">
         ${btn('初期移行を実行', () => perform(async () => {
-          const r = await service.executeInitial(p.orderIds);
+          const r = await service.executeInitial(p.orderIds, p.estimateOrderIds || []);
           syncReport = r;
           if (r.errors.length || r.pending) throw new Error(`初期移行が完了していません。エラー${r.errors.length}件、保存未完了${r.pending}件。保存未完了のタスクを再試行してから、もう一度事前確認してください。`);
           dialogOpen = false; dialogRender = null;
@@ -820,10 +950,14 @@
           ${pendingEstimates.map((e) => {
             const key = text(e, 'st_estimate_key');
             const p = E.parseJson(E.val(e, 'st_pending_data'), {});
-            return btn(text(e, 'st_manage_no') + ' の見積りを再試行', () => estimateAction('保存未完了だった処理を完了しました。', () => service.recoverEstimate(key), false))
+            const review = p && p.kind === 'price' && p.review && p.review.required;
+            return `<div class="st-pending-item" data-pending-estimate="${esc(key)}">`
+              + (review ? `<strong>${esc(text(e, 'st_manage_no'))}：管理者確認待ち</strong> ${esc((p.review.reasons || []).join('／'))} ` : '')
+              + (!review ? btn(text(e, 'st_manage_no') + ' の見積りを再試行', () => estimateAction('保存未完了だった処理を完了しました。', () => service.recoverEstimate(key), false)) : '')
               + (isAdmin() && p && p.kind === 'price'
-                ? btn(text(e, 'st_manage_no') + ' の価格更新を中止', () => estimateAction('価格更新の保存未完了を解消しました。App16の価格を確認してください。', () => service.cancelPriceUpdate(key), false))
-                : '');
+                ? btn(text(e, 'st_manage_no') + ' の価格更新を管理者が確認', () => openPriceRecovery(e))
+                : '')
+              + '</div>';
           }).join('')}</div>`;
       }
     }
@@ -923,6 +1057,22 @@
     if (!rows.length) h += loadError ? '' : '<p class="st-empty">該当するタスクはありません。</p>';
     h += groups.slice(0, limit).map(groupHtml).join('');
     if (groups.length > limit) h += btn('さらに表示', () => { limit += 30; render(); });
+
+    if (tab === 'initial' && !focusTask && C.FEATURES.estimates) {
+      const reviewed = (data.estimates || []).filter((e) => text(e, 'st_origin') === '初期移行・確認済み');
+      if (reviewed.length) {
+        h += `<section class="st-reviewed"><h3>初期移行で確認済みの見積り・価格確認 ${reviewed.length}件</h3>
+          ${reviewed.slice(0, limit).map((e) => {
+            const o = data.orderMap.get(text(e, 'st_order_id'));
+            const same = o && text(o, 'personal_customer_id') === text(e, 'st_personal_customer_id');
+            return `<div class="st-history"><strong>${esc(text(e, 'st_manage_no'))}</strong>
+              ${same ? esc(text(o, 'client_name')) : ''} ／ ${esc(text(e, 'st_initial_result'))}
+              ／ 現在：${esc(text(e, 'st_status'))}
+              <div class="st-actions">${same ? btn('過去の対応を確認', () => openReviewedEstimate(e)) : ''}
+              ${btn('見積りの履歴', () => openEstimateHistory(e))}</div></div>`;
+          }).join('')}</section>`;
+      }
+    }
 
     if (tab === 'warning') {
       const linked = new Set(data.tasks.filter(E.isActive).map((t) => text(t, 'st_order_id')));

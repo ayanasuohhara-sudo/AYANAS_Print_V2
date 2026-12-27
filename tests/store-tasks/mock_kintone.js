@@ -6,7 +6,7 @@
   function createMock(options) {
     const opts = options || {};
     const schema = opts.schema;
-    const apps = opts.apps || { order: 16, delivery: 19, customer: 96, invoice: 35, payment: 97, tasks: 101, history: 102, estimates: 103, settings: 104 };
+    const apps = opts.apps || { order: 16, delivery: 19, customer: 96, invoice: 35, payment: 97, corporatePayment: 21, tasks: 101, history: 102, estimates: 103, settings: 104 };
     let db = opts.db || {};
     let nextId = {};
     for (const id of Object.values(apps)) {
@@ -173,6 +173,10 @@
     function execute(method, path, body) {
       const app = Number(body.app);
       if (!db[app]) throw fail('アプリがありません: ' + app, 'GAIA_AP01', 404);
+      if (method === 'GET' && path === '/k/v1/record/comments.json') {
+        const all = (db.__comments && db.__comments[app + ':' + body.record]) || [];
+        return { comments: clone(all) };
+      }
       if (method === 'GET' && path === '/k/v1/records.json') {
         const p = parseQuery(body.query);
         const rows = [...db[app]].sort((a, b) => Number(a.$id.value) - Number(b.$id.value)).filter(p.test).slice(0, p.limit);

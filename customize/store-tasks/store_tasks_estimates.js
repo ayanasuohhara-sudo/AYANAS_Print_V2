@@ -65,20 +65,32 @@
       return out;
     }
 
-    async function finishEstimate(est) {
+    async function finishEstimate(est, justWritten) {
       const op = text(est, 'st_pending_operation');
       if (!op) return est;
       const p = E.parseJson(val(est, 'st_pending_data'), null);
       if (!p) throw err('見積りの保存未完了データを読み取れません。', 'ST_PENDING');
       if (p.kind === 'price') return finishPrice(est, p);
       await createUnique(A.history, 'st_history_key', p.history);
-      const current = await getEstimate(text(est, 'st_estimate_key'));
+      const current = justWritten === true ? est : await getEstimate(text(est, 'st_estimate_key'));
       if (!current) throw err('見積りが見つかりません。');
       if (text(current, 'st_pending_operation') !== op) throw err('見積りが別の操作で更新されました。', 'ST_CONFLICT');
-      await update(A.estimates, current, Object.assign({}, p.patch, {
-        st_pending_operation: '', st_pending_data: ''
-      }));
-      return getEstimate(text(est, 'st_estimate_key'));
+      try {
+        return await h.updateSaved(A.estimates, current, Object.assign({}, p.patch, {
+          st_pending_operation: '', st_pending_data: ''
+        }), () => getEstimate(text(est, 'st_estimate_key')));
+      } catch (e) {
+        if (justWritten === true && e && e.code === 'ST_CONFLICT') {
+          // 別の利用者が同じ保存未完了操作を完了した場合。
+          const latest = await getEstimate(text(est, 'st_estimate_key'));
+          if (latest && !text(latest, 'st_pending_operation')
+            && Number(revOf(latest)) === Number(revOf(current)) + 1
+            && Object.keys(p.patch || {}).every((k) => JSON.stringify(val(latest, k)) === JSON.stringify(p.patch[k]))) {
+            return latest;
+          }
+        }
+        throw e;
+      }
     }
 
     async function changeEstimate(est, order, patch, info, actor) {
@@ -86,23 +98,34 @@
       const op = uid();
       const before = estState(est);
       const history = makeHistory(est, order, info, before, Object.assign({}, before, patch), op, actor);
+      const lock = {
+        st_pending_operation: op,
+        st_pending_data: JSON.stringify({ kind: 'estimate', history, patch })
+      };
+      let locked = null;
       try {
-        await update(A.estimates, est, {
-          st_pending_operation: op,
-          st_pending_data: JSON.stringify({ kind: 'estimate', history, patch })
-        });
+        const res = await update(A.estimates, est, lock);
+        locked = h.savedRecord(est, lock, res);
       } catch (e) {
         const cur = await getEstimate(text(est, 'st_estimate_key')).catch(() => null);
         if (!cur || text(cur, 'st_pending_operation') !== op) throw e;
+        locked = cur;
       }
       try {
-        return await finishEstimate(await getEstimate(text(est, 'st_estimate_key')));
+        if (!locked) locked = await getEstimate(text(est, 'st_estimate_key'));
+        return await finishEstimate(locked, true);
       } catch (e) {
         throw err('見積りを保存できませんでした。' + messageOf(e), 'ST_SAVE_FAILED');
       }
     }
 
-    async function newEstimate(order, previous, kind, reasons, actor, initialContent) {
+    const INITIAL = '初期移行・要確認';
+    const isInitial = (est) => !!est && text(est, 'st_origin') === INITIAL;
+    function assertReviewed(est) {
+      if (isInitial(est)) throw err('「初期移行・要確認」で過去の対応状況を先に確認してください。', 'ST_INITIAL');
+    }
+
+    async function newEstimate(order, previous, kind, reasons, actor, initialContent, initialMigration) {
       const version = previous ? Number(text(previous, 'st_version')) + 1 : 1;
       const key = `A550:estimate:${idOf(order)}:${version}`;
       const op = uid();
@@ -126,6 +149,8 @@
         st_answer: '',
         st_answered_at: '',
         st_return_status: '',
+        st_origin: initialMigration || (!actor && isInitial(previous)) ? INITIAL : '通常',
+        st_initial_result: '',
         st_previous_key: previous ? text(previous, 'st_estimate_key') : '',
         st_pending_operation: '',
         st_pending_data: ''
@@ -139,9 +164,10 @@
       data.st_pending_operation = op;
       data.st_pending_data = JSON.stringify({ kind: 'estimate', history, patch: {} });
       const res = await createUnique(A.estimates, 'st_estimate_key', data);
-      const est = await getEstimate(key);
-      if (!res.created) return est;
-      return finishEstimate(est);
+      if (!res.created) return res.existing || getEstimate(key);
+      const created = h.savedRecord({ $id: { value: String(res.id) } }, data, res);
+      if (created) return finishEstimate(created, true);
+      return finishEstimate(await getEstimate(key));
     }
 
     function confirmedPatch(order, actor, method) {
@@ -192,7 +218,8 @@
         else if (st === ES.draft) type = T.estimateCreate;
         else if (st === ES.confirmed) {
           const contact = taskForEstimate(tasks, latest, T.estimateContact);
-          type = contact && E.isClosed(contact) && text(contact, 'st_close_reason') === '連絡完了'
+          type = text(latest, 'st_initial_result') === '導入前に見積り連絡済み'
+            || (contact && E.isClosed(contact) && text(contact, 'st_close_reason') === '連絡完了')
             ? T.estimateAnswer : T.estimateContact;
         } else if (st === ES.declined && text(latest, 'st_return_status') === '要確認') {
           type = T.returnCheck;
@@ -240,15 +267,34 @@
             st_task_key: `${key}:${type}`,
             st_estimate_key: key,
             st_personal_customer_id: text(est, 'st_personal_customer_id'),
-            st_status: type === T.estimateAnswer ? S.answer : S.open
+            st_status: type === T.estimateAnswer ? S.answer : S.open,
+            st_origin: isInitial(est) ? INITIAL : '通常'
           });
           if (res.created) report.created += 1;
         } else if (E.isClosed(existing)) {
           await mutate(existing, order, {
             st_status: type === T.estimateAnswer ? S.answer : S.open,
             st_closed_at: '', st_closed_by: [], st_close_reason: '',
-            st_hold_type: '', st_hold_reason: ''
+            st_hold_type: '', st_hold_reason: '',
+            ...(isInitial(est) || text(existing, 'st_origin') === INITIAL
+              ? { st_origin: isInitial(est) ? INITIAL : '初期移行・確認済み' } : {})
           }, { action: '再開', result: '見積りの状態変更' }, null);
+          report.updated += 1;
+        } else if ((text(existing, 'st_origin') === INITIAL) !== isInitial(est)) {
+          const reviewed = !isInitial(est);
+          let days = ctx.settings.estimateCreateDueDays;
+          if (type === T.estimateContact || type === T.returnCheck) days = ctx.settings.estimateContactDueDays;
+          if (type === T.estimateAnswer) days = ctx.settings.estimateAnswerDays;
+          const patch = { st_origin: reviewed ? '初期移行・確認済み' : INITIAL };
+          if (reviewed) {
+            patch.st_due_date = type === T.estimateAnswer
+              ? E.addDays(E.today(now()), days) : E.addDue(E.today(now()), days, ctx.settings);
+            patch.st_last_result = text(est, 'st_initial_result');
+          }
+          await mutate(existing, order, patch, {
+            action: '初期移行確認',
+            result: reviewed ? (text(est, 'st_initial_result') || '対応が必要') : INITIAL
+          }, reviewed ? ctx.user : null);
           report.updated += 1;
         } else if (text(existing, 'st_hold_type') === '手動' && text(existing, 'st_due_date') <= E.today(now())) {
           await mutate(existing, order, {
@@ -282,7 +328,7 @@
       };
       const create = async (kind, reasons, initialContent) => {
         await verifyOrder(order);
-        const e = await newEstimate(order, latest, kind, reasons, null, initialContent);
+        const e = await newEstimate(order, latest, kind, reasons, null, initialContent, !!report.initialEstimates);
         replace(e);
         report.updated += 1;
         return e;
@@ -328,7 +374,7 @@
               st_kind: '見積り', st_status: ES.draft,
               st_detection: JSON.stringify(reasons)
             }, '見積り対象へ変更', signals.explicit.join('、'));
-          } else if (E.priceInputComplete(order)) {
+          } else if (!isInitial(latest) && E.priceInputComplete(order)) {
             await auto({ st_status: ES.ended }, '価格入力完了', '価格確認のみ終了');
           }
         } else if ([ES.confirmed, ES.approved].includes(st)) {
@@ -355,7 +401,7 @@
         }
       }
 
-      if (latest && text(latest, 'st_status') === ES.draft && C.FEATURES.estimateAutoConfirm
+      if (latest && !isInitial(latest) && text(latest, 'st_status') === ES.draft && C.FEATURES.estimateAutoConfirm
         && E.canAutoConfirmEstimate(latest, order)) {
         await auto(confirmedPatch(order, null, '自動'), '見積り確定', '自動確定');
       }
@@ -416,18 +462,20 @@
         throw err('見積りが別の操作で更新されました。最新の内容を確認してください。', 'ST_CONFLICT');
       }
       if (text(est, 'st_pending_operation')) throw err('この見積りは保存未完了です。再試行してください。', 'ST_PENDING');
-      const order = await getOrder(text(est, 'st_order_id'));
+      const [order, all, tasks] = await Promise.all([
+        getOrder(text(est, 'st_order_id')),
+        estimatesFor(text(est, 'st_order_id')),
+        tasksFor(text(est, 'st_order_id'))
+      ]);
       if (!order || !E.isStore(order)) throw err('対象のA550受注を確認できません。');
       const terminal = E.terminalReason(order);
       if (terminal) throw err(`対象商品は${terminal}です。`, 'ST_CONFLICT');
       if (text(est, 'st_personal_customer_id') !== text(order, 'personal_customer_id')) {
         throw err('対象商品の顧客情報が変わりました。最新の内容を確認してください。', 'ST_CONFLICT');
       }
-      const all = await estimatesFor(idOf(order));
-      if (text(all[all.length - 1], 'st_estimate_key') !== key) throw err('新しい見積り版があります。', 'ST_CONFLICT');
-      const tasks = await tasksFor(idOf(order));
+      if (!all.length || text(all[all.length - 1], 'st_estimate_key') !== key) throw err('新しい見積り版があります。', 'ST_CONFLICT');
       if (tasks.some((t) => text(t, 'st_pending_operation'))) throw err('この商品のタスクは保存未完了です。再試行してください。', 'ST_PENDING');
-      return { est, order, tasks };
+      return { est, order, tasks, all };
     }
 
     async function addEstimate(orderId, expectedOrderRevision) {
@@ -444,6 +492,7 @@
       const latest = all[all.length - 1] || null;
       if (latest && text(latest, 'st_pending_operation')) throw err('この見積りは保存未完了です。', 'ST_PENDING');
       if (latest && activeEstimate(latest)) {
+        assertReviewed(latest);
         if (text(latest, 'st_status') === ES.price) {
           const saved = await changeEstimate(latest, order, {
             st_kind: '見積り', st_status: ES.draft,
@@ -462,6 +511,7 @@
     async function confirmEstimate(key, revision, expectedOrderRevision) {
       const ctx = await context();
       const { est, order } = await checkedEstimate(key, revision);
+      assertReviewed(est);
       if (text(est, 'st_status') !== ES.draft) throw err('この見積りは確定できる状態ではありません。', 'ST_CONFLICT');
       if (!E.priceInputComplete(order)) throw err('すべての加工行の単価と数量を入力し、価格未定を解除してください。');
       if (expectedOrderRevision != null && revOf(order) !== String(expectedOrderRevision)) {
@@ -477,6 +527,7 @@
     async function dismissEstimate(key, revision) {
       const ctx = await context();
       const { est, order } = await checkedEstimate(key, revision);
+      assertReviewed(est);
       if (!activeEstimate(est)) throw err('この見積りは終了しています。', 'ST_CONFLICT');
       const signals = E.estimateSignals(order);
       const reasons = [...new Set([...E.parseJson(val(est, 'st_detection'), []), ...signals.explicit, ...(signals.price ? ['価格未定'] : [])])];
@@ -536,7 +587,7 @@
       const { est, order } = await checkedEstimate(key, revision);
       const rows = await fetchAll(A.history, `st_task_key = ${q(key)}`);
       const last = rows.sort((a, b) => Number(idOf(b)) - Number(idOf(a)))[0];
-      if (!last || !['顧客回答', '見積り確定', '見積り不要', '返却確認'].includes(text(last, 'st_action'))) {
+      if (!last || !['顧客回答', '見積り確定', '見積り不要', '返却確認', '初期移行確認'].includes(text(last, 'st_action'))) {
         throw err('取り消せる見積り操作がありません。', 'ST_CONFLICT');
       }
       if (ctx.role !== 'admin' && h.userCode(last, 'st_operator') !== String(ctx.user.code || '')) {
@@ -549,10 +600,18 @@
           && Number(text(t, 'st_attempt_count')) > 0);
         if (contacted) throw err('連絡記録があるため、見積りの確定は取り消せません。', 'ST_CONFLICT');
       }
+      if (text(last, 'st_action') === '初期移行確認') {
+        const tasks = await tasksFor(idOf(order));
+        const contacted = tasks.some((t) => text(t, 'st_estimate_key') === key
+          && Number(text(t, 'st_attempt_count')) > 0);
+        if (contacted) throw err('連絡記録があるため、初期移行の確認は取り消せません。', 'ST_CONFLICT');
+      }
       const before = E.parseJson(val(last, 'st_before'), null);
       if (!before) throw err('訂正前の状態を読み取れません。');
       const patch = {};
-      for (const k of ['st_status', 'st_snapshot', 'st_amount_ex', 'st_amount_inc', 'st_confirmed_at',
+      const undoInitial = text(last, 'st_action') === '初期移行確認'
+        ? ['st_origin', 'st_initial_result', 'st_kind', 'st_initial_snapshot'] : [];
+      for (const k of [...undoInitial, 'st_status', 'st_snapshot', 'st_amount_ex', 'st_amount_inc', 'st_confirmed_at',
         'st_confirmed_by', 'st_confirm_method', 'st_answer', 'st_answered_at', 'st_return_status', 'st_detection']) {
         if (Object.prototype.hasOwnProperty.call(before, k)) patch[k] = before[k];
       }
@@ -638,16 +697,18 @@
         if (!Number.isInteger(Number(app)) || Number(app) <= 0) throw err('関連伝票を確認するアプリIDが設定されていません。', 'ST_CONFIG');
       }
       try {
-        const same = await fetchAll(A.order, `manage_no = ${q(manage)}`, ['$id', 'manage_no']);
+        const [same, ...documents] = await Promise.all([
+          fetchAll(A.order, `manage_no = ${q(manage)}`, ['$id', 'manage_no']),
+          ...apps.map(([kind, app, fields]) => {
+            const condition = kind === 'payment'
+              ? `manage_no in (${q(manage)}) or order_record_id = ${Number(idOf(order))}`
+              : `manage_no in (${q(manage)})`;
+            return fetchAll(app, condition, fields);
+          })
+        ]);
         if (same.some((o) => idOf(o) !== idOf(order))) reasons.push('同じ管理番号の受注があります');
-        for (const [kind, app, fields, label] of apps) {
-          let condition;
-          if (kind === 'payment') {
-            condition = `manage_no in (${q(manage)}) or order_record_id = ${Number(idOf(order))}`;
-          } else {
-            condition = `manage_no in (${q(manage)})`;
-          }
-          const rows = await fetchAll(app, condition, fields);
+        for (const [index, [kind, , , label]] of apps.entries()) {
+          const rows = documents[index];
           for (const r of rows) {
             if (cancelledDoc(kind, r)) continue;
             const table = kind === 'delivery' ? 'delivery_detail' : kind === 'invoice' ? 'invoice_detail' : 'store_payment_lines';
@@ -684,6 +745,7 @@
       if (!C.FEATURES.priceUpdate) throw err('価格入力は無効です。', 'ST_DISABLED');
       await context();
       const { est, order } = await checkedEstimate(key);
+      assertReviewed(est);
       if (![ES.price, ES.draft].includes(text(est, 'st_status'))) throw err('この見積りでは価格を入力できません。');
       const reasons = await relatedDocuments(order);
       return { estimate: est, order, rows: missingRows(order), reasons };
@@ -712,65 +774,39 @@
         && E.sameEstimateContent(E.estimateContent(order), p.beforeContent);
     }
 
-    async function releaseEstimate(est, op) {
-      const current = await getEstimate(text(est, 'st_estimate_key'));
+    async function releaseEstimate(est, op, justWritten, extra) {
+      const current = justWritten === true ? est : await getEstimate(text(est, 'st_estimate_key'));
       if (!current || text(current, 'st_pending_operation') !== op) {
         throw err('見積りが別の操作で更新されました。', 'ST_CONFLICT');
       }
-      await update(A.estimates, current, { st_pending_operation: '', st_pending_data: '' });
-      return getEstimate(text(est, 'st_estimate_key'));
+      return h.updateSaved(A.estimates, current, Object.assign({}, extra || {}, {
+        st_pending_operation: '', st_pending_data: ''
+      }), () => getEstimate(text(est, 'st_estimate_key')));
     }
 
-    async function finishPrice(est, p, initialAttempt) {
-      const op = text(est, 'st_pending_operation');
-      await createUnique(A.history, 'st_history_key', p.history);
-      let order = await getOrder(p.orderId);
-      if (!initialAttempt) {
-        const aborted = await findOne(A.history, 'st_history_key', p.history.st_history_key + ':aborted');
-        if (aborted) {
-          await releaseEstimate(est, op);
-          throw err('価格を更新できませんでした。' + text(aborted, 'st_note'), 'ST_PRICE_BLOCKED');
-        }
-      }
+    function priceRows(order, p) {
+      return val(order, 'detail_table').map((r) => {
+        const c = p.changes.find((x) => x.id === String(r.id || ''));
+        return {
+          id: String(r.id),
+          value: c ? { unit_price: { value: c.price }, price_unconfirmed: { value: [] } } : {}
+        };
+      });
+    }
 
-      if (originalMatches(order, p)) {
-        let reasons;
-        try {
-          reasons = await relatedDocuments(order);
-          const again = await getOrder(p.orderId);
-          if (!originalMatches(again, p)) reasons.push('確認中に受注が更新されました');
-          order = again;
-        } catch (e) {
-          reasons = [messageOf(e)];
+    function expectedPriceContent(p) {
+      const content = clone(p.beforeContent);
+      for (const r of content.rows) {
+        const c = p.changes.find((x) => x.id === r.id);
+        if (c) {
+          r.unitPrice = c.price;
+          r.unconfirmed = false;
         }
-        if (reasons.length) {
-          return abortPrice(est, p, order, reasons.join('／'));
-        }
-        const rows = val(order, 'detail_table').map((r) => {
-          const c = p.changes.find((x) => x.id === String(r.id || ''));
-          return {
-            id: String(r.id),
-            value: c ? { unit_price: { value: c.price }, price_unconfirmed: { value: [] } } : {}
-          };
-        });
-        try {
-          await h.writeOrderPrice(p.orderId, p.orderRevision, rows);
-        } catch (e) {
-          const after = await getOrder(p.orderId).catch(() => null);
-          if (!after || !priceMatches(after, p.changes)) {
-            // 結果が不明な場合は保存未完了として残し、再試行で照合する。
-            if (e && e.code === 'ST_CONFLICT') {
-              return abortPrice(est, p, after, messageOf(e));
-            }
-            throw err('価格の保存結果を確認できませんでした。再試行してください。' + messageOf(e), 'ST_SAVE_FAILED');
-          }
-        }
-        order = await getOrder(p.orderId);
       }
+      return content;
+    }
 
-      if (!order || !priceMatches(order, p.changes)) {
-        throw err('価格更新後の受注内容が一致しません。管理者がApp16を確認してください。', 'ST_CONFLICT');
-      }
+    function completionHistory(p, order, reasons) {
       const done = Object.assign({}, p.history, {
         st_history_key: p.history.st_history_key + ':done',
         st_action: '価格更新完了',
@@ -778,20 +814,280 @@
         st_performed_at: now().toISOString(),
         st_snapshot: JSON.stringify(E.snapshot(order))
       });
-      const reasons = await relatedDocuments(order).catch((e) => [messageOf(e)]);
       if (reasons.length) done.st_note = (done.st_note ? done.st_note + '／' : '') + '更新後の確認：' + reasons.join('／');
-      await createUnique(A.history, 'st_history_key', done);
-      const released = await releaseEstimate(est, op);
-      if (released && reasons.length) {
-        Object.defineProperty(released, 'priceWarning', {
-          value: '価格は保存しましたが、更新後の関連伝票を確認してください。' + reasons.join('／'),
-          enumerable: false, configurable: true
+      return done;
+    }
+
+    // App21の法人入金は請求書に紐づく。取消済み請求書への入金も復旧時に確認する。
+    async function corporatePayments(order) {
+      if (!A.corporatePayment) return [];
+      const manage = text(order, 'manage_no');
+      const invoices = manage ? await fetchAll(A.invoice, `manage_no in (${q(manage)})`, ['$id', 'invoice_no', 'invoice_detail']) : [];
+      const numbers = new Set();
+      const ids = new Set();
+      if (text(order, 'invoice_no')) numbers.add(text(order, 'invoice_no'));
+      for (const inv of invoices) {
+        if (text(inv, 'invoice_no')) numbers.add(text(inv, 'invoice_no'));
+        ids.add(Number(idOf(inv)));
+      }
+      if (text(order, 'invoice_no')) {
+        const direct = await fetchAll(A.invoice, `invoice_no = ${q(text(order, 'invoice_no'))}`, ['$id', 'invoice_no']);
+        for (const inv of direct) ids.add(Number(idOf(inv)));
+      }
+      if (!numbers.size && !ids.size) return [];
+      const conditions = [];
+      if (numbers.size) conditions.push(`invoice_no in (${[...numbers].map(q).join(',')})`);
+      if (ids.size) conditions.push(`invoice_record_id in (${[...ids].join(',')})`);
+      const payments = await fetchAll(A.corporatePayment, conditions.join(' or '),
+        ['$id', 'payment_no', 'payment_allocation', 'payment_record_status']);
+      const out = [];
+      for (const pay of payments) {
+        if (text(pay, 'payment_record_status') === '取消') continue;
+        const lines = val(pay, 'payment_allocation');
+        if (!Array.isArray(lines)) throw err('法人入金の明細を取得できませんでした。');
+        if (lines.some((l) => numbers.has(text(l.value, 'invoice_no'))
+          || (text(l.value, 'invoice_record_id') !== '' && ids.has(Number(text(l.value, 'invoice_record_id')))))) {
+          out.push(`法人入金 ${text(pay, 'payment_no') || idOf(pay)} があります`);
+        }
+      }
+      return out;
+    }
+
+    async function inspectPriceRecovery(est, p) {
+      const result = { order: null, state: 'unknown', reasons: [], history: [], safe: false };
+      const reasons = result.reasons;
+      if (!p || !p.history || !Array.isArray(p.changes) || !p.changes.length || !p.beforeContent
+        || !Array.isArray(p.beforeContent.rows) || !p.orderId) {
+        reasons.push('保存未完了の価格更新データを読み取れません');
+        return result;
+      }
+      try {
+        const key = p.history.st_history_key;
+        const [order, history] = await Promise.all([
+          getOrder(p.orderId),
+          fetchAll(A.history, `st_history_key in (${[key, key + ':done', key + ':aborted'].map(q).join(',')})`)
+        ]);
+        result.order = order;
+        result.history = history;
+        const aborted = history.find((x) => text(x, 'st_history_key') === key + ':aborted');
+        const done = history.find((x) => text(x, 'st_history_key') === key + ':done');
+        if (!order) {
+          reasons.push('対象の受注が見つかりません');
+          return result;
+        }
+        const originalManage = E.str(p.history.st_manage_no);
+        if (text(order, 'manage_no') !== originalManage) reasons.push('管理番号が変更されています');
+        if (text(order, 'personal_customer_id') !== E.str(p.beforeContent.personalCustomerId)
+          || text(est, 'st_personal_customer_id') !== text(order, 'personal_customer_id')) {
+          reasons.push('対象商品の顧客情報が変更されています');
+        }
+        if (![ES.price, ES.draft].includes(text(est, 'st_status'))) reasons.push('見積りの状態が変更されています');
+
+        if (originalMatches(order, p)) {
+          result.state = 'unapplied';
+          if (!C.FEATURES.priceUpdate) reasons.push('価格入力が無効です');
+          if (done) reasons.push('価格更新完了の履歴がありますが、受注の単価は更新前のままです');
+          for (const c of p.changes) {
+            const row = (val(order, 'detail_table') || []).find((r) => String(r.id || '') === c.id);
+            if (!row || text(row.value, 'unit_price') !== '') reasons.push('入力対象の加工行が単価空欄ではありません');
+          }
+        } else if (priceMatches(order, p.changes)
+          && E.sameEstimateContent(E.estimateContent(order), expectedPriceContent(p))) {
+          result.state = 'applied';
+          if (aborted) reasons.push('価格更新中止の履歴がありますが、受注に単価が保存されています');
+        } else {
+          reasons.push('最新の単価または加工内容が、保存開始時および入力した内容と一致しません');
+        }
+
+        const [related, corporate] = await Promise.all([relatedDocuments(order), corporatePayments(order)]);
+        reasons.push(...related, ...corporate);
+        if (originalManage && text(order, 'manage_no') !== originalManage) {
+          const oldOrder = Object.assign({}, order, { manage_no: { value: originalManage } });
+          reasons.push(...await relatedDocuments(oldOrder), ...await corporatePayments(oldOrder));
+        }
+        // 関連伝票の確認中に受注が変わっていないことを確認する。
+        const again = await getOrder(p.orderId);
+        if (!again || revOf(again) !== revOf(order)) {
+          reasons.push('確認中に受注が更新されました');
+          result.order = again;
+        }
+        result.aborted = aborted || null;
+      } catch (e) {
+        reasons.push('最新の価格・関連伝票・入金状況を確認できませんでした。' + messageOf(e));
+      }
+      result.reasons = [...new Set(reasons)];
+      result.safe = result.reasons.length === 0 && ['unapplied', 'applied'].includes(result.state);
+      return result;
+    }
+
+    async function holdPrice(est, p, inspection) {
+      const op = text(est, 'st_pending_operation');
+      const reason = inspection.reasons.join('／') || '安全性を確認できません';
+      const current = await getEstimate(text(est, 'st_estimate_key'));
+      if (!current || text(current, 'st_pending_operation') !== op) {
+        throw err('見積りが別の操作で更新されました。', 'ST_CONFLICT');
+      }
+      const stored = E.parseJson(val(current, 'st_pending_data'), null) || p;
+      const review = {
+        required: true,
+        at: now().toISOString(),
+        reasons: inspection.reasons.length ? inspection.reasons : [reason],
+        state: inspection.state,
+        orderRevision: inspection.order ? revOf(inspection.order) : '',
+        content: inspection.order ? E.estimateContent(inspection.order) : null,
+        paymentStatus: inspection.order ? text(inspection.order, 'store_payment_status') : ''
+      };
+      const next = Object.assign({}, stored, { review });
+      try {
+        await update(A.estimates, current, { st_pending_data: JSON.stringify(next) });
+      } catch (e) {
+        throw err('価格更新の安全性を確認できません。管理者に確認してください。' + reason + '／' + messageOf(e), 'ST_ADMIN_REVIEW');
+      }
+      if (p && p.history && p.history.st_history_key) {
+        const history = Object.assign({}, p.history, {
+          st_history_key: p.history.st_history_key + ':review:' + uid(),
+          st_action: '価格更新の管理者確認待ち',
+          st_result: '管理者確認待ち',
+          st_performed_at: now().toISOString(),
+          st_operator: [],
+          st_snapshot: JSON.stringify(E.snapshot(inspection.order)),
+          st_after: JSON.stringify(review),
+          st_note: reason
         });
+        try { await createUnique(A.history, 'st_history_key', history); }
+        catch (e) {
+          throw err('価格更新は管理者の確認待ちです。' + reason + '／履歴を保存できませんでした。' + messageOf(e), 'ST_ADMIN_REVIEW');
+        }
+      }
+      throw err('価格更新は管理者の確認待ちです。' + reason, 'ST_ADMIN_REVIEW');
+    }
+
+    async function recoverPrice(est, p, adminRetry) {
+      const op = text(est, 'st_pending_operation');
+      if (p.review && p.review.required && !adminRetry) {
+        throw err('価格更新は管理者の確認待ちです。' + (p.review.reasons || []).join('／'), 'ST_ADMIN_REVIEW');
+      }
+      let inspection = await inspectPriceRecovery(est, p);
+      if (!inspection.safe) return holdPrice(est, p, inspection);
+      let order = inspection.order;
+
+      if (inspection.aborted) {
+        await releaseEstimate(est, op, true);
+        throw err('価格を更新できませんでした。' + text(inspection.aborted, 'st_note'), 'ST_PRICE_BLOCKED');
+      }
+
+      // 開始履歴が未保存なら補う。
+      if (!inspection.history.some((x) => text(x, 'st_history_key') === p.history.st_history_key)) {
+        await createUnique(A.history, 'st_history_key', p.history);
+      }
+
+      if (inspection.state === 'unapplied') {
+        // 管理者確認待ちへの変更など、別の操作がないことを書き込み前に確認する。
+        const current = await getEstimate(text(est, 'st_estimate_key'));
+        if (!current || text(current, 'st_pending_operation') !== op || revOf(current) !== revOf(est)) {
+          throw err('見積りが別の操作で更新されました。', 'ST_CONFLICT');
+        }
+        try {
+          await h.writeOrderPrice(p.orderId, p.orderRevision, priceRows(order, p));
+        } catch (e) {
+          const after = await inspectPriceRecovery(est, p);
+          if (!after.safe || after.state !== 'applied') {
+            after.reasons = [...new Set([...after.reasons, '復旧時の価格保存結果：' + messageOf(e)])];
+            return holdPrice(est, p, after);
+          }
+        }
+        inspection = await inspectPriceRecovery(est, p);
+        if (!inspection.safe || inspection.state !== 'applied') {
+          if (inspection.state !== 'applied' && !inspection.reasons.length) inspection.reasons.push('復旧後の価格を確認できません');
+          return holdPrice(est, p, inspection);
+        }
+        order = inspection.order;
+      }
+
+      await createUnique(A.history, 'st_history_key', completionHistory(p, order, []));
+      return releaseEstimate(est, op, true);
+    }
+
+    async function finishPrice(est, p, initialAttempt, knownOrder, adminRetry) {
+      if (!initialAttempt) return recoverPrice(est, p, adminRetry);
+      const op = text(est, 'st_pending_operation');
+      await createUnique(A.history, 'st_history_key', p.history);
+      // 開始時に確認した受注のリビジョンを指定して書き込む。
+      // その間に受注が変わっていれば、kintoneが更新を拒否する。
+      let order = knownOrder || await getOrder(p.orderId);
+      let written = null;
+
+      if (originalMatches(order, p)) {
+        let reasons;
+        try {
+          reasons = await relatedDocuments(order);
+        } catch (e) {
+          reasons = [messageOf(e)];
+        }
+        if (reasons.length) {
+          return abortPrice(est, p, order, reasons.join('／'), true);
+        }
+        try {
+          written = await h.writeOrderPrice(p.orderId, p.orderRevision, priceRows(order, p));
+        } catch (e) {
+          const after = await getOrder(p.orderId).catch(() => null);
+          if (!after || !priceMatches(after, p.changes)) {
+            // 結果が不明な場合は保存未完了として残し、再試行で照合する。
+            if (e && e.code === 'ST_CONFLICT') {
+              return abortPrice(est, p, after, messageOf(e), true);
+            }
+            throw err('価格の保存結果を確認できませんでした。再試行してください。' + messageOf(e), 'ST_SAVE_FAILED');
+          }
+        }
+        // 保存された実際の単価と計算金額を読み取る。
+        const beforeWrite = order;
+        const [actual, checked] = await Promise.all([
+          getOrder(p.orderId),
+          relatedDocuments(beforeWrite).then((r) => ({ reasons: r }), (e) => ({ reasons: [messageOf(e)] }))
+        ]);
+        order = actual;
+        if (!order || !priceMatches(order, p.changes)) {
+          throw err('価格更新後の受注内容が一致しません。管理者がApp16を確認してください。', 'ST_CONFLICT');
+        }
+        let afterReasons = checked.reasons;
+        if (text(order, 'manage_no') !== text(beforeWrite, 'manage_no')
+          || text(order, 'delivery_no') || text(order, 'invoice_no')
+          || text(order, 'store_payment_status') !== '未入金'
+          || !E.isStore(order) || E.terminalReason(order)) {
+          afterReasons = [...new Set([...afterReasons, ...await relatedDocuments(order).catch((e) => [messageOf(e)])])];
+        }
+        if (!E.sameEstimateContent(E.estimateContent(order), expectedPriceContent(p))) {
+          return holdPrice(est, p, await inspectPriceRecovery(est, p));
+        }
+        if (written && written.revision != null && String(written.revision) !== revOf(order)) {
+          // 保存後に別の更新があった場合も、実際に読み取った内容で判断する。
+          afterReasons = [...new Set([...afterReasons, ...await relatedDocuments(order).catch((e) => [messageOf(e)])])];
+        }
+        return completeInitialPrice(est, p, order, afterReasons);
+      }
+
+      // 開始後に受注が変わっていた場合は、復旧と同じ確認を行う。
+      return recoverPrice(est, p, false);
+    }
+
+    async function completeInitialPrice(est, p, order, reasons) {
+      await createUnique(A.history, 'st_history_key', completionHistory(p, order, reasons));
+      // 更新後に関連伝票が見つかった場合は、自動確定せずスタッフの確認を待つ。
+      const extra = reasons.length ? { st_initial_snapshot: JSON.stringify(E.estimateContent(order)) } : {};
+      const released = await releaseEstimate(est, text(est, 'st_pending_operation'), true, extra);
+      if (released) {
+        Object.defineProperty(released, 'savedOrder', { value: order, enumerable: false, configurable: true });
+        if (reasons.length) {
+          Object.defineProperty(released, 'priceWarning', {
+            value: '価格は保存しましたが、更新後の関連伝票を確認してください。' + reasons.join('／'),
+            enumerable: false, configurable: true
+          });
+        }
       }
       return released;
     }
 
-    async function abortPrice(est, p, order, reason) {
+    async function abortPrice(est, p, order, reason, justWritten) {
       const aborted = Object.assign({}, p.history, {
         st_history_key: p.history.st_history_key + ':aborted',
         st_action: '価格更新中止',
@@ -800,7 +1096,7 @@
         st_note: reason
       });
       await createUnique(A.history, 'st_history_key', aborted);
-      await releaseEstimate(est, text(est, 'st_pending_operation'));
+      await releaseEstimate(est, text(est, 'st_pending_operation'), justWritten);
       throw err('価格を更新できませんでした。' + reason, 'ST_PRICE_BLOCKED');
     }
 
@@ -808,7 +1104,8 @@
       requireEnabled();
       if (!C.FEATURES.priceUpdate) throw err('価格入力は無効です。', 'ST_DISABLED');
       const ctx = await context();
-      const { est, order } = await checkedEstimate(key, estimateRevision);
+      const { est, order, tasks, all } = await checkedEstimate(key, estimateRevision);
+      assertReviewed(est);
       if (![ES.price, ES.draft].includes(text(est, 'st_status'))) throw err('この見積りでは価格を入力できません。');
       if (revOf(order) !== String(orderRevision)) throw err('受注が別の操作で更新されました。最新の内容を確認してください。', 'ST_CONFLICT');
       const missing = missingRows(order);
@@ -835,46 +1132,268 @@
         kind: 'price', orderId: idOf(order), orderRevision: revOf(order),
         beforeContent: E.estimateContent(order), changes: clone(changes), history
       };
+      const lock = { st_pending_operation: op, st_pending_data: JSON.stringify(p) };
+      let locked = null;
       try {
-        await update(A.estimates, est, { st_pending_operation: op, st_pending_data: JSON.stringify(p) });
+        const res = await update(A.estimates, est, lock);
+        locked = h.savedRecord(est, lock, res);
       } catch (e) {
         const cur = await getEstimate(key).catch(() => null);
         if (!cur || text(cur, 'st_pending_operation') !== op) throw e;
+        locked = cur;
       }
-      const locked = await getEstimate(key);
-      const saved = await finishPrice(locked, p, true);
-      await afterSaved(idOf(order), ctx);
+      if (!locked) locked = await getEstimate(key);
+      const saved = await finishPrice(locked, p, true, order);
+      try {
+        const report = emptyReport();
+        report.estimateTaskCache = new Map([[String(idOf(order)), tasks]]);
+        const estimates = all.map((e) => idOf(e) === idOf(saved) ? saved : e);
+        await reconcileWithRepair(idOf(order), saved.savedOrder || await getOrder(idOf(order)), ctx, report, estimates);
+      } catch (e) {
+        throw err('操作は保存されましたが、一覧の更新が完了していません。「更新」で再同期してください。' + messageOf(e), 'ST_SYNC_PENDING');
+      }
       return saved;
     }
 
-    async function recoverEstimate(key) {
+    async function recoverEstimate(key, adminRetry) {
       requireEnabled();
       const ctx = await context();
       const est = await getEstimate(key);
       if (!est) throw err('見積りが見つかりません。');
-      const saved = await finishEstimate(est);
+      const p = E.parseJson(val(est, 'st_pending_data'), null);
+      if (adminRetry === true && ctx.role !== 'admin') throw err('管理者のみ実行できます。', 'ST_FORBIDDEN');
+      const saved = p && p.kind === 'price'
+        ? await recoverPrice(est, p, adminRetry === true && ctx.role === 'admin')
+        : await finishEstimate(est);
       await afterSaved(text(est, 'st_order_id'), ctx);
       return saved;
     }
 
-    async function cancelPriceUpdate(key) {
+    async function previewPriceRecovery(key) {
+      requireEnabled();
+      const ctx = await context();
+      if (ctx.role !== 'admin') throw err('価格更新の確認は管理者のみ実行できます。', 'ST_FORBIDDEN');
+      const est = await getEstimate(key);
+      const p = est && E.parseJson(val(est, 'st_pending_data'), null);
+      if (!est || !text(est, 'st_pending_operation') || !p || p.kind !== 'price') {
+        throw err('確認できる価格更新がありません。', 'ST_CONFLICT');
+      }
+      const inspection = await inspectPriceRecovery(est, p);
+      return {
+        estimate: est, operation: text(est, 'st_pending_operation'),
+        changes: p.changes || [], order: inspection.order,
+        state: inspection.state, reasons: inspection.reasons, safe: inspection.safe
+      };
+    }
+
+    async function cancelPriceUpdate(key, expectedRevision, expectedOrderRevision, note) {
       requireEnabled();
       const ctx = await context();
       if (ctx.role !== 'admin') throw err('価格更新の中止は管理者のみ実行できます。', 'ST_FORBIDDEN');
+      const content = E.str(note);
+      if (content.length > 2000) throw err('備考は2000文字以内で入力してください。');
       const est = await getEstimate(key);
       const p = est && E.parseJson(val(est, 'st_pending_data'), null);
-      if (!p || p.kind !== 'price') throw err('中止できる価格更新がありません。');
-      const order = await getOrder(p.orderId);
-      if (order && priceMatches(order, p.changes)) {
-        return recoverEstimate(key);
+      if (!est || !text(est, 'st_pending_operation') || !p || p.kind !== 'price') {
+        throw err('中止できる価格更新がありません。');
       }
-      try {
-        await abortPrice(est, p, order, '管理者が保存未完了の価格更新を中止しました');
-      } catch (e) {
-        if (e.code !== 'ST_PRICE_BLOCKED') throw e;
+      if (expectedRevision != null && revOf(est) !== String(expectedRevision)) {
+        throw err('見積りが別の操作で更新されました。最新の内容を確認してください。', 'ST_CONFLICT');
       }
-      await afterSaved(p.orderId, ctx);
-      return getEstimate(key);
+      const inspection = await inspectPriceRecovery(est, p);
+      const order = inspection.order;
+      if (expectedOrderRevision !== undefined
+        && String(order ? revOf(order) : '') !== String(expectedOrderRevision == null ? '' : expectedOrderRevision)) {
+        throw err('確認画面の表示後に受注が更新されました。最新の内容を確認してください。', 'ST_CONFLICT');
+      }
+      if (inspection.safe && expectedRevision == null) return recoverEstimate(key);
+      if (!content) {
+        if (expectedRevision != null) throw err('管理者が確認した内容を備考に入力してください。');
+      }
+      // 受注は変更せず、現在の内容を管理者が確認したものとして保存未完了を終了する。
+      const op = text(est, 'st_pending_operation');
+      const patch = {};
+      if (order) patch.st_initial_snapshot = JSON.stringify(E.estimateContent(order));
+      const history = Object.assign({}, p.history || {}, {
+        st_history_key: op + ':admin-close:' + key,
+        st_operation_id: op,
+        st_task_key: key,
+        st_order_id: text(est, 'st_order_id'),
+        st_manage_no: text(est, 'st_manage_no'),
+        st_personal_customer_id: text(est, 'st_personal_customer_id'),
+        st_action: '価格更新の管理者確認',
+        st_result: '受注を変更せず保存未完了を終了',
+        st_performed_at: now().toISOString(),
+        st_operator: users(ctx.user),
+        st_snapshot: JSON.stringify(E.snapshot(order)),
+        st_after: JSON.stringify({ state: inspection.state, reasons: inspection.reasons, content: order ? E.estimateContent(order) : null }),
+        st_note: [content, ...inspection.reasons].filter(Boolean).join('／')
+      });
+      // 中断しても履歴と終了処理を同じ内容で完了できるよう、通常の見積り操作に切り替える。
+      const pending = { kind: 'estimate', history, patch };
+      const locked = await h.updateSaved(A.estimates, est, {
+        st_pending_data: JSON.stringify(pending)
+      }, () => getEstimate(key));
+      const saved = await finishEstimate(locked, true);
+      await afterSaved(text(est, 'st_order_id'), ctx);
+      return saved;
+    }
+
+    async function initialEstimateInfo(key) {
+      requireEnabled();
+      await context(false);
+      const est = await getEstimate(key);
+      if (!est) throw err('見積りが見つかりません。');
+      const order = await getOrder(text(est, 'st_order_id'));
+      if (!order || !E.isStore(order)) throw err('対象のA550受注を確認できません。');
+      if (text(est, 'st_personal_customer_id') !== text(order, 'personal_customer_id')) {
+        throw err('対象商品の顧客情報が変わりました。最新の内容を確認してください。', 'ST_CONFLICT');
+      }
+      const manage = text(order, 'manage_no');
+      const errors = [];
+      const documents = [];
+      const specs = [
+        ['delivery', A.delivery, 'delivery_detail', 'delivery_no', '納品書'],
+        ['invoice', A.invoice, 'invoice_detail', 'invoice_no', '請求書'],
+        ['payment', A.payment, 'store_payment_lines', 'store_payment_no', '店舗入金']
+      ];
+      const jobs = specs.map(async ([kind, app, table, number, label]) => {
+        if (!manage) return;
+        try {
+          const condition = kind === 'payment'
+            ? `manage_no in (${q(manage)}) or order_record_id = ${Number(idOf(order))}`
+            : `manage_no in (${q(manage)})`;
+          const rows = await fetchAll(app, condition);
+          for (const r of rows) {
+            const lines = val(r, table);
+            if (!Array.isArray(lines)) throw err(label + 'の明細を取得できませんでした。');
+            if (!lines.some((l) => text(l.value, 'manage_no') === manage
+              || (kind === 'payment' && text(l.value, 'order_record_id') === idOf(order)))) continue;
+            const status = kind === 'delivery'
+              ? [text(r, 'aggregation_status'), text(r, 'invoice_status')].filter(Boolean).join('・')
+              : kind === 'invoice'
+                ? [text(r, 'invoice_status'), text(r, 'payment_status')].filter(Boolean).join('・')
+                : text(r, 'payment_status');
+            documents.push({
+              kind, app, id: idOf(r), label, number: text(r, number) || idOf(r), status,
+              cancelled: cancelledDoc(kind, r),
+              date: text(r, kind === 'delivery' ? 'delivery_date' : kind === 'invoice' ? 'invoice_date' : 'payment_date'),
+              note: kind === 'invoice' ? text(r, 'remarks') : kind === 'payment' ? text(r, 'notes') : ''
+            });
+          }
+        } catch (e) {
+          errors.push(label + 'を取得できませんでした。' + messageOf(e));
+        }
+      });
+      let history = [];
+      let comments = [];
+      jobs.push((async () => {
+        try {
+          const rows = await fetchAll(A.history, `st_order_id = ${q(idOf(order))}`);
+          history = rows.filter((r) => !text(r, 'st_personal_customer_id')
+            || text(r, 'st_personal_customer_id') === text(order, 'personal_customer_id'))
+            .sort((a, b) => Number(idOf(b)) - Number(idOf(a)));
+        } catch (e) { errors.push('対応履歴を取得できませんでした。' + messageOf(e)); }
+      })());
+      jobs.push((async () => {
+        try {
+          const corporate = await corporatePayments(order);
+          for (const c of corporate) documents.push({ kind: 'corporate', label: '法人入金', number: '', status: c, cancelled: false });
+        } catch (e) { errors.push('法人入金を取得できませんでした。' + messageOf(e)); }
+      })());
+      jobs.push((async () => {
+        if (!C.READ_ORDER_COMMENTS) return;
+        try {
+          const res = await request('GET', '/k/v1/record/comments.json', {
+            app: A.order, record: idOf(order), order: 'desc', limit: 10
+          });
+          comments = (res && Array.isArray(res.comments) ? res.comments : []).map((c) => ({
+            text: c.text || '', at: c.createdAt || '',
+            user: c.creator ? (c.creator.name || c.creator.code || '') : ''
+          }));
+        } catch (e) { errors.push('受注のコメントを取得できませんでした。' + messageOf(e)); }
+      })());
+      await Promise.all(jobs);
+      if (!manage) errors.push('管理番号がないため、関連伝票を確認できません。');
+      const orderIndex = { delivery: 0, invoice: 1, payment: 2, corporate: 3 };
+      documents.sort((a, b) => orderIndex[a.kind] - orderIndex[b.kind] || Number(a.id || 0) - Number(b.id || 0));
+      const tasks = (await fetchAll(A.tasks, `st_order_id = ${q(idOf(order))}`))
+        .filter((t) => text(t, 'st_personal_customer_id') === text(order, 'personal_customer_id'));
+      return { estimate: est, order, documents, history, comments, tasks, errors };
+    }
+
+    async function decideInitialEstimate(key, revision, expectedOrderRevision, decision, note) {
+      requireEnabled();
+      const ctx = await context();
+      const { est, order } = await checkedEstimate(key, revision);
+      if (!isInitial(est)) throw err('初期移行の確認対象ではありません。', 'ST_CONFLICT');
+      if (!activeEstimate(est)) throw err('この見積りは終了しています。', 'ST_CONFLICT');
+      if (expectedOrderRevision != null && revOf(order) !== String(expectedOrderRevision)) {
+        throw err('表示後に受注が更新されました。最新の内容を確認してください。', 'ST_CONFLICT');
+      }
+      const content = E.str(note);
+      if (content.length > 2000) throw err('備考は2000文字以内で入力してください。');
+      const priceOnly = text(est, 'st_kind') === '価格確認';
+      const labels = {
+        needed: priceOnly ? '価格確認が必要' : '見積り作成が必要',
+        estimate: '見積りが必要',
+        contacted: '導入前に見積り連絡済み',
+        approved: '導入前に承認済み',
+        declined: '導入前に辞退（返却確認が必要）',
+        declinedDone: '導入前に辞退（返却対応済み・不要）',
+        unnecessary: '対応不要'
+      };
+      if (!Object.prototype.hasOwnProperty.call(labels, decision)) throw err('確認結果が不正です。');
+      if (priceOnly && !['needed', 'estimate', 'unnecessary'].includes(decision)) {
+        throw err('価格確認では選択できない結果です。');
+      }
+      if (!priceOnly && decision === 'estimate') throw err('確認結果が不正です。');
+
+      let patch = { st_origin: '初期移行・確認済み', st_initial_result: labels[decision] };
+      const signals = E.estimateSignals(order);
+      const detection = JSON.stringify([...new Set([
+        ...E.parseJson(val(est, 'st_detection'), []), ...signals.explicit, ...(signals.price ? ['価格未定'] : [])
+      ])]);
+      if (decision === 'needed' || decision === 'estimate') {
+        if (decision === 'estimate') {
+          patch.st_kind = '見積り';
+          patch.st_status = ES.draft;
+        } else if (priceOnly && E.priceInputComplete(order)) {
+          patch.st_status = ES.ended;
+        }
+      } else if (decision === 'contacted' || decision === 'approved') {
+        if (!E.priceInputComplete(order)) {
+          throw err('現在の単価が揃っていないため、導入前の見積り金額を確定できません。「見積り作成が必要」を選ぶか、App16で単価を確認してください。');
+        }
+        Object.assign(patch, confirmedPatch(order, ctx.user, '初期移行'));
+        if (decision === 'approved') {
+          Object.assign(patch, { st_status: ES.approved, st_answer: '承認', st_answered_at: now().toISOString() });
+        }
+      } else if (decision === 'declined' || decision === 'declinedDone') {
+        Object.assign(patch, {
+          st_status: ES.declined,
+          st_answer: '辞退',
+          st_answered_at: now().toISOString(),
+          st_return_status: decision === 'declined' ? '要確認' : '返却不要',
+          st_detection: detection,
+          st_snapshot: JSON.stringify(E.estimateContent(order))
+        });
+      } else if (decision === 'unnecessary') {
+        Object.assign(patch, {
+          st_status: ES.unnecessary,
+          st_detection: detection,
+          st_snapshot: JSON.stringify(E.estimateContent(order))
+        });
+      }
+      await verifyOrder(order);
+      const saved = await changeEstimate(est, order, patch, {
+        action: '初期移行確認',
+        result: labels[decision],
+        answer: ['approved', 'declined', 'declinedDone'].includes(decision) ? patch.st_answer : '',
+        note: content
+      }, ctx.user);
+      await afterSaved(idOf(order), ctx);
+      return saved;
     }
 
     async function searchOrders(query) {
@@ -896,7 +1415,8 @@
       enabled, reconcile: reconcileWithRepair, refreshOrder, finishEstimate,
       addEstimate, confirmEstimate, dismissEstimate, answerEstimate, resolveReturn,
       undoEstimate, recordContact, checkTask, previewPrice, updatePrices,
-      recoverEstimate, cancelPriceUpdate, searchOrders, relatedDocuments
+      recoverEstimate, cancelPriceUpdate, previewPriceRecovery, searchOrders, relatedDocuments,
+      initialEstimateInfo, decideInitialEstimate
     };
   }
 

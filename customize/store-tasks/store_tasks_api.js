@@ -68,7 +68,7 @@
         if (!Number.isInteger(Number(A[k])) || Number(A[k]) <= 0) throw err('お客様対応アプリのIDが設定されていません。', 'ST_CONFIG');
       }
       const ids = ['tasks', 'history', 'estimates', 'settings'].map((k) => Number(A[k]));
-      const existing = [A.order, A.delivery, A.customer, A.portal, A.calendar, A.invoice, A.payment]
+      const existing = [A.order, A.delivery, A.customer, A.portal, A.calendar, A.invoice, A.payment, A.corporatePayment]
         .filter((v) => v != null).map(Number);
       if (new Set(ids).size !== 4 || ids.some((id) => existing.includes(id))) {
         throw err('お客様対応アプリのIDが既存アプリまたは相互に重複しています。', 'ST_CONFIG');
@@ -183,7 +183,7 @@
     async function createUnique(app, field, data) {
       try {
         const res = await request('POST', '/k/v1/record.json', { app, record: pack(data) });
-        return { id: String(res.id), created: true };
+        return { id: String(res.id), created: true, revision: res.revision };
       } catch (e) {
         let existing = null;
         try { existing = await findOne(app, field, data[field]); } catch (_) { existing = null; }
@@ -203,6 +203,20 @@
         }
         throw e;
       }
+    }
+
+    // kintoneが返す保存後のリビジョンを使い、保存直後の再取得を省く。
+    // 次の書き込みもこのリビジョンを指定するため、他の操作との競合は検出できる。
+    function savedRecord(rec, data, res) {
+      if (!res || res.revision == null || !/^\d+$/.test(String(res.revision))) return null;
+      const out = Object.assign({}, rec, JSON.parse(JSON.stringify(pack(data))));
+      out.$revision = { value: String(res.revision) };
+      return out;
+    }
+
+    async function updateSaved(app, rec, data, reload) {
+      const res = await update(app, rec, data);
+      return savedRecord(rec, data, res) || await reload();
     }
 
     function historyData(task, order, info, before, after, operationId, actor) {
@@ -229,7 +243,7 @@
       };
     }
 
-    async function finishPending(task) {
+    async function finishPending(task, justWritten) {
       const pending = E.parseJson(val(task, 'st_pending_data'), null);
       const op = text(task, 'st_pending_operation');
       if (!op) return task;
@@ -243,7 +257,7 @@
           throw err('連絡履歴の重複を検出しました。', 'ST_CONFLICT');
         }
       }
-      const current = await getTask(idOf(task));
+      const current = justWritten ? task : await getTask(idOf(task));
       if (!current) throw err('タスクが見つかりません。');
       if (text(current, 'st_pending_operation') !== op) {
         if (text(current, 'st_last_operation') === h.st_history_key || !text(current, 'st_pending_operation')) {
@@ -252,12 +266,20 @@
         }
         throw err('別の操作で更新されました。最新の内容を確認してください。', 'ST_CONFLICT');
       }
-      await update(A.tasks, current, Object.assign({}, pending.patch, {
+      const finalPatch = Object.assign({}, pending.patch, {
         st_pending_operation: '',
         st_pending_data: '',
         st_last_operation: h.st_history_key
-      }));
-      return getTask(idOf(task));
+      });
+      try {
+        return await updateSaved(A.tasks, current, finalPatch, () => getTask(idOf(task)));
+      } catch (e) {
+        if (justWritten && e && e.code === 'ST_CONFLICT') {
+          const latest = await getTask(idOf(task));
+          if (latest && !text(latest, 'st_pending_operation') && text(latest, 'st_last_operation') === h.st_history_key) return latest;
+        }
+        throw e;
+      }
     }
 
     async function mutate(task, order, patch, info, actor, operationId) {
@@ -268,18 +290,22 @@
       const before = stateOf(task);
       const after = Object.assign({}, before, patch);
       const history = historyData(task, order, info, before, after, op, actor);
+      const lock = {
+        st_pending_operation: op,
+        st_pending_data: JSON.stringify({ history, patch })
+      };
+      let locked = null;
       try {
-        await update(A.tasks, task, {
-          st_pending_operation: op,
-          st_pending_data: JSON.stringify({ history, patch })
-        });
+        const res = await update(A.tasks, task, lock);
+        locked = savedRecord(task, lock, res);
       } catch (e) {
         const current = await getTask(idOf(task)).catch(() => null);
         if (!current || text(current, 'st_pending_operation') !== op) throw e;
+        locked = current;
       }
       try {
-        const locked = await getTask(idOf(task));
-        return await finishPending(locked);
+        if (!locked) locked = await getTask(idOf(task));
+        return await finishPending(locked, true);
       } catch (e) {
         const current = await getTask(idOf(task)).catch(() => null);
         if (current && text(current, 'st_last_operation') === history.st_history_key && !text(current, 'st_pending_operation')) {
@@ -347,8 +373,9 @@
         }
         return { task: existing, created: false };
       }
-      const task = await getTask(res.id);
-      return { task: await finishPending(task), created: true };
+      const created = savedRecord({ $id: { value: String(res.id) } }, data, res);
+      const task = created || await getTask(res.id);
+      return { task: await finishPending(task, !!created), created: true };
     }
 
     function closePatch(reason, status) {
@@ -530,6 +557,8 @@
 
     async function runSync(ctx, initial) {
       const report = { created: 0, updated: 0, pending: 0, errors: [], warnings: [], at: '' };
+      const estimatesEnabled = !!(estimatesModule && estimatesModule.enabled());
+      report.initialEstimates = estimatesEnabled && (!!initial || text(ctx.rec, 'st_estimates_initialized') !== '完了');
       let estimatesForView = [];
       const orders = await fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS);
       const tasks = await fetchAll(A.tasks, 'st_store_code = "A550"');
@@ -572,7 +601,10 @@
         const byEstimate = new Map();
         for (let i = 0; i < estimates.length; i += 1) {
           const e = estimates[i];
-          if (text(e, 'st_pending_operation') && isStale(e)) {
+          const pendingData = E.parseJson(val(e, 'st_pending_data'), null);
+          const awaitingAdmin = !!(pendingData && pendingData.review && pendingData.review.required);
+          // 管理者の確認待ちは自動復旧しない。
+          if (!awaitingAdmin && text(e, 'st_pending_operation') && isStale(e)) {
             try {
               estimates[i] = await estimatesModule.finishEstimate(e);
               report.recovered = (report.recovered || 0) + 1;
@@ -625,6 +657,18 @@
           } catch (e) {
             report.errors.push({ orderId: id, message: messageOf(e) });
           }
+        }
+      }
+      if (!initial && report.initialEstimates && !report.errors.length && !report.pending && ctx.role === 'admin') {
+        try {
+          const patch = { st_estimates_initialized: '完了' };
+          const saved = await update(A.settings, ctx.rec, patch);
+          if (saved && saved.revision != null) {
+            ctx.rec = Object.assign({}, ctx.rec, pack(patch), { $revision: { value: String(saved.revision) } });
+          } else ctx.settingsRefreshNeeded = true;
+        } catch (e) {
+          ctx.settingsRefreshNeeded = true;
+          report.warnings.push('見積りの初期移行状態を保存できませんでした。' + messageOf(e));
         }
       }
       report.at = now().toISOString();
@@ -695,18 +739,33 @@
       const tasks = await fetchAll(A.tasks, 'st_store_code = "A550"');
       const existing = new Set(tasks.map((t) => text(t, 'st_order_id')));
       const ready = orders.filter(E.isReady);
+      let estimateOrders = [];
+      let priceOrders = [];
+      if (estimatesModule && estimatesModule.enabled() && C.FEATURES.estimateAutoDetect) {
+        const estimates = await fetchAll(A.estimates, 'st_store_code = "A550"', ['$id', 'st_order_id']);
+        const known = new Set(estimates.map((e) => text(e, 'st_order_id')));
+        for (const o of orders) {
+          if (known.has(idOf(o))) continue;
+          const signals = E.estimateSignals(o);
+          if (signals.explicit.length) estimateOrders.push(idOf(o));
+          else if (signals.price) priceOrders.push(idOf(o));
+        }
+      }
       return {
         initialized: ctx.initialized,
         total: orders.length,
         ready: ready.length,
         create: ready.filter((o) => !existing.has(idOf(o))).length,
+        estimates: estimateOrders.length,
+        priceChecks: priceOrders.length,
+        estimateOrderIds: [...estimateOrders.map((id) => 'estimate:' + id), ...priceOrders.map((id) => 'price:' + id)],
         delivered: orders.filter((o) => text(o, 'delivery_status') === '納品済').length,
         cancelled: orders.filter((o) => text(o, 'aggregation_status') === '取消').length,
         orderIds: ready.map(idOf)
       };
     }
 
-    async function executeInitial(expectedOrderIds) {
+    async function executeInitial(expectedOrderIds, expectedEstimateIds) {
       const ctx = await context();
       if (ctx.role !== 'admin') throw err('初期移行は管理者のみ実行できます。', 'ST_FORBIDDEN');
       if (ctx.initialized === '完了') throw err('初期移行は完了しています。');
@@ -714,13 +773,19 @@
       const a = [...preview.orderIds].sort().join(',');
       const b = [...(expectedOrderIds || [])].map(String).sort().join(',');
       if (a !== b) throw err('事前確認後に対象が変わりました。もう一度事前確認してください。', 'ST_CONFLICT');
+      if (expectedEstimateIds !== undefined
+        && [...preview.estimateOrderIds].sort().join(',') !== [...(expectedEstimateIds || [])].map(String).sort().join(',')) {
+        throw err('事前確認後に見積り・価格確認の対象が変わりました。もう一度事前確認してください。', 'ST_CONFLICT');
+      }
       if (ctx.initialized !== '実施中') {
         await update(A.settings, ctx.rec, { st_initialized: '実施中', st_start_at: now().toISOString() });
       }
       const report = await runSync(ctx, true);
       if (!report.errors.length && !report.pending) {
         const s = await loadSettings();
-        await update(A.settings, s.rec, { st_initialized: '完了' });
+        const patch = { st_initialized: '完了' };
+        if (report.initialEstimates) patch.st_estimates_initialized = '完了';
+        await update(A.settings, s.rec, patch);
       }
       await saveSyncStatus(report);
       return report;
@@ -874,6 +939,9 @@
       const ctx = await context();
       const task = await freshTask(taskId, expectedRevision);
       if (E.isClosed(task) || text(task, 'st_origin') !== '初期移行・要確認') throw err('初期移行の確認対象ではありません。');
+      if (E.isEstimateType(text(task, 'st_task_type'))) {
+        throw err('見積り・価格確認の過去の対応状況を確認してください。');
+      }
       const order = await checkedOrder(task);
       let patch;
       if (decision === 'contacted') {
@@ -939,6 +1007,9 @@
       const before = E.parseJson(val(original, 'st_before'), null);
       if (!before) throw err('訂正前の状態を読み取れません。');
       const order = await checkedOrder(task);
+      if (E.isEstimateType(text(task, 'st_task_type')) && text(h, 'st_action') === '初期移行確認') {
+        throw err('見積りの履歴から初期移行の確認を取り消してください。', 'ST_CONFLICT');
+      }
       if (E.isEstimateType(text(task, 'st_task_type'))) {
         const checked = await estimatesModule.checkTask(task);
         const est = checked.est;
@@ -1059,7 +1130,7 @@
         C, E, A, S, T, text, val, idOf, revOf, q, uid, pack, users, err, messageOf,
         request, fetchAll, findOne, createUnique, update, context, getOrder, getTask,
         mutate, createTask, closePatch, now, userCode, freshTask, contactPatch,
-        stateOf, writeOrderPrice, ORDER_FIELDS
+        stateOf, writeOrderPrice, ORDER_FIELDS, savedRecord, updateSaved
       });
     } else if (C.FEATURES && C.FEATURES.estimates) {
       throw err('見積り機能のJavaScriptが読み込まれていません。', 'ST_CONFIG');
@@ -1102,7 +1173,8 @@
     if (estimatesModule) {
       for (const k of ['addEstimate', 'confirmEstimate', 'dismissEstimate', 'answerEstimate',
         'resolveReturn', 'undoEstimate', 'previewPrice', 'updatePrices', 'recoverEstimate',
-        'cancelPriceUpdate', 'searchOrders']) {
+        'cancelPriceUpdate', 'searchOrders', 'previewPriceRecovery',
+        'initialEstimateInfo', 'decideInitialEstimate']) {
         publicEstimates[k] = estimatesModule[k];
       }
     }

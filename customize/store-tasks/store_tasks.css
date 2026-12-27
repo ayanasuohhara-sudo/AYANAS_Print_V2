@@ -131,3 +131,24 @@
   font-size: 13px;
   line-height: 1.6;
 }
+
+.ayanas-st .st-past {
+  margin: 8px 0;
+  padding: 8px 10px;
+  background: #f6f7f8;
+  border-radius: 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.ayanas-st .st-past h4 { margin: 0 0 6px; }
+.ayanas-st .st-past dl {
+  display: grid;
+  grid-template-columns: minmax(90px, 140px) 1fr;
+  gap: 4px 10px;
+  margin: 0 0 6px;
+}
+.ayanas-st .st-past dt { font-weight: 600; }
+.ayanas-st .st-past dd { margin: 0; }
+.ayanas-st .st-prewrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ayanas-st .st-pending-item { margin-top: 6px; }
+.ayanas-st .st-reviewed { margin-top: 20px; }
