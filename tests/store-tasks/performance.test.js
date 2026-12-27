@@ -107,8 +107,9 @@ test('価格の最終一括保存に失敗した場合は保存未完了とし�
   const o = estimateOrder(x);
   await x.service.sync();
   const e = x.mock.rows('estimates')[0];
-  x.mock.fault((c) => bulk(c) && c.body.requests.some((r) => r.payload.record
-    && r.payload.record.st_action && r.payload.record.st_action.value === '価格更新完了'));
+  x.mock.fault((c) => bulk(c) && c.body.requests.some((r) =>
+    [r.payload.record, ...(r.payload.records || [])].some((record) => record
+      && record.st_action && record.st_action.value === '価格更新完了')));
   await assert.rejects(x.service.updatePrices(v(e, 'st_estimate_key'), E.revOf(e),
     E.revOf(x.mock.find('order', E.idOf(o))), { 1: '2000' }), /再試行/);
   assert.ok(v(x.mock.rows('estimates')[0], 'st_pending_operation'));

@@ -102,11 +102,26 @@
           throw err('許可されていない一括書き込みです。', 'ST_WRITE_DENIED');
         }
         for (const r of body.requests) {
-          if (!r || r.api !== '/k/v1/record.json' || !r.payload) {
+          if (!r || !['/k/v1/record.json', '/k/v1/records.json'].includes(r.api) || !r.payload) {
             throw err('許可されていない一括書き込みです。', 'ST_WRITE_DENIED');
           }
           checkWrite(r.method, r.payload);
-          if (r.method === 'PUT' && (r.payload.revision == null || r.payload.revision === '')) {
+          if (r.api === '/k/v1/records.json') {
+            const rows = r.payload.records;
+            if (!Array.isArray(rows) || !rows.length || rows.length > 100) {
+              throw err('許可されていない一括書き込みです。', 'ST_WRITE_DENIED');
+            }
+            if (r.method === 'PUT') {
+              const ids = new Set();
+              for (const row of rows) {
+                if (!row || row.id == null || row.updateKey || row.revision == null || row.revision === ''
+                  || String(row.revision) === '-1' || ids.has(String(row.id))) {
+                  throw err('更新対象のリビジョンがありません。', 'ST_WRITE_DENIED');
+                }
+                ids.add(String(row.id));
+              }
+            }
+          } else if (r.method === 'PUT' && (r.payload.revision == null || r.payload.revision === '')) {
             throw err('更新対象のリビジョンがありません。', 'ST_WRITE_DENIED');
           }
         }
@@ -170,6 +185,85 @@
         if (!Number.isFinite(next) || next <= last) throw err('データの続きを取得できませんでした。');
         last = next;
       }
+      return all;
+    }
+
+    // 前回の取得件数を目安に、次のページも同時に取得する。保存するのはレコードIDだけ。
+    const pageHints = new Map();
+    const hintStorage = () => {
+      try { return options.storage || null; } catch (_) { return null; }
+    };
+    const hintKey = (name) => `ayanas-store-tasks:${options.host || ''}:${name}`;
+    function readHint(name) {
+      if (pageHints.has(name)) return pageHints.get(name);
+      try {
+        const s = hintStorage();
+        const v = s ? JSON.parse(s.getItem(hintKey(name)) || 'null') : null;
+        return v;
+      } catch (_) { return null; }
+    }
+    function writeHint(name, value) {
+      pageHints.set(name, value);
+      try {
+        const s = hintStorage();
+        if (s) s.setItem(hintKey(name), JSON.stringify(value));
+      } catch (_) { /* 保存できなくても通常の取得を続ける。 */ }
+    }
+
+    async function fetchView(app, condition, fields, onPage) {
+      const name = `pages:${Number(app)}:${condition}`;
+      const stored = readHint(name);
+      const hints = Array.isArray(stored)
+        ? stored.filter((x) => Number.isSafeInteger(x) && x > 0).slice(0, 20) : [];
+      const page = (last) => {
+        const body = { app, query: `(${condition}) and $id > ${last} order by $id asc limit 500` };
+        if (fields) body.fields = fields;
+        return request('GET', '/k/v1/records.json', body).then((res) => {
+          if (!res || !Array.isArray(res.records)) throw err('データの取得結果が不正です。');
+          return res.records;
+        });
+      };
+      const prefetched = hints.map((last) => {
+        const promise = page(last);
+        promise.catch(() => {});
+        return { last, promise, used: false };
+      });
+      const all = [];
+      const boundaries = [];
+      let last = 0;
+      while (true) {
+        let rows = null;
+        let from = last;
+        if (last > 0) {
+          // last以前から始まるページだけを使うと、取得漏れが生じない。
+          const candidates = prefetched.filter((p) => !p.used && p.last <= last)
+            .sort((x, y) => y.last - x.last);
+          const candidate = candidates[0];
+          if (candidate) {
+            candidate.used = true;
+            const got = await candidate.promise;
+            if (got.length < 500 || got.some((r) => Number(idOf(r)) > last)) {
+              rows = got;
+              from = candidate.last;
+            }
+          }
+        }
+        if (!rows) {
+          rows = await page(last);
+          from = last;
+        }
+        const remaining = rows.filter((r) => Number(idOf(r)) > last);
+        all.push(...remaining);
+        if (onPage) onPage(remaining);
+        if (rows.length < 500) break;
+        const next = Number(idOf(rows[rows.length - 1]));
+        if (!Number.isFinite(next) || next <= last || next <= from) {
+          throw err('データの続きを取得できませんでした。');
+        }
+        last = next;
+        boundaries.push(next);
+      }
+      writeHint(name, boundaries.slice(0, 20));
       return all;
     }
 
@@ -239,16 +333,88 @@
       method: 'POST', api: '/k/v1/record.json', payload: { app, record: pack(data) }
     });
 
+    // 同じアプリへの追加・更新をまとめ、一括保存の原子性を保ったまま処理数を減らす。
+    function compactBulk(requests) {
+      if (!requests.length || requests.length > 20 || (C.FEATURES && C.FEATURES.groupWrites === false)) {
+        return { requests, compact: false };
+      }
+      const seen = new Set();
+      const groups = [];
+      const byKey = new Map();
+      for (let i = 0; i < requests.length; i += 1) {
+        const r = requests[i];
+        if (!r || r.api !== '/k/v1/record.json' || !r.payload || !['POST', 'PUT'].includes(r.method)) {
+          return { requests, compact: false };
+        }
+        checkWrite(r.method, r.payload);
+        if (r.method === 'PUT') {
+          if (r.payload.revision == null || r.payload.revision === '') {
+            throw err('更新対象のリビジョンがありません。', 'ST_WRITE_DENIED');
+          }
+          const key = `${Number(r.payload.app)}:${r.payload.id}`;
+          if (seen.has(key)) return { requests, compact: false };
+          seen.add(key);
+        }
+        const key = `${r.method}:${Number(r.payload.app)}`;
+        if (!byKey.has(key)) {
+          const g = { method: r.method, app: r.payload.app, items: [] };
+          byKey.set(key, g);
+          groups.push(g);
+        }
+        byKey.get(key).items.push({ index: i, request: r });
+      }
+      if (groups.length === requests.length) return { requests, compact: false };
+      return {
+        compact: true,
+        groups,
+        requests: groups.map((g) => {
+          if (g.items.length === 1) return g.items[0].request;
+          return {
+            method: g.method,
+            api: '/k/v1/records.json',
+            payload: {
+              app: g.app,
+              records: g.items.map(({ request: r }) => g.method === 'POST' ? r.payload.record : {
+                id: r.payload.id, revision: r.payload.revision, record: r.payload.record
+              })
+            }
+          };
+        })
+      };
+    }
+
     // kintoneの一括リクエストは、1件でも失敗するとすべて取り消される。
     async function bulkWrite(requests) {
       try {
-        const res = await request('POST', '/k/v1/bulkRequest.json', { requests });
-        if (!res || !Array.isArray(res.results) || res.results.length !== requests.length) {
+        const packed = compactBulk(requests);
+        const res = await request('POST', '/k/v1/bulkRequest.json', { requests: packed.requests });
+        if (!res || !Array.isArray(res.results) || res.results.length !== packed.requests.length) {
           throw err('一括保存の結果を確認できませんでした。');
         }
         const failed = res.results.find((r) => r && r.code);
         if (failed) throw failed;
-        return res.results;
+        if (!packed.compact) return res.results;
+        const expanded = new Array(requests.length);
+        packed.groups.forEach((g, gi) => {
+          const result = res.results[gi] || {};
+          if (g.items.length === 1) {
+            expanded[g.items[0].index] = result;
+            return;
+          }
+          g.items.forEach((item, i) => {
+            if (g.method === 'POST') {
+              expanded[item.index] = {
+                id: Array.isArray(result.ids) ? result.ids[i] : undefined,
+                revision: Array.isArray(result.revisions) ? result.revisions[i] : undefined
+              };
+            } else {
+              const row = Array.isArray(result.records) ? result.records[i] : null;
+              expanded[item.index] = row && String(row.id) === String(item.request.payload.id)
+                ? { revision: row.revision } : {};
+            }
+          });
+        });
+        return expanded;
       } catch (e) {
         const inner = e && Array.isArray(e.results) ? e.results.find((r) => r && (r.code || r.message)) : null;
         const cause = inner || e;
@@ -724,12 +890,12 @@
       let estimatesForView = [];
       const supplied = !initial && ctx && ctx.syncInput ? ctx.syncInput : null;
       if (ctx) delete ctx.syncInput;
-      const ordersPromise = supplied ? Promise.resolve(supplied.orders) : fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS);
+      const ordersPromise = supplied ? Promise.resolve(supplied.orders) : fetchView(A.order, 'customer_code = "A550"', ORDER_FIELDS);
       const [orders, tasks, prefetchedEstimates, deliveryMap] = await Promise.all([
         ordersPromise,
-        supplied ? Promise.resolve(supplied.tasks) : fetchAll(A.tasks, 'st_store_code = "A550"'),
+        supplied ? Promise.resolve(supplied.tasks) : fetchView(A.tasks, 'st_store_code = "A550"'),
         estimatesEnabled
-          ? (supplied ? Promise.resolve(supplied.estimates) : fetchAll(A.estimates, 'st_store_code = "A550"'))
+          ? (supplied ? Promise.resolve(supplied.estimates) : fetchView(A.estimates, 'st_store_code = "A550"'))
           : Promise.resolve([]),
         ordersPromise.then((rows) => rows.some((o) => E.isReady(o) && text(o, 'delivery_no'))
           ? loadDeliveryMap(report) : new Map())
@@ -995,16 +1161,33 @@
       const estimatesEnabled = !!(estimatesModule && estimatesModule.enabled());
       const cached = syncResult && syncResult.viewSnapshot;
       const contextPromise = reuse ? Promise.resolve(previous) : context(false);
+      // 顧客情報を一覧データの取得と並行して読み込む。
+      let customerPrefetch = null;
+      const prefetchCustomers = (ids) => {
+        if (customerPrefetch) return;
+        const unique = [...new Set(ids.filter(Boolean))];
+        if (!unique.length) return;
+        const selected = unique.slice(0, 50);
+        const promise = loadCustomers(selected);
+        promise.catch(() => {});
+        customerPrefetch = { ids: new Set(selected), promise };
+      };
+      let dataPromise;
+      if (cached) {
+        dataPromise = Promise.resolve([cached.tasks, cached.orders, cached.estimates]);
+      } else {
+        // 最初に届いたページの顧客情報を先に取得し、残りのページの取得と重ねる。
+        const tasksPromise = fetchView(A.tasks, 'st_store_code = "A550"', null,
+          (rows) => prefetchCustomers(rows.map((t) => text(t, 'st_personal_customer_id'))));
+        const ordersPromise = fetchView(A.order, 'customer_code = "A550"', ORDER_FIELDS,
+          (rows) => prefetchCustomers(rows.filter((o) => !E.terminalReason(o)).map((o) => text(o, 'personal_customer_id'))));
+        const estimatesPromise = estimatesEnabled ? fetchView(A.estimates, 'st_store_code = "A550"') : Promise.resolve([]);
+        dataPromise = Promise.all([tasksPromise, ordersPromise, estimatesPromise]);
+      }
       // 権限のない利用者には、取得したデータを返さない。
       const [ctx, [tasks, orders, estimates]] = await Promise.all([
         contextPromise,
-        cached
-          ? Promise.resolve([cached.tasks, cached.orders, cached.estimates])
-          : Promise.all([
-            fetchAll(A.tasks, 'st_store_code = "A550"'),
-            fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS),
-            estimatesEnabled ? fetchAll(A.estimates, 'st_store_code = "A550"') : Promise.resolve([])
-          ])
+        dataPromise
       ]).catch(async (e) => {
         // 権限エラーを優先して表示する。
         await contextPromise;
@@ -1015,7 +1198,17 @@
       for (const o of orders) if (!E.terminalReason(o)) ids.push(text(o, 'personal_customer_id'));
       let customers = new Map();
       let customerError = '';
-      try { customers = await loadCustomers(ids); }
+      try {
+        if (customerPrefetch) {
+          const prefetched = await customerPrefetch.promise;
+          const wanted = new Set(ids.filter(Boolean));
+          for (const [k, v] of prefetched) if (wanted.has(k)) customers.set(k, v);
+          const missing = ids.filter((id) => id && !customerPrefetch.ids.has(id));
+          if (missing.length) {
+            for (const [k, v] of await loadCustomers(missing)) customers.set(k, v);
+          }
+        } else customers = await loadCustomers(ids);
+      }
       catch (e) { customerError = '顧客情報を取得できませんでした。' + messageOf(e); }
       const view = {
         ctx, tasks: tasks.filter((t) => [T.ready, T.correction].includes(text(t, 'st_task_type'))
@@ -1039,9 +1232,9 @@
       const [tasks, orders, estimates] = cached
         ? [cached.tasks, cached.orders, cached.estimates]
         : await Promise.all([
-          fetchAll(A.tasks, 'st_store_code = "A550"'),
-          fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS),
-          estimatesEnabled ? fetchAll(A.estimates, 'st_store_code = "A550"') : Promise.resolve([])
+          fetchView(A.tasks, 'st_store_code = "A550"'),
+          fetchView(A.order, 'customer_code = "A550"', ORDER_FIELDS),
+          estimatesEnabled ? fetchView(A.estimates, 'st_store_code = "A550"') : Promise.resolve([])
         ]);
       const ids = [...new Set([
         ...tasks.map((t) => text(t, 'st_personal_customer_id')),

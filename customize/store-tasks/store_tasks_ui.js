@@ -1464,6 +1464,7 @@
     service = API.createService({
       config: C, engine: E, host: location.hostname,
       getUser: () => kintone.getLoginUser(),
+      storage: (() => { try { return root.localStorage; } catch (_) { return null; } })(),
       request: (method, path, body) => kintone.api(kintone.api.url(path, true), method, body)
     });
     try { service.checkEnvironment(); }

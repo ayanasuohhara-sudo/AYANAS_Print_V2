@@ -555,7 +555,9 @@
       }
       if (!all.length || text(all[all.length - 1], 'st_estimate_key') !== key) throw err('新しい見積り版があります。', 'ST_CONFLICT');
       if (tasks.some((t) => text(t, 'st_pending_operation'))) throw err('この商品のタスクは保存未完了です。再試行してください。', 'ST_PENDING');
-      return { est, order, tasks, all };
+      const result = { est, order, tasks, all };
+      if (prefetched && (await prefetched).deferredTasks) result.deferredTasks = true;
+      return result;
     }
 
     async function addEstimate(orderId, expectedOrderRevision) {
@@ -872,12 +874,25 @@
       return prefetchEstimate(key, '');
     }
 
-    function startPriceReads(key, hint) {
+    function startPriceReads(key, hint, deferTasks) {
       const contextPromise = context();
       const orderId = hint && hint.order ? idOf(hint.order) : '';
       const sharedOrders = orderId ? sharedPriceOrders(orderId, text(hint.order, 'manage_no')) : null;
       if (sharedOrders) sharedOrders.catch(() => {});
-      const estimatePromise = orderId ? prefetchPriceEstimate(key, orderId, sharedOrders) : getEstimate(key);
+      const deferred = !!(deferTasks && sharedOrders);
+      // 保存開始時の同時取得を6件に抑え、タスクは保存開始後の確認と同時に取得する。
+      const deferredEstimate = async () => {
+        const [order, all] = await Promise.all([
+          sharedOrders.then((rows) => orderFromShared(rows, orderId)),
+          estimatesFor(orderId)
+        ]);
+        const found = all.filter((e) => text(e, 'st_estimate_key') === String(key));
+        if (found.length > 1) throw err('重複するデータを検出しました。');
+        if (found.length === 1) return { est: found[0], order, all, tasks: [], deferredTasks: true };
+        return prefetchEstimate(key, '');
+      };
+      const estimatePromise = deferred ? deferredEstimate()
+        : orderId ? prefetchPriceEstimate(key, orderId, sharedOrders) : getEstimate(key);
       const relatedPromise = orderId ? relatedDocuments(hint.order, sharedOrders) : null;
       for (const p of [contextPromise, estimatePromise, relatedPromise]) if (p) p.catch(() => {});
       return { contextPromise, estimatePromise, relatedPromise, orderId };
@@ -1191,10 +1206,20 @@
 
       if (originalMatches(order, p)) {
         let reasons;
+        let taskError = null;
+        const taskRead = prepared && prepared.deferredTasks
+          ? tasksFor(p.orderId).then((rows) => { prepared.tasks = rows; prepared.tasksLoaded = true; }, (e) => { taskError = e || new Error('タスクを取得できませんでした。'); })
+          : Promise.resolve();
         try {
           reasons = await relatedDocuments(order);
         } catch (e) {
           reasons = [messageOf(e)];
+        }
+        await taskRead;
+        if (taskError) {
+          reasons = [...reasons, 'タスクを確認できないため、価格を更新できません。' + messageOf(taskError)];
+        } else if (prepared && prepared.deferredTasks && prepared.tasks.some((t) => text(t, 'st_pending_operation'))) {
+          reasons = [...reasons, 'この商品のタスクは保存未完了です。再試行してください。'];
         }
         if (reasons.length) {
           return abortPrice(est, p, order, reasons.join('／'), true);
@@ -1353,9 +1378,9 @@
     async function updatePrices(key, estimateRevision, orderRevision, input, hint) {
       requireEnabled();
       if (!C.FEATURES.priceUpdate) throw err('価格入力は無効です。', 'ST_DISABLED');
-      const reads = startPriceReads(key, hint);
+      const reads = startPriceReads(key, hint, h.atomic());
       reads.hintRevision = hint && hint.order ? revOf(hint.order) : '';
-      const { ctx, est, order, tasks, all } = await readPriceEstimate(key, estimateRevision, reads);
+      const { ctx, est, order, tasks, all, deferredTasks } = await readPriceEstimate(key, estimateRevision, reads);
       assertReviewed(est);
       if (![ES.price, ES.draft].includes(text(est, 'st_status'))) throw err('この見積りでは価格を入力できません。');
       if (revOf(order) !== String(orderRevision)) throw err('受注が別の操作で更新されました。最新の内容を確認してください。', 'ST_CONFLICT');
@@ -1402,11 +1427,17 @@
           locked = checked.current;
         }
         if (!locked) locked = await getEstimate(key);
-        const saved = await finishPrice(locked, p, true, order, false, {
-          tasks, all, ctx
-        });
+        const prepared = { tasks, all, ctx, deferredTasks };
+        const saved = await finishPrice(locked, p, true, order, false, prepared);
         if (saved && saved.priceReconciled) return saved;
-        return finishPriceView(saved, order, tasks, all, ctx);
+        if (deferredTasks && !prepared.tasksLoaded) {
+          try {
+            prepared.tasks = await tasksFor(idOf(order));
+          } catch (e) {
+            throw err('操作は保存されましたが、一覧の更新が完了していません。「更新」で再同期してください。' + messageOf(e), 'ST_SYNC_PENDING');
+          }
+        }
+        return finishPriceView(saved, order, prepared.tasks, all, ctx);
       }
       try {
         const res = await update(A.estimates, est, lock);

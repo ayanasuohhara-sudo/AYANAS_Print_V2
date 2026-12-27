@@ -229,14 +229,29 @@
         const call = { method, path, body: clone(body) };
         calls.push(call);
         const inner = body.requests.map((r) => ({ method: r.method, path: r.api, body: clone(r.payload) }));
-        const idx = faults.findIndex((f) => f.match(call) || inner.some((c) => f.match(c)));
+        const expanded = inner.flatMap((c) => {
+          if (c.path !== '/k/v1/records.json') return [c];
+          return c.body.records.map((r) => ({
+            method: c.method, path: '/k/v1/record.json',
+            body: c.method === 'POST' ? { app: c.body.app, record: r } : Object.assign({ app: c.body.app }, r)
+          }));
+        });
+        const idx = faults.findIndex((f) => f.match(call) || expanded.some((c) => f.match(c)));
         const fault = idx >= 0 ? faults.splice(idx, 1)[0] : null;
         if (fault && fault.when !== 'after') throw fail(fault.message || '通信に失敗しました', fault.code || 'MOCK_FAIL', fault.status);
         const snapshot = clone(db);
         const ids = clone(nextId);
         const results = [];
         try {
-          for (const c of inner) results.push(execute(c.method, c.path, clone(c.body)));
+          for (const c of inner) {
+            if (c.path === '/k/v1/records.json') {
+              const rows = c.body.records.map((r) => execute(c.method, '/k/v1/record.json',
+                c.method === 'POST' ? { app: c.body.app, record: clone(r) } : Object.assign({ app: c.body.app }, clone(r))));
+              results.push(c.method === 'POST'
+                ? { ids: rows.map((r) => r.id), revisions: rows.map((r) => r.revision) }
+                : { records: rows.map((r, i) => ({ id: String(c.body.records[i].id), revision: r.revision })) });
+            } else results.push(execute(c.method, c.path, clone(c.body)));
+          }
         } catch (e) {
           for (const k of Object.keys(db)) delete db[k];
           Object.assign(db, snapshot);
