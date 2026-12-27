@@ -15,7 +15,7 @@
   function create(h) {
     const { C, E, A, S, T, text, val, idOf, revOf, q, uid, pack, users, err, messageOf,
       request, fetchAll, findOne, createUnique, update, context, getOrder, getTask,
-      mutate, createTask, closePatch, now } = h;
+      mutate, createTask, closePatch, now, shortHistoryKey } = h;
     const enabled = () => !!(C.FEATURES && C.FEATURES.estimates);
     const clone = (v) => JSON.parse(JSON.stringify(v));
     const getEstimate = (key) => findOne(A.estimates, 'st_estimate_key', key);
@@ -1056,8 +1056,8 @@
         ]);
         result.order = order;
         result.history = history;
-        const aborted = history.find((x) => text(x, 'st_history_key') === key + ':aborted');
-        const done = history.find((x) => text(x, 'st_history_key') === key + ':done');
+        const aborted = history.find((x) => text(x, 'st_history_key') === shortHistoryKey(key + ':aborted'));
+        const done = history.find((x) => text(x, 'st_history_key') === shortHistoryKey(key + ':done'));
         if (!order) {
           reasons.push('対象の受注が見つかりません');
           return result;
@@ -1164,7 +1164,7 @@
       }
 
       // 開始履歴が未保存なら補う。
-      if (!inspection.history.some((x) => text(x, 'st_history_key') === p.history.st_history_key)) {
+      if (!inspection.history.some((x) => text(x, 'st_history_key') === shortHistoryKey(p.history.st_history_key))) {
         await createUnique(A.history, 'st_history_key', p.history);
       }
 

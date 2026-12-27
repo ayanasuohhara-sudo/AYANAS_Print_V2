@@ -1,6 +1,58 @@
 (function (root) {
   'use strict';
 
+  // kintoneでは、重複を禁止した文字列フィールドに64文字までしか保存できない。
+  function shortHistoryKey(value) {
+    if (typeof value !== 'string' || Array.from(value).length <= 64) return value;
+    const bytes = [];
+    const encoded = unescape(encodeURIComponent(value));
+    for (let i = 0; i < encoded.length; i += 1) bytes.push(encoded.charCodeAt(i));
+    const bits = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    for (let i = 0; i < 4; i += 1) bytes.push(0);
+    for (let i = 3; i >= 0; i -= 1) bytes.push((bits >>> (i * 8)) & 255);
+    const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let offset = 0; offset < bytes.length; offset += 64) {
+      const w = new Array(64);
+      for (let i = 0; i < 16; i += 1) {
+        const j = offset + i * 4;
+        w[i] = (bytes[j] << 24) | (bytes[j + 1] << 16) | (bytes[j + 2] << 8) | bytes[j + 3];
+      }
+      for (let i = 16; i < 64; i += 1) {
+        const a = w[i - 15], b = w[i - 2];
+        const s0 = rotr(a, 7) ^ rotr(a, 18) ^ (a >>> 3);
+        const s1 = rotr(b, 17) ^ rotr(b, 19) ^ (b >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+      }
+      let [a, b, c, d, e, f, g, hh] = h;
+      for (let i = 0; i < 64; i += 1) {
+        const s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (hh + s1 + ch + SHA256_K[i] + w[i]) | 0;
+        const s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (s0 + maj) | 0;
+        hh = g; g = f; f = e; e = (d + t1) | 0;
+        d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      [a, b, c, d, e, f, g, hh].forEach((x, i) => { h[i] = (h[i] + x) | 0; });
+    }
+    return 'hk:' + h.map((x) => (x >>> 0).toString(16).padStart(8, '0')).join('').slice(0, 61);
+  }
+
+  const SHA256_K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+  ];
+
   function createService(options) {
     const C = options.config;
     const E = options.engine;
@@ -94,6 +146,66 @@
       }
     }
 
+    // 保存未完了データ内の元のキーは残し、復旧時に同じ履歴キーを作れるようにする。
+    function normalizeHistoryFields(record) {
+      if (!record || typeof record !== 'object') return record;
+      let out = record;
+      for (const k of ['st_history_key', 'st_last_operation', 'st_corrects_key']) {
+        const f = record[k];
+        if (f && typeof f.value === 'string') {
+          const short = shortHistoryKey(f.value);
+          if (short !== f.value) {
+            if (out === record) out = Object.assign({}, record);
+            out[k] = Object.assign({}, f, { value: short });
+          }
+        }
+      }
+      return out;
+    }
+    function normalizePayload(body) {
+      if (!body || typeof body !== 'object') return body;
+      let out = body;
+      const change = (k, v) => {
+        if (out === body) out = Object.assign({}, body);
+        out[k] = v;
+      };
+      if (body.record) {
+        const r = normalizeHistoryFields(body.record);
+        if (r !== body.record) change('record', r);
+      }
+      if (Array.isArray(body.records)) {
+        const rows = body.records.map((r) => {
+          if (r && r.record) {
+            const inner = normalizeHistoryFields(r.record);
+            return inner === r.record ? r : Object.assign({}, r, { record: inner });
+          }
+          return normalizeHistoryFields(r);
+        });
+        if (rows.some((r, i) => r !== body.records[i])) change('records', rows);
+      }
+      if (Number(body.app) === Number(A.history) && typeof body.query === 'string' && body.query.includes('st_history_key')) {
+        const literal = '"(?:\\\\.|[^"\\\\])*"';
+        const decode = (x) => x.slice(1, -1).replace(/\\(.)/g, '$1');
+        const shorten = (x) => {
+          const original = decode(x);
+          const short = shortHistoryKey(original);
+          return short === original ? x : q(short);
+        };
+        const re = new RegExp('(\\bst_history_key\\s*(?:=|!=|in\\s*\\()\\s*)(' + literal + '(?:\\s*,\\s*' + literal + ')*)', 'g');
+        const query = body.query.replace(re, (_, prefix, list) => prefix + list.replace(new RegExp(literal, 'g'), shorten));
+        if (query !== body.query) change('query', query);
+      }
+      return out;
+    }
+    function normalizeRequest(path, body) {
+      if (path === '/k/v1/bulkRequest.json') {
+        return Object.assign({}, body, {
+          requests: body.requests.map((r) => Object.assign({}, r, { payload: normalizePayload(r.payload) }))
+        });
+      }
+      return normalizePayload(body);
+    }
+
     async function request(method, path, body) {
       checkEnvironment();
       if (path === '/k/v1/bulkRequest.json') {
@@ -128,6 +240,7 @@
       } else if (method !== 'GET') {
         checkWrite(method, body);
       }
+      body = normalizeRequest(path, body);
       let attempt = 0;
       while (true) {
         try {
@@ -435,7 +548,7 @@
         reload(),
         fetchAll(A.history, `st_history_key in (${keys.map(q).join(',')})`, ['$id', 'st_history_key', 'st_operation_id', 'st_task_key'])
       ]);
-      const all = histories.every((x) => found.some((f) => text(f, 'st_history_key') === x.st_history_key
+      const all = histories.every((x) => found.some((f) => text(f, 'st_history_key') === shortHistoryKey(x.st_history_key)
         && text(f, 'st_operation_id') === x.st_operation_id && text(f, 'st_task_key') === x.st_task_key));
       return { current, saved: all, any: found.length > 0 };
     }
@@ -444,7 +557,7 @@
     // 次の書き込みもこのリビジョンを指定するため、他の操作との競合は検出できる。
     function savedRecord(rec, data, res) {
       if (!res || res.revision == null || !/^\d+$/.test(String(res.revision))) return null;
-      const out = Object.assign({}, rec, JSON.parse(JSON.stringify(pack(data))));
+      const out = Object.assign({}, rec, normalizeHistoryFields(JSON.parse(JSON.stringify(pack(data)))));
       out.$revision = { value: String(res.revision) };
       return out;
     }
@@ -495,9 +608,9 @@
       const current = justWritten ? task : await getTask(idOf(task));
       if (!current) throw err('タスクが見つかりません。');
       if (text(current, 'st_pending_operation') !== op) {
-        if (text(current, 'st_last_operation') === h.st_history_key || !text(current, 'st_pending_operation')) {
+        if (text(current, 'st_last_operation') === shortHistoryKey(h.st_history_key) || !text(current, 'st_pending_operation')) {
           const done = await findOne(A.history, 'st_history_key', h.st_history_key);
-          if (done && text(current, 'st_last_operation') === h.st_history_key) return current;
+          if (done && text(current, 'st_last_operation') === shortHistoryKey(h.st_history_key)) return current;
         }
         throw err('別の操作で更新されました。最新の内容を確認してください。', 'ST_CONFLICT');
       }
@@ -511,14 +624,14 @@
       } catch (e) {
         if (justWritten && e && e.code === 'ST_CONFLICT') {
           const latest = await getTask(idOf(task));
-          if (latest && !text(latest, 'st_pending_operation') && text(latest, 'st_last_operation') === h.st_history_key) return latest;
+          if (latest && !text(latest, 'st_pending_operation') && text(latest, 'st_last_operation') === shortHistoryKey(h.st_history_key)) return latest;
         }
         throw e;
       }
     }
 
     function collect(collector, requests, history, base, data, created) {
-      const simulated = Object.assign({}, base, JSON.parse(JSON.stringify(pack(data))));
+      const simulated = Object.assign({}, base, normalizeHistoryFields(JSON.parse(JSON.stringify(pack(data)))));
       if (!created) simulated.$revision = { value: String(Number(revOf(base)) + 1) };
       const entry = { requests, history, record: simulated };
       collector.push(entry);
@@ -567,7 +680,7 @@
             throw err('保存できませんでした。保存結果を確認できません。画面を更新して確認してください。' + messageOf(e), 'ST_SAVE_FAILED');
           }
           if (checked.saved && checked.current && !text(checked.current, 'st_pending_operation')
-            && text(checked.current, 'st_last_operation') === history.st_history_key) return checked.current;
+            && text(checked.current, 'st_last_operation') === shortHistoryKey(history.st_history_key)) return checked.current;
           if (checked.any) throw err('連絡履歴の重複を検出しました。最新の内容を確認してください。', 'ST_CONFLICT');
           if (e && e.code === 'ST_CONFLICT') throw e;
           const wrapped = err('保存できませんでした。' + messageOf(e), 'ST_SAVE_FAILED');
@@ -594,7 +707,7 @@
         return await finishPending(locked, true);
       } catch (e) {
         const current = await getTask(idOf(task)).catch(() => null);
-        if (current && text(current, 'st_last_operation') === history.st_history_key && !text(current, 'st_pending_operation')) {
+        if (current && text(current, 'st_last_operation') === shortHistoryKey(history.st_history_key) && !text(current, 'st_pending_operation')) {
           return current;
         }
         const wrapped = err('保存できませんでした。' + messageOf(e), 'ST_SAVE_FAILED');
@@ -670,7 +783,7 @@
           if (text(existing, 'st_order_id') !== idOf(order) || text(existing, 'st_task_type') !== type) {
             throw err('タスクの一意キーが重複しています。', 'ST_CONFLICT');
           }
-          if (checked.saved && text(existing, 'st_last_operation') === history.st_history_key) {
+          if (checked.saved && text(existing, 'st_last_operation') === shortHistoryKey(history.st_history_key)) {
             return { task: existing, created: true };
           }
           return { task: existing, created: false };
@@ -1614,7 +1727,7 @@
         request, fetchAll, findOne, createUnique, update, context, getOrder, getTask,
         mutate, createTask, closePatch, now, userCode, freshTask, contactPatch,
         stateOf, writeOrderPrice, ORDER_FIELDS, savedRecord, updateSaved,
-        atomic, bulkWrite, putItem, postItem, atomicResult, flushCollector
+        atomic, bulkWrite, putItem, postItem, atomicResult, flushCollector, shortHistoryKey
       });
     } else if (C.FEATURES && C.FEATURES.estimates) {
       throw err('見積り機能のJavaScriptが読み込まれていません。', 'ST_CONFIG');

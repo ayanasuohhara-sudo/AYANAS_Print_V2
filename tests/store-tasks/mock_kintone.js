@@ -166,6 +166,9 @@
         if (v !== '' && type === 'DATE' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw fail('日付が不正です: ' + k);
         if (v !== '' && type === 'DATETIME' && Number.isNaN(Date.parse(v))) throw fail('日時が不正です: ' + k);
         if (v !== '' && type === 'NUMBER' && !Number.isFinite(Number(v))) throw fail('数値が不正です: ' + k);
+        if (d[2] === 'unique' && Array.from(v).length > 64) {
+          throw fail('64文字以下で入力してください: ' + k, 'CB_VA01', 400);
+        }
         if (d[2] === 'unique') {
           if (!v) throw fail('必須項目です: ' + k, 'CB_VA01', 400);
           const dup = db[app].find((r) => r !== current && r[k] && r[k].value === v);
