@@ -330,7 +330,10 @@
       failed = true;
       applied = false;
       const m = msg(e);
-      if (taskId) rowErrors.set(String(taskId), { message: m });
+      if (taskId) {
+        const t = taskById(taskId);
+        rowErrors.set(String(taskId), { message: m, manageNo: t ? text(t, 'st_manage_no') : '' });
+      }
       if (dialogOpen) dialogError = m;
       else if (!taskId) notice = { error: true, message: m };
     } finally {
@@ -1364,6 +1367,22 @@
     const end = searchFocused ? active.selectionEnd : null;
     begin('body');
     body.innerHTML = mode === 'calendar' ? calendarHtml() : portalHtml();
+    // 他の操作で終了したタスクなど、現在の一覧にないタスクのエラーも表示する。
+    if (rowErrors.size && data) {
+      const visible = new Set(Array.from(body.querySelectorAll('[data-task-id]')).map((el) => el.getAttribute('data-task-id')));
+      let hidden = '';
+      for (const [id, error] of rowErrors) {
+        if (visible.has(String(id))) continue;
+        const t = taskById(id);
+        const no = (t && text(t, 'st_manage_no')) || error.manageNo || '';
+        hidden += `<div class="st-error" role="alert" data-hidden-task-error="${esc(id)}">${no ? esc(no) + '：' : ''}${esc(error.message)} ${error.retry ? btn('再試行', error.retry) : ''}${btn('表示を消す', () => { rowErrors.delete(id); render(); })}</div>`;
+      }
+      if (hidden) {
+        const header = body.querySelector('.st-head');
+        if (header) header.insertAdjacentHTML('afterend', hidden);
+        else body.insertAdjacentHTML('afterbegin', hidden);
+      }
+    }
     if (busy) body.setAttribute('aria-busy', 'true'); else body.removeAttribute('aria-busy');
     if (searchFocused) {
       const s = body.querySelector('#st-search');

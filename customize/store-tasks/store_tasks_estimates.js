@@ -780,7 +780,7 @@
       return false;
     }
 
-    async function relatedDocuments(order) {
+    async function relatedDocuments(order, sharedOrders) {
       const manage = text(order, 'manage_no');
       const reasons = [];
       if (!order || !E.isStore(order)) return ['対象のA550受注を確認できません'];
@@ -804,7 +804,8 @@
       }
       try {
         const [same, ...documents] = await Promise.all([
-          fetchAll(A.order, `manage_no = ${q(manage)}`, ['$id', 'manage_no']),
+          sharedOrders ? sharedOrders.then((rows) => rows.filter((o) => text(o, 'manage_no') === manage))
+            : fetchAll(A.order, `manage_no = ${q(manage)}`, ['$id', 'manage_no']),
           ...apps.map(([kind, app, fields]) => {
             const condition = kind === 'payment'
               ? `manage_no in (${q(manage)}) or order_record_id in (${Number(idOf(order))})`
@@ -846,11 +847,38 @@
       })).filter((r) => r.unitPrice === '');
     }
 
+    // 同じ受注と、同じ管理番号の受注を一度に取得する。
+    function sharedPriceOrders(orderId, manage) {
+      if (!manage || !/^\d+$/.test(String(orderId))) return null;
+      return fetchAll(A.order, `$id = ${String(orderId)} or manage_no = ${q(manage)}`);
+    }
+
+    function orderFromShared(rows, orderId) {
+      return rows.find((o) => idOf(o) === String(orderId)) || null;
+    }
+
+    async function prefetchPriceEstimate(key, orderId, sharedOrders) {
+      const promises = [
+        sharedOrders ? sharedOrders.then((rows) => orderFromShared(rows, orderId)) : getOrder(orderId),
+        estimatesFor(orderId),
+        tasksFor(orderId)
+      ];
+      for (const p of promises) p.catch(() => {});
+      const [order, all, tasks] = await Promise.all(promises);
+      const found = all.filter((e) => text(e, 'st_estimate_key') === String(key));
+      if (found.length > 1) throw err('重複するデータを検出しました。');
+      if (found.length === 1) return { est: found[0], order, all, tasks };
+      // 表示後に見積りの対象が変わっていた場合は、見積りキーから取得し直す。
+      return prefetchEstimate(key, '');
+    }
+
     function startPriceReads(key, hint) {
       const contextPromise = context();
       const orderId = hint && hint.order ? idOf(hint.order) : '';
-      const estimatePromise = orderId ? prefetchEstimate(key, orderId) : getEstimate(key);
-      const relatedPromise = orderId ? relatedDocuments(hint.order) : null;
+      const sharedOrders = orderId ? sharedPriceOrders(orderId, text(hint.order, 'manage_no')) : null;
+      if (sharedOrders) sharedOrders.catch(() => {});
+      const estimatePromise = orderId ? prefetchPriceEstimate(key, orderId, sharedOrders) : getEstimate(key);
+      const relatedPromise = orderId ? relatedDocuments(hint.order, sharedOrders) : null;
       for (const p of [contextPromise, estimatePromise, relatedPromise]) if (p) p.catch(() => {});
       return { contextPromise, estimatePromise, relatedPromise, orderId };
     }
@@ -1185,9 +1213,10 @@
         }
         // 保存された実際の単価と計算金額を読み取る。
         const beforeWrite = order;
+        const sharedOrders = sharedPriceOrders(p.orderId, text(beforeWrite, 'manage_no'));
         const [actual, checked] = await Promise.all([
-          getOrder(p.orderId),
-          relatedDocuments(beforeWrite).then((r) => ({ reasons: r }), (e) => ({ reasons: [messageOf(e)] }))
+          sharedOrders ? sharedOrders.then((rows) => orderFromShared(rows, p.orderId)) : getOrder(p.orderId),
+          relatedDocuments(beforeWrite, sharedOrders).then((r) => ({ reasons: r }), (e) => ({ reasons: [messageOf(e)] }))
         ]);
         order = actual;
         if (!order || !priceMatches(order, p.changes)) {
