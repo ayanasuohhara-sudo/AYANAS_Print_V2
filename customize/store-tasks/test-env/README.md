@@ -71,14 +71,14 @@ node $T verify --apply --host "$TEST_HOST" --confirm-host "$TEST_HOST"
 
 確認項目：
 
-- 16アプリすべてが `verified` で、検証App IDが重複していない。
+- 作成したすべてのアプリが `verified` で、検証App IDが重複していない（標準は16アプリ、`--include 95,30,34,84` では20アプリ）。
 - ルックアップがすべて検証アプリを参照している。
 - 専用4アプリの一意キーが必須・重複禁止になっている。
 - Webhook、Slack、メール通知、LINE、スマレジなどの外部連携が設定されていない。
 
 フィールドはkintoneが自動配置します。作成後に `node $T layout --apply --host "$TEST_HOST" --confirm-host "$TEST_HOST"` を実行すると、App16・19・30・34・84の既存JavaScriptが使うスペース要素を追加します。既存のフィールド配置は保持します。アプリアクションは作成しません。
 
-App30・34・84のJavaScriptとCSSは `customizations.json` に登録されており、`generate --regression` または `generate --apps 30,34,84` で生成できます。App95にはJavaScriptはありません。App35の `invoice_no` は保存済みメタデータ上で重複禁止になっていません。App21のルックアップ作成時にkintoneが重複禁止を要求してエラーになった場合は、エラー内容を記録し、検証環境だけでApp35の該当フィールドを変更するか判断してください。
+App30・34・84のJavaScriptとCSSは `customizations.json` に登録されており、`generate --regression` または `generate --apps 30,34,84` で生成できます。App95にはJavaScriptはありません。検証用の `fields.json` では、App35の `invoice_no` を重複禁止にしています。App21のルックアップから請求書を登録するとき、kintoneが参照先フィールドの重複禁止を要求するためです。以前の定義で作成した検証環境で `GAIA_LO03` が発生した場合は、検証環境のApp35だけで既存の請求番号に重複がないことを確認し、`invoice_no` を重複禁止に変更してから再実行してください。
 
 ## 3. 権限
 
@@ -365,3 +365,7 @@ node --test tests/store-tasks/test_env.test.js
 検証結果は `results-template.md` を複製して記録できます。対応表と `seed-state.json` は、同じ検証環境を再利用するために検証環境ごとの非公開の場所へ保管してください。別の検証環境を作る場合は、新しい `--state-dir` を指定します。
 
 合格条件は、許可された価格更新だけが成功し、拒否されるケースではApp16と関連伝票が変わらず、重複や旧顧客への連絡が残らず、本番への通信がないことです。未実施の項目は未確認として記録します。
+
+## 12. 開発環境での構築実績
+
+2026-12-27に開発環境へ20アプリを構築しました。実際に使用した手順は [開発環境の構築手順](../../../docs/store-task-management-development-build-procedure.md)、結果は [開発環境の検証結果](../../../docs/store-task-management-development-verification.md) に保存しています。
