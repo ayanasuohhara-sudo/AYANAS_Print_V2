@@ -1,0 +1,36 @@
+(function (root) {
+  'use strict';
+
+  // 非本番開発用。アプリIDは検証環境で作成した後に設定する。
+  // 本番への反映は別途承認が必要。
+  const config = {
+    VERSION: '0.1.0',
+    ENABLED: false,
+    ALLOWED_HOSTS: ['localhost', '127.0.0.1'],
+    PRODUCTION_HOSTS: ['o5nppg7kb4ly.cybozu.com'],
+    STORE_CODE: 'A550',
+    APPS: {
+      order: 16,
+      delivery: 19,
+      customer: 96,
+      portal: 87,
+      calendar: 92,
+      tasks: null,
+      history: null,
+      estimates: null,
+      settings: null
+    },
+    FEATURES: {
+      estimateAutoDetect: false,
+      estimateAutoConfirm: false,
+      priceUpdate: false,
+      scheduledJob: false,
+      lineAutomation: false,
+      longPickup: false
+    },
+    REFRESH_MS: 120000
+  };
+
+  root.AYANAS_StoreTasksConfig = config;
+  if (typeof module !== 'undefined' && module.exports) module.exports = config;
+})(typeof window !== 'undefined' ? window : globalThis);

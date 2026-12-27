@@ -1,0 +1,871 @@
+(function (root) {
+  'use strict';
+
+  function createService(options) {
+    const C = options.config;
+    const E = options.engine;
+    const transport = options.request;
+    const now = options.now || (() => new Date());
+    const getUser = options.getUser;
+    const A = C.APPS;
+    const S = E.STATUS;
+    const T = E.TYPE;
+    const { text, val, idOf, revOf } = E;
+
+    const ORDER_FIELDS = [
+      '$id', '$revision', 'customer_code', 'manage_no', 'personal_customer_id',
+      'client_name', 'kimono_type', 'detail_table', 'process_status', 'work_status',
+      'location_status', 'delivery_status', 'aggregation_status', 'delivery_no',
+      'store_payment_status', 'order_date', 'deadline'
+    ];
+    const MUTABLE = [
+      'st_manage_no', 'st_personal_customer_id', 'st_delivery_id', 'st_status',
+      'st_due_date', 'st_assignee', 'st_last_result', 'st_last_attempt_at',
+      'st_attempt_count', 'st_hold_type', 'st_hold_reason', 'st_closed_at',
+      'st_closed_by', 'st_close_reason', 'st_origin', 'st_condition_lost',
+      'st_sync_status', 'st_sync_error'
+    ];
+
+    const q = (s) => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+    const uid = () => {
+      if (root.crypto && typeof root.crypto.randomUUID === 'function') return root.crypto.randomUUID();
+      return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '-' + Math.random().toString(36).slice(2);
+    };
+    const pack = (obj) => {
+      const out = {};
+      for (const [k, v] of Object.entries(obj)) out[k] = { value: v };
+      return out;
+    };
+    const users = (u) => u && u.code ? [{ code: u.code, type: 'USER' }] : [];
+    const userCode = (r, k) => {
+      const v = val(r, k);
+      return Array.isArray(v) && v[0] ? String(v[0].code || '') : '';
+    };
+    const stateOf = (task) => {
+      const out = {};
+      for (const k of MUTABLE) {
+        const v = val(task, k);
+        if (k === 'st_assignee' || k === 'st_closed_by') {
+          out[k] = Array.isArray(v) ? v.map((u) => ({ code: u.code, type: u.type || 'USER' })) : [];
+        } else out[k] = v;
+      }
+      return out;
+    };
+    const err = (message, code) => {
+      const e = new Error(message);
+      e.code = code || 'ST_ERROR';
+      return e;
+    };
+    const messageOf = (e) => e && (e.message || e.errorMessage || e.code) ? String(e.message || e.errorMessage || e.code) : String(e);
+
+    function checkEnvironment() {
+      const host = options.host || '';
+      if (!C.ENABLED) throw err('お客様対応機能は無効です。', 'ST_DISABLED');
+      if ((C.PRODUCTION_HOSTS || []).includes(host) || !(C.ALLOWED_HOSTS || []).includes(host)) {
+        throw err('この環境ではお客様対応機能を実行できません。', 'ST_ENV');
+      }
+      for (const k of ['tasks', 'history', 'estimates', 'settings']) {
+        if (!Number.isInteger(Number(A[k])) || Number(A[k]) <= 0) throw err('お客様対応アプリのIDが設定されていません。', 'ST_CONFIG');
+      }
+      const ids = ['tasks', 'history', 'estimates', 'settings'].map((k) => Number(A[k]));
+      const existing = [A.order, A.delivery, A.customer, A.portal, A.calendar].map(Number);
+      if (new Set(ids).size !== 4 || ids.some((id) => existing.includes(id))) {
+        throw err('お客様対応アプリのIDが既存アプリまたは相互に重複しています。', 'ST_CONFIG');
+      }
+    }
+
+    async function request(method, path, body) {
+      checkEnvironment();
+      if (method !== 'GET') {
+        const allowed = [A.tasks, A.history, A.settings].map(Number);
+        if (!allowed.includes(Number(body && body.app)) || !['POST', 'PUT'].includes(method)) {
+          throw err('許可されていない書き込みです。', 'ST_WRITE_DENIED');
+        }
+        if (Number(body.app) === Number(A.history) && method !== 'POST') {
+          throw err('連絡履歴は追加のみ可能です。', 'ST_WRITE_DENIED');
+        }
+      }
+      let attempt = 0;
+      while (true) {
+        try {
+          return await transport(method, path, body);
+        } catch (e) {
+          const status = Number(e && (e.status || e.statusCode));
+          if (status === 429 && attempt < 2) {
+            attempt += 1;
+            await new Promise((r) => setTimeout(r, (options.retryDelay == null ? 300 : options.retryDelay) * attempt));
+            continue;
+          }
+          throw e;
+        }
+      }
+    }
+
+    async function fetchAll(app, condition, fields) {
+      const all = [];
+      let last = 0;
+      while (true) {
+        const query = (condition ? `(${condition}) and ` : '') + `$id > ${last} order by $id asc limit 500`;
+        const body = { app, query };
+        if (fields) body.fields = fields;
+        const res = await request('GET', '/k/v1/records.json', body);
+        if (!res || !Array.isArray(res.records)) throw err('データの取得結果が不正です。');
+        all.push(...res.records);
+        if (res.records.length < 500) break;
+        const next = Number(idOf(res.records[res.records.length - 1]));
+        if (!Number.isFinite(next) || next <= last) throw err('データの続きを取得できませんでした。');
+        last = next;
+      }
+      return all;
+    }
+
+    function numericId(value) {
+      if (!/^\d+$/.test(String(value))) throw err('レコードIDが不正です。');
+      return String(value);
+    }
+
+    async function findOne(app, field, value) {
+      const res = await request('GET', '/k/v1/records.json', {
+        app, query: `${field} = ${field === '$id' ? numericId(value) : q(value)} limit 2`
+      });
+      if (!res || !Array.isArray(res.records)) throw err('データの取得結果が不正です。');
+      if (res.records.length > 1) throw err('重複するデータを検出しました。');
+      return res.records[0] || null;
+    }
+
+    const getTask = (id) => findOne(A.tasks, '$id', id);
+    const getOrder = (id) => findOne(A.order, '$id', id);
+
+    async function loadSettings() {
+      const rec = await findOne(A.settings, 'st_setting_key', 'A550');
+      if (!rec) throw err('店舗対応設定が未登録です。管理者に確認してください。', 'ST_NO_SETTINGS');
+      const settings = E.validateSettings(E.parseJson(val(rec, 'st_settings_json'), null));
+      return { rec, settings, initialized: text(rec, 'st_initialized') };
+    }
+
+    async function context(requireEnabled) {
+      const ctx = await loadSettings();
+      ctx.user = getUser() || {};
+      ctx.role = E.roleOf(ctx.settings, ctx.user);
+      if (!ctx.role) throw err('お客様対応を利用する権限がありません。', 'ST_FORBIDDEN');
+      if (requireEnabled !== false && !ctx.settings.enabled) throw err('お客様対応機能は設定により停止しています。', 'ST_DISABLED');
+      return ctx;
+    }
+
+    async function createUnique(app, field, data) {
+      try {
+        const res = await request('POST', '/k/v1/record.json', { app, record: pack(data) });
+        return { id: String(res.id), created: true };
+      } catch (e) {
+        let existing = null;
+        try { existing = await findOne(app, field, data[field]); } catch (_) { existing = null; }
+        if (existing) return { id: idOf(existing), created: false, existing };
+        throw e;
+      }
+    }
+
+    async function update(app, rec, data) {
+      try {
+        return await request('PUT', '/k/v1/record.json', {
+          app, id: idOf(rec), revision: revOf(rec), record: pack(data)
+        });
+      } catch (e) {
+        if (e && (e.code === 'GAIA_CO01' || e.code === 'CB_VA10' || /revision|リビジョン/i.test(messageOf(e)))) {
+          throw err('別の操作で更新されました。最新の内容を確認してください。', 'ST_CONFLICT');
+        }
+        throw e;
+      }
+    }
+
+    function historyData(task, order, info, before, after, operationId, actor) {
+      const at = now().toISOString();
+      return {
+        st_history_key: operationId + ':' + text(task, 'st_task_key'),
+        st_operation_id: operationId,
+        st_task_key: text(task, 'st_task_key'),
+        st_order_id: text(task, 'st_order_id'),
+        st_manage_no: text(task, 'st_manage_no') || (order ? text(order, 'manage_no') : ''),
+        st_personal_customer_id: text(task, 'st_personal_customer_id'),
+        st_snapshot: JSON.stringify(E.snapshot(order)),
+        st_action: info.action,
+        st_method: info.method || '',
+        st_result: info.result || '',
+        st_performed_at: at,
+        st_operator: users(actor),
+        st_attempt_no: String(after && after.st_attempt_count != null ? after.st_attempt_count : (text(task, 'st_attempt_count') || '0')),
+        st_before: JSON.stringify(before || {}),
+        st_after: JSON.stringify(after || {}),
+        st_next_due: after && after.st_due_date ? after.st_due_date : '',
+        st_note: info.note || '',
+        st_corrects_key: info.corrects || ''
+      };
+    }
+
+    async function finishPending(task) {
+      const pending = E.parseJson(val(task, 'st_pending_data'), null);
+      const op = text(task, 'st_pending_operation');
+      if (!op) return task;
+      if (!pending || !pending.history || !pending.patch) throw err('保存未完了の内容を読み取れません。管理者に確認してください。', 'ST_PENDING');
+      const h = pending.history;
+      const saved = await createUnique(A.history, 'st_history_key', h);
+      if (!saved.created) {
+        const existing = saved.existing || await findOne(A.history, 'st_history_key', h.st_history_key);
+        if (!existing || text(existing, 'st_operation_id') !== h.st_operation_id
+          || text(existing, 'st_task_key') !== h.st_task_key) {
+          throw err('連絡履歴の重複を検出しました。', 'ST_CONFLICT');
+        }
+      }
+      const current = await getTask(idOf(task));
+      if (!current) throw err('タスクが見つかりません。');
+      if (text(current, 'st_pending_operation') !== op) {
+        if (text(current, 'st_last_operation') === h.st_history_key || !text(current, 'st_pending_operation')) {
+          const done = await findOne(A.history, 'st_history_key', h.st_history_key);
+          if (done && text(current, 'st_last_operation') === h.st_history_key) return current;
+        }
+        throw err('別の操作で更新されました。最新の内容を確認してください。', 'ST_CONFLICT');
+      }
+      await update(A.tasks, current, Object.assign({}, pending.patch, {
+        st_pending_operation: '',
+        st_pending_data: '',
+        st_last_operation: h.st_history_key
+      }));
+      return getTask(idOf(task));
+    }
+
+    async function mutate(task, order, patch, info, actor, operationId) {
+      if (text(task, 'st_pending_operation')) {
+        throw err('このタスクは保存未完了です。「再試行」で保存を完了してください。', 'ST_PENDING');
+      }
+      const op = operationId || uid();
+      const before = stateOf(task);
+      const after = Object.assign({}, before, patch);
+      const history = historyData(task, order, info, before, after, op, actor);
+      try {
+        await update(A.tasks, task, {
+          st_pending_operation: op,
+          st_pending_data: JSON.stringify({ history, patch })
+        });
+      } catch (e) {
+        const current = await getTask(idOf(task)).catch(() => null);
+        if (!current || text(current, 'st_pending_operation') !== op) throw e;
+      }
+      try {
+        const locked = await getTask(idOf(task));
+        return await finishPending(locked);
+      } catch (e) {
+        const current = await getTask(idOf(task)).catch(() => null);
+        if (current && text(current, 'st_last_operation') === history.st_history_key && !text(current, 'st_pending_operation')) {
+          return current;
+        }
+        const wrapped = err('保存できませんでした。' + messageOf(e), 'ST_SAVE_FAILED');
+        wrapped.taskId = idOf(task);
+        throw wrapped;
+      }
+    }
+
+    async function createTask(order, type, generation, ctx, extra, info) {
+      const day = E.today(now());
+      const isCorrection = type === T.correction;
+      const days = isCorrection ? ctx.settings.correctionDueDays : ctx.settings.readyDueDays;
+      const due = E.addDue(day, days, ctx.settings);
+      const key = isCorrection
+        ? `A550:correction:${extra.st_parent_task_key}`
+        : E.taskKey(idOf(order), generation);
+      const op = uid();
+      const data = Object.assign({
+        st_task_key: key,
+        st_store_code: 'A550',
+        st_order_id: idOf(order),
+        st_manage_no: text(order, 'manage_no'),
+        st_personal_customer_id: text(order, 'personal_customer_id'),
+        st_delivery_id: '',
+        st_task_type: type,
+        st_generation: String(generation),
+        st_parent_task_key: '',
+        st_status: S.open,
+        st_created_at: now().toISOString(),
+        st_initial_due: due,
+        st_due_date: due,
+        st_due_rule: `${ctx.settings.dateMode === 'business' ? '営業日' : '暦日'}:${days}`,
+        st_assignee: [],
+        st_last_result: '',
+        st_last_attempt_at: '',
+        st_attempt_count: '0',
+        st_hold_type: '',
+        st_hold_reason: '',
+        st_closed_at: '',
+        st_closed_by: [],
+        st_close_reason: '',
+        st_origin: '通常',
+        st_condition_lost: '',
+        st_pending_operation: '',
+        st_pending_data: '',
+        st_last_operation: '',
+        st_sync_status: '正常',
+        st_sync_error: ''
+      }, extra || {});
+      const pseudo = pack(data);
+      const history = historyData(pseudo, order, info || { action: '自動生成', result: type }, {}, stateOf(pseudo), op, null);
+      data.st_pending_operation = op;
+      data.st_pending_data = JSON.stringify({ history, patch: {} });
+      const res = await createUnique(A.tasks, 'st_task_key', data);
+      if (!res.created) {
+        const existing = res.existing || await getTask(res.id);
+        if (!existing || text(existing, 'st_order_id') !== idOf(order) || text(existing, 'st_task_type') !== type) {
+          throw err('タスクの一意キーが重複しています。', 'ST_CONFLICT');
+        }
+        return { task: existing, created: false };
+      }
+      const task = await getTask(res.id);
+      return { task: await finishPending(task), created: true };
+    }
+
+    function closePatch(reason, status) {
+      return {
+        st_status: status || S.done,
+        st_closed_at: now().toISOString(),
+        st_closed_by: [],
+        st_close_reason: reason,
+        st_hold_type: '',
+        st_hold_reason: ''
+      };
+    }
+
+    function reopenStatus(task) {
+      return Number(text(task, 'st_attempt_count') || 0) > 0 ? S.retry : S.open;
+    }
+
+    async function reconcileOrder(orderId, order, tasks, ctx, initial, deliveryMap, report) {
+      let list = [...tasks];
+      if (list.some((t) => text(t, 'st_pending_operation'))) {
+        report.pending += 1;
+        return;
+      }
+      const verifyOrder = async () => {
+        const current = await getOrder(orderId);
+        if ((current ? revOf(current) : '') !== (order ? revOf(order) : '')) {
+          throw err('同期中に受注が更新されました。次回の同期で再確認します。', 'ST_CONFLICT');
+        }
+      };
+      const auto = async (task, patch, action, result) => {
+        await verifyOrder();
+        const updated = await mutate(task, order, patch, { action, result }, null);
+        list = list.map((t) => idOf(t) === idOf(task) ? updated : t);
+        report.updated += 1;
+        return updated;
+      };
+
+      if (!order || !E.isStore(order)) {
+        for (const t of list.filter(E.isActive)) {
+          const reason = !order ? 'App16の受注が見つかりません' : 'A550以外の受注に変更されました';
+          if (text(t, 'st_hold_type') !== '異常' || text(t, 'st_sync_error') !== reason) {
+            await auto(t, {
+              st_status: S.hold, st_hold_type: '異常', st_hold_reason: reason,
+              st_sync_status: '異常', st_sync_error: reason
+            }, '同期異常', reason);
+          }
+        }
+        return;
+      }
+
+      const terminal = E.terminalReason(order);
+      if (terminal) {
+        for (const t of list.filter(E.isActive)) {
+          await auto(t, closePatch(terminal, terminal === '受注取消' ? S.cancel : S.done), '自動終了', terminal);
+        }
+        return;
+      }
+
+      const ready = E.isReady(order);
+      const readyList = () => list.filter((t) => text(t, 'st_task_type') === T.ready)
+        .sort((a, b) => Number(text(a, 'st_generation')) - Number(text(b, 'st_generation')));
+      let latest = readyList().slice(-1)[0] || null;
+      const deliveryId = deliveryMap.get(text(order, 'delivery_no')) || '';
+
+      const createReady = async () => {
+        await verifyOrder();
+        const generation = latest ? Number(text(latest, 'st_generation') || 0) + 1 : 1;
+        const res = await createTask(order, T.ready, generation, ctx, {
+          st_origin: initial ? '初期移行・要確認' : '通常',
+          st_delivery_id: deliveryId
+        });
+        list.push(res.task);
+        latest = res.task;
+        if (res.created) report.created += 1;
+      };
+
+      if (latest && E.isActive(latest)) {
+        const oldPcm = text(latest, 'st_personal_customer_id');
+        const newPcm = text(order, 'personal_customer_id');
+        if (oldPcm && oldPcm !== newPcm) {
+          await auto(latest, closePatch('顧客変更', S.cancel), '自動終了', '顧客変更');
+          latest = readyList().slice(-1)[0];
+        } else {
+          const patch = {};
+          if (!oldPcm && newPcm) patch.st_personal_customer_id = newPcm;
+          if (text(latest, 'st_manage_no') !== text(order, 'manage_no')) patch.st_manage_no = text(order, 'manage_no');
+          if (deliveryId && text(latest, 'st_delivery_id') !== deliveryId) patch.st_delivery_id = deliveryId;
+          if (Object.keys(patch).length) {
+            latest = await auto(latest, patch, '情報更新', '受注情報の更新');
+          }
+        }
+      }
+
+      if (ready) {
+        for (const c of list.filter((t) => text(t, 'st_task_type') === T.correction && E.isActive(t))) {
+          await auto(c, closePatch('再び引き渡し可能', S.cancel), '自動終了', '再び引き渡し可能');
+        }
+        if (!latest) {
+          await createReady();
+        } else if (E.isActive(latest)) {
+          const hold = text(latest, 'st_hold_type');
+          if (hold === '自動' || hold === '異常') {
+            await auto(latest, {
+              st_status: reopenStatus(latest), st_hold_type: '', st_hold_reason: '',
+              st_sync_status: '正常', st_sync_error: ''
+            }, '再開', '再び引き渡し可能');
+          } else if (hold === '手動' && text(latest, 'st_due_date') <= E.today(now())) {
+            await auto(latest, {
+              st_status: reopenStatus(latest), st_hold_type: '', st_hold_reason: ''
+            }, '再開', '再確認日');
+          }
+        } else {
+          const reason = text(latest, 'st_close_reason');
+          const customerChanged = text(latest, 'st_personal_customer_id')
+            && text(latest, 'st_personal_customer_id') !== text(order, 'personal_customer_id');
+          if (text(latest, 'st_condition_lost') === 'あり'
+            || ['納品済', '受注取消', '顧客変更'].includes(reason)
+            || customerChanged) {
+            await createReady();
+          }
+        }
+      } else if (latest) {
+        if (E.isActive(latest)) {
+          if (text(latest, 'st_hold_type') !== '自動') {
+            await auto(latest, {
+              st_status: S.hold, st_hold_type: '自動',
+              st_hold_reason: '店舗で引き渡しできる状態ではありません',
+              st_sync_status: '正常', st_sync_error: ''
+            }, '自動保留', '引き渡し条件を喪失');
+          }
+        } else if (text(latest, 'st_status') === S.done
+          && ['連絡完了', '初期移行：連絡済み確認'].includes(text(latest, 'st_close_reason'))
+          && text(latest, 'st_condition_lost') !== 'あり') {
+          latest = await auto(latest, { st_condition_lost: 'あり' }, '状態変化', '連絡後に引き渡し条件を喪失');
+        }
+        if (latest && E.isClosed(latest) && text(latest, 'st_condition_lost') === 'あり') {
+          const key = `A550:correction:${text(latest, 'st_task_key')}`;
+          if (!list.some((t) => text(t, 'st_task_key') === key)) {
+            await verifyOrder();
+            const res = await createTask(order, T.correction, Number(text(latest, 'st_generation')), ctx, {
+              st_parent_task_key: text(latest, 'st_task_key'),
+              st_personal_customer_id: text(latest, 'st_personal_customer_id')
+            });
+            list.push(res.task);
+            if (res.created) report.created += 1;
+          }
+        }
+      }
+    }
+
+    let syncPromise = null;
+
+    async function loadDeliveryMap(report) {
+      const map = new Map();
+      try {
+        const rows = await fetchAll(A.delivery, 'customer_code = "A550"', ['$id', 'delivery_no']);
+        for (const r of rows) if (text(r, 'delivery_no')) map.set(text(r, 'delivery_no'), idOf(r));
+      } catch (e) {
+        report.warnings.push('納品書の参照情報を取得できませんでした。' + messageOf(e));
+      }
+      return map;
+    }
+
+    async function runSync(ctx, initial) {
+      const report = { created: 0, updated: 0, pending: 0, errors: [], warnings: [], at: '' };
+      const orders = await fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS);
+      const tasks = await fetchAll(A.tasks, 'st_store_code = "A550"');
+      const orderMap = new Map(orders.map((o) => [idOf(o), o]));
+      const byOrder = new Map();
+      for (const t of tasks) {
+        const type = text(t, 'st_task_type');
+        if (type !== T.ready && type !== T.correction) continue;
+        const id = text(t, 'st_order_id');
+        if (!byOrder.has(id)) byOrder.set(id, []);
+        byOrder.get(id).push(t);
+      }
+      const needsDelivery = orders.some((o) => E.isReady(o) && text(o, 'delivery_no'));
+      const deliveryMap = needsDelivery ? await loadDeliveryMap(report) : new Map();
+      const ids = new Set([...byOrder.keys()]);
+      for (const o of orders) if (E.isReady(o)) ids.add(idOf(o));
+
+      for (const id of ids) {
+        try {
+          const order = orderMap.get(id) || await getOrder(id);
+          await reconcileOrder(id, order, byOrder.get(id) || [], ctx, initial, deliveryMap, report);
+        } catch (e) {
+          report.errors.push({ orderId: id, message: messageOf(e) });
+        }
+      }
+      report.at = now().toISOString();
+      return report;
+    }
+
+    async function saveSyncStatus(report, ctx) {
+      // スタッフに設定アプリの編集権限を与えずに同期できるようにする。
+      if (ctx && ctx.role !== 'admin') return;
+      try {
+        const s = await loadSettings();
+        const patch = {
+          st_last_sync_error: report.errors.length
+            ? `${report.errors.length}件の同期エラー：` + report.errors.slice(0, 5).map((e) => `受注${e.orderId} ${e.message}`).join(' / ')
+            : ''
+        };
+        if (!report.errors.length && !report.pending) patch.st_last_sync_at = report.at;
+        await update(A.settings, s.rec, patch);
+      } catch (e) {
+        report.warnings.push('同期日時を保存できませんでした。' + messageOf(e));
+      }
+    }
+
+    function sync() {
+      if (syncPromise) return syncPromise;
+      syncPromise = (async () => {
+        const ctx = await context();
+        if (ctx.initialized !== '完了') {
+          return { created: 0, updated: 0, pending: 0, errors: [], warnings: [], skipped: true, at: '' };
+        }
+        const report = await runSync(ctx, false);
+        await saveSyncStatus(report, ctx);
+        return report;
+      })().finally(() => { syncPromise = null; });
+      return syncPromise;
+    }
+
+    async function previewInitial() {
+      const ctx = await context();
+      if (ctx.role !== 'admin') throw err('初期移行は管理者のみ実行できます。', 'ST_FORBIDDEN');
+      const orders = await fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS);
+      const tasks = await fetchAll(A.tasks, 'st_store_code = "A550"');
+      const existing = new Set(tasks.map((t) => text(t, 'st_order_id')));
+      const ready = orders.filter(E.isReady);
+      return {
+        initialized: ctx.initialized,
+        total: orders.length,
+        ready: ready.length,
+        create: ready.filter((o) => !existing.has(idOf(o))).length,
+        delivered: orders.filter((o) => text(o, 'delivery_status') === '納品済').length,
+        cancelled: orders.filter((o) => text(o, 'aggregation_status') === '取消').length,
+        orderIds: ready.map(idOf)
+      };
+    }
+
+    async function executeInitial(expectedOrderIds) {
+      const ctx = await context();
+      if (ctx.role !== 'admin') throw err('初期移行は管理者のみ実行できます。', 'ST_FORBIDDEN');
+      if (ctx.initialized === '完了') throw err('初期移行は完了しています。');
+      const preview = await previewInitial();
+      const a = [...preview.orderIds].sort().join(',');
+      const b = [...(expectedOrderIds || [])].map(String).sort().join(',');
+      if (a !== b) throw err('事前確認後に対象が変わりました。もう一度事前確認してください。', 'ST_CONFLICT');
+      if (ctx.initialized !== '実施中') {
+        await update(A.settings, ctx.rec, { st_initialized: '実施中', st_start_at: now().toISOString() });
+      }
+      const report = await runSync(ctx, true);
+      if (!report.errors.length && !report.pending) {
+        const s = await loadSettings();
+        await update(A.settings, s.rec, { st_initialized: '完了' });
+      }
+      await saveSyncStatus(report);
+      return report;
+    }
+
+    async function loadCustomers(ids) {
+      const unique = [...new Set(ids.filter(Boolean))];
+      const map = new Map();
+      for (let i = 0; i < unique.length; i += 50) {
+        const chunk = unique.slice(i, i + 50);
+        const rows = await fetchAll(A.customer, `personal_customer_id in (${chunk.map(q).join(',')})`,
+          ['$id', 'personal_customer_id', 'customer_name', 'phone', 'mobile_phone', 'line_permission']);
+        for (const r of rows) map.set(text(r, 'personal_customer_id'), r);
+      }
+      return map;
+    }
+
+    async function load() {
+      const ctx = await context(false);
+      const [tasks, orders] = await Promise.all([
+        fetchAll(A.tasks, 'st_store_code = "A550"'),
+        fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS)
+      ]);
+      const orderMap = new Map(orders.map((o) => [idOf(o), o]));
+      const ids = tasks.map((t) => text(t, 'st_personal_customer_id'));
+      for (const o of orders) if (!E.terminalReason(o)) ids.push(text(o, 'personal_customer_id'));
+      let customers = new Map();
+      let customerError = '';
+      try { customers = await loadCustomers(ids); }
+      catch (e) { customerError = '顧客情報を取得できませんでした。' + messageOf(e); }
+      return {
+        ctx, tasks: tasks.filter((t) => [T.ready, T.correction].includes(text(t, 'st_task_type'))),
+        orders, orderMap, customers, customerError
+      };
+    }
+
+    async function freshTask(taskId, expectedRevision) {
+      const task = await getTask(taskId);
+      if (!task) throw err('タスクが見つかりません。');
+      if (text(task, 'st_store_code') !== 'A550') throw err('A550のタスクではありません。');
+      if (![T.ready, T.correction].includes(text(task, 'st_task_type'))) throw err('この種別のタスクは現在利用できません。');
+      if (expectedRevision != null && revOf(task) !== String(expectedRevision)) {
+        throw err('別の操作で更新されました。最新の内容を確認してください。', 'ST_CONFLICT');
+      }
+      if (text(task, 'st_pending_operation')) throw err('このタスクは保存未完了です。「再試行」で保存を完了してください。', 'ST_PENDING');
+      return task;
+    }
+
+    async function checkedOrder(task) {
+      const order = await getOrder(text(task, 'st_order_id'));
+      if (!order || !E.isStore(order)) throw err('対象のA550受注を確認できません。');
+      const terminal = E.terminalReason(order);
+      if (terminal) throw err(`対象商品は${terminal}です。最新の内容を確認してください。`, 'ST_CONFLICT');
+      if (text(task, 'st_task_type') === T.ready) {
+        if (!E.isReady(order)) throw err('対象商品は現在、店舗で引き渡しできる状態ではありません。', 'ST_CONFLICT');
+        if (text(task, 'st_personal_customer_id') !== text(order, 'personal_customer_id')) {
+          throw err('対象商品の顧客情報が変わりました。最新の内容を確認してください。', 'ST_CONFLICT');
+        }
+      }
+      return order;
+    }
+
+    function contactPatch(base, resultKey, ctx) {
+      const result = E.RESULTS[resultKey];
+      if (!result) throw err('連絡結果が不正です。');
+      const day = E.today(now());
+      const at = now().toISOString();
+      const count = Number(base.st_attempt_count || 0) + 1;
+      const patch = {
+        st_assignee: users(ctx.user),
+        st_last_result: result.label,
+        st_last_attempt_at: at,
+        st_attempt_count: String(count),
+        st_hold_type: '',
+        st_hold_reason: ''
+      };
+      if (result.success) {
+        Object.assign(patch, {
+          st_status: S.done,
+          st_closed_at: at,
+          st_closed_by: users(ctx.user),
+          st_close_reason: '連絡完了'
+        });
+      } else {
+        const n = count === 1 ? ctx.settings.firstRetryDays : ctx.settings.repeatRetryDays;
+        Object.assign(patch, {
+          st_status: S.retry,
+          st_due_date: E.addDue(day, n, ctx.settings),
+          st_closed_at: '',
+          st_closed_by: [],
+          st_close_reason: ''
+        });
+      }
+      return patch;
+    }
+
+    async function recordContact(taskId, expectedRevision, resultKey, operationId) {
+      const ctx = await context();
+      const task = await freshTask(taskId, expectedRevision);
+      if (E.isClosed(task)) throw err('このタスクは終了しています。', 'ST_CONFLICT');
+      if (text(task, 'st_origin') === '初期移行・要確認') throw err('初期移行の連絡状況を先に確認してください。');
+      if (['自動', '異常'].includes(text(task, 'st_hold_type'))) throw err('このタスクは保留中です。');
+      const order = await checkedOrder(task);
+      const patch = contactPatch(stateOf(task), resultKey, ctx);
+      const r = E.RESULTS[resultKey];
+      return mutate(task, order, patch, { action: '連絡', method: r.method, result: r.label }, ctx.user, operationId);
+    }
+
+    async function recordBulk(items, resultKey) {
+      const ctx = await context();
+      if (!Array.isArray(items) || items.length === 0) throw err('対象商品が選択されていません。');
+      const tasks = [];
+      for (const item of items) tasks.push(await freshTask(item.id, item.revision));
+      const pcm = text(tasks[0], 'st_personal_customer_id');
+      const type = text(tasks[0], 'st_task_type');
+      if (!pcm || tasks.some((t) => text(t, 'st_personal_customer_id') !== pcm || text(t, 'st_task_type') !== type)) {
+        throw err('同じ顧客・同じ種別のタスクだけをまとめて登録できます。');
+      }
+      if (new Set(tasks.map(idOf)).size !== tasks.length) throw err('対象商品が重複しています。');
+      const operationId = uid();
+      const results = [];
+      for (const item of items) {
+        try {
+          // 権限と状態は各商品の保存時にも再確認する。
+          const task = await recordContact(item.id, item.revision, resultKey, operationId);
+          results.push({ id: String(item.id), ok: true, task });
+        } catch (e) {
+          results.push({ id: String(item.id), ok: false, error: messageOf(e) });
+        }
+      }
+      return { operationId, results, user: ctx.user.code };
+    }
+
+    async function decideInitial(taskId, expectedRevision, decision) {
+      const ctx = await context();
+      const task = await freshTask(taskId, expectedRevision);
+      if (E.isClosed(task) || text(task, 'st_origin') !== '初期移行・要確認') throw err('初期移行の確認対象ではありません。');
+      const order = await checkedOrder(task);
+      let patch;
+      if (decision === 'contacted') {
+        patch = Object.assign(closePatch('初期移行：連絡済み確認'), {
+          st_closed_by: users(ctx.user), st_assignee: users(ctx.user),
+          st_origin: '初期移行・確認済み', st_last_result: '導入前に連絡済み'
+        });
+      } else if (decision === 'needed') {
+        patch = {
+          st_origin: '通常', st_status: S.open, st_due_date: E.today(now()),
+          st_assignee: users(ctx.user)
+        };
+      } else throw err('確認結果が不正です。');
+      return mutate(task, order, patch, {
+        action: '初期移行確認',
+        result: decision === 'contacted' ? '導入前に連絡済み' : '連絡が必要'
+      }, ctx.user);
+    }
+
+    async function reschedule(taskId, expectedRevision, date, hold) {
+      const ctx = await context();
+      if (!E.isDate(date)) throw err('正しい日付を指定してください。');
+      if (date < E.today(now())) throw err('今日以降の日付を指定してください。');
+      const task = await freshTask(taskId, expectedRevision);
+      if (E.isClosed(task)) throw err('このタスクは終了しています。');
+      if (['自動', '異常'].includes(text(task, 'st_hold_type'))) throw err('このタスクは保留中です。');
+      const order = await checkedOrder(task);
+      const patch = { st_due_date: date, st_assignee: users(ctx.user) };
+      if (hold) Object.assign(patch, { st_status: S.hold, st_hold_type: '手動', st_hold_reason: 'スタッフによる保留' });
+      return mutate(task, order, patch, { action: hold ? '保留' : '期限変更', result: date }, ctx.user);
+    }
+
+    async function history(taskKey) {
+      await context(false);
+      const rows = await fetchAll(A.history, taskKey ? `st_task_key = ${q(taskKey)}` : '');
+      return rows.sort((a, b) => Number(idOf(b)) - Number(idOf(a)));
+    }
+
+    async function correct(taskId, expectedRevision, historyKey, replacement) {
+      const ctx = await context();
+      const task = await freshTask(taskId, expectedRevision);
+      const h = await findOne(A.history, 'st_history_key', historyKey);
+      if (!h || text(h, 'st_task_key') !== text(task, 'st_task_key')) throw err('訂正対象の履歴が見つかりません。');
+      if (text(task, 'st_last_operation') !== historyKey) {
+        throw err('この記録の後に別の更新があります。最新の記録のみ訂正できます。', 'ST_CONFLICT');
+      }
+      if (!['連絡', '初期移行確認', '保留', '期限変更', '訂正'].includes(text(h, 'st_action'))) {
+        throw err('この記録は取り消せません。');
+      }
+      if (ctx.role !== 'admin' && userCode(h, 'st_operator') !== String(ctx.user.code || '')) {
+        throw err('他のスタッフの記録は管理者のみ訂正できます。', 'ST_FORBIDDEN');
+      }
+      let original = h;
+      const seen = new Set();
+      while (text(original, 'st_action') === '訂正' && text(original, 'st_corrects_key')) {
+        const key = text(original, 'st_corrects_key');
+        if (seen.has(key)) throw err('訂正履歴が循環しています。');
+        seen.add(key);
+        const previous = await findOne(A.history, 'st_history_key', key);
+        if (!previous || text(previous, 'st_task_key') !== text(task, 'st_task_key')) throw err('元の履歴が見つかりません。');
+        original = previous;
+      }
+      const before = E.parseJson(val(original, 'st_before'), null);
+      if (!before) throw err('訂正前の状態を読み取れません。');
+      const order = await checkedOrder(task);
+      let patch = {};
+      for (const k of MUTABLE) if (Object.prototype.hasOwnProperty.call(before, k)) patch[k] = before[k];
+      let result = '取り消し';
+      let method = '';
+      if (replacement) {
+        if (!['連絡', '訂正'].includes(text(h, 'st_action'))) throw err('連絡記録のみ別の連絡結果に訂正できます。');
+        patch = Object.assign(patch, contactPatch(before, replacement, ctx));
+        result = '訂正：' + E.RESULTS[replacement].label;
+        method = E.RESULTS[replacement].method;
+      }
+      return mutate(task, order, patch, {
+        action: replacement ? '訂正' : '取り消し',
+        method, result, corrects: historyKey,
+        note: '誤登録の訂正'
+      }, ctx.user);
+    }
+
+    async function addNote(taskId, note) {
+      const ctx = await context();
+      const content = E.str(note);
+      if (!content) throw err('備考を入力してください。');
+      if (content.length > 2000) throw err('備考は2000文字以内で入力してください。');
+      const task = await getTask(taskId);
+      if (!task) throw err('タスクが見つかりません。');
+      const order = await getOrder(text(task, 'st_order_id'));
+      const h = historyData(task, order, { action: '備考', note: content }, {}, {}, uid(), ctx.user);
+      await createUnique(A.history, 'st_history_key', h);
+      return h;
+    }
+
+    async function recover(taskId) {
+      await context();
+      const task = await getTask(taskId);
+      if (!task) throw err('タスクが見つかりません。');
+      if (!text(task, 'st_pending_operation')) return task;
+      return finishPending(task);
+    }
+
+    async function saveSettings(input, expectedRevision, baseSettings) {
+      const ctx = await context(false);
+      if (ctx.role !== 'admin') throw err('設定は管理者のみ変更できます。', 'ST_FORBIDDEN');
+      if (revOf(ctx.rec) !== String(expectedRevision)) {
+        const onlySyncChanged = baseSettings
+          && JSON.stringify(ctx.settings) === JSON.stringify(E.validateSettings(baseSettings));
+        if (!onlySyncChanged) throw err('設定が別の操作で更新されました。再読込してください。', 'ST_CONFLICT');
+      }
+      const next = E.validateSettings(input);
+      if (!next.admins.includes(String(ctx.user.code || ''))) {
+        throw err('自分自身を管理者から外すことはできません。');
+      }
+      const op = uid();
+      const h = {
+        st_history_key: op + ':settings',
+        st_operation_id: op,
+        st_task_key: 'settings:A550',
+        st_order_id: '',
+        st_manage_no: '',
+        st_personal_customer_id: '',
+        st_snapshot: '',
+        st_action: '設定変更',
+        st_method: '',
+        st_result: '設定変更',
+        st_performed_at: now().toISOString(),
+        st_operator: users(ctx.user),
+        st_attempt_no: '0',
+        st_before: JSON.stringify(ctx.settings),
+        st_after: JSON.stringify(next),
+        st_next_due: '',
+        st_note: '',
+        st_corrects_key: ''
+      };
+      // 変更要求を先に記録する。設定保存に失敗した場合も要求履歴は残る。
+      await createUnique(A.history, 'st_history_key', h);
+      try {
+        await update(A.settings, ctx.rec, { st_settings_json: JSON.stringify(next) });
+      } catch (e) {
+        throw err('設定を保存できませんでした。' + messageOf(e), e.code || 'ST_SAVE_FAILED');
+      }
+      return loadSettings();
+    }
+
+    return {
+      checkEnvironment, loadSettings, context, sync, previewInitial, executeInitial,
+      load, recordContact, recordBulk, decideInitial, reschedule, history, correct,
+      addNote, recover, saveSettings, getTask, uid, userCode
+    };
+  }
+
+  const api = { createService };
+  root.AYANAS_StoreTasksApi = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
