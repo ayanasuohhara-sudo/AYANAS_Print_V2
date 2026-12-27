@@ -29,6 +29,19 @@ node $T build > /tmp/a550-build-plan.json
 
 既定では通信せず、実行内容を表示するだけです。対応表、登録記録、生成ファイルは `customize/store-tasks/test-env/.local/` に保存され、Gitの管理対象外です。別の場所を使う場合は、すべてのコマンドに同じ `--state-dir <ディレクトリ>` を付けます。
 
+### ログイン済みブラウザを使う場合
+
+Node.js 22以上では、Chromeでログインした検証環境のセッションを使って同じコマンドを実行できます。Chromeを `--remote-debugging-port=9222` で起動し、利用者が検証環境に直接ログインします。`cli.js` の代わりに `browser-cli.js` を指定してください。Cookieやパスワードは保存しません。
+
+```sh
+T=customize/store-tasks/test-env/browser-cli.js
+TEST_HOST=example-dev.cybozu.com
+node $T build --include 95,30,34,84 --without-space --apply --host "$TEST_HOST" --confirm-host "$TEST_HOST"
+node $T layout --apply --host "$TEST_HOST" --confirm-host "$TEST_HOST"
+```
+
+検証環境のポータルを開いたままにしてください。ログイン中のユーザーが初期設定の管理者になります。デバッグポートを変える場合は `--debug-port <番号>` を付けます。
+
 ## 2. アプリの構築
 
 検証環境専用の認証情報を環境変数に設定します。パスワードは画面やシェル履歴に残さないように入力します。
@@ -63,7 +76,9 @@ node $T verify --apply --host "$TEST_HOST" --confirm-host "$TEST_HOST"
 - 専用4アプリの一意キーが必須・重複禁止になっている。
 - Webhook、Slack、メール通知、LINE、スマレジなどの外部連携が設定されていない。
 
-保存済みデータには元のフォームレイアウトとアプリアクションが含まれていないため、フィールドはkintoneが自動配置します。App35の `invoice_no` は保存済みメタデータ上で重複禁止になっていません。App21のルックアップ作成時にkintoneが重複禁止を要求してエラーになった場合は、エラー内容を記録し、検証環境だけでApp35の該当フィールドを変更するか判断してください。
+フィールドはkintoneが自動配置します。作成後に `node $T layout --apply --host "$TEST_HOST" --confirm-host "$TEST_HOST"` を実行すると、App16・19・30・34・84の既存JavaScriptが使うスペース要素を追加します。既存のフィールド配置は保持します。アプリアクションは作成しません。
+
+App30・34・84のJavaScriptとCSSは `customizations.json` に登録されており、`generate --regression` または `generate --apps 30,34,84` で生成できます。App95にはJavaScriptはありません。App35の `invoice_no` は保存済みメタデータ上で重複禁止になっていません。App21のルックアップ作成時にkintoneが重複禁止を要求してエラーになった場合は、エラー内容を記録し、検証環境だけでApp35の該当フィールドを変更するか判断してください。
 
 ## 3. 権限
 
@@ -327,7 +342,7 @@ node $T seed --phase performance --count 501 --apply --host "$TEST_HOST" --confi
 
 App16の追加加工処理は、外注加工マスタとしてApp95を参照しています。App19の同じ処理はApp23を参照しており、保存済みメタデータ上のApp95は個人顧客ID採番です。ツールは各ファイルの参照をそのまま検証アプリへ置き換えます。この不一致は既存機能の確認事項として扱います。
 
-App86以外の追加アプリのJavaScriptは収録していません。これらの画面も試験する場合は、対象アプリのJavaScript/CSS、読み込み順、フィールド定義を取得し、秘密情報や個人情報を除いたうえで `customizations.json` に追加します。App85（旧店舗しみ抜き）は削除済みのため作成しません。
+App30・34・84・86以外の追加アプリのJavaScriptは収録していません。これらの画面も試験する場合は、対象アプリのJavaScript/CSS、読み込み順、フィールド定義を取得し、秘密情報や個人情報を除いたうえで `customizations.json` に追加します。App85（旧店舗しみ抜き）は削除済みのため作成しません。
 
 将来、別の保存済みメタデータから定義を更新する場合は、次のコマンドで内容を確認してから保存します。
 

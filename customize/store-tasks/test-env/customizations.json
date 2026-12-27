@@ -229,6 +229,108 @@
       ],
       "css": []
     },
+    "30": {
+      "js": [
+        {
+          "name": "app_nav_banner_config.js",
+          "source": "customize/store-tasks/test-env/sources/app16/app_nav_banner_config.js",
+          "sha256": "0c92d8c91eb3eef1dfd7ae8731d191ae9baf30ac0eb1b5748d75703cc3b12ec9"
+        },
+        {
+          "name": "app_nav_banner.js",
+          "source": "customize/store-tasks/test-env/sources/app16/app_nav_banner.js",
+          "sha256": "0ea3819c5e4d759195d95d7b4f359587b6f036a8cde926647f709343f165c3e3"
+        },
+        {
+          "name": "work_status_labels.js",
+          "source": "customize/store-tasks/baseline/app87/work_status_labels.js",
+          "sha256": "1297f0ab44971551f9b2d0731b5849c7fe133a1f0ab723870d4db07c50c909c0"
+        },
+        {
+          "name": "internal_ops_config.js",
+          "source": "customize/store-tasks/test-env/sources/app19/internal_ops_config.js",
+          "sha256": "ab0cf1b9fc8cb2f73e2900640fd4f1be0e5d5760b7d5bd2ba29583cee8b62312"
+        },
+        {
+          "name": "barcode_batch_core.js",
+          "source": "customize/store-tasks/test-env/sources/app30/barcode_batch_core.js",
+          "sha256": "f25f7c259a28ba9718d052e167b83cbc9b25725766b1e251ceae61e1aa789250"
+        },
+        {
+          "name": "barcode_batch_ui.js",
+          "source": "customize/store-tasks/test-env/sources/app30/barcode_batch_ui.js",
+          "sha256": "510645dd5181b2ec1998226fbf73479c0a334f1b54e2ed579859124c0f32fba4"
+        },
+        {
+          "name": "complete_register_engine.js",
+          "source": "customize/store-tasks/test-env/sources/app19/complete_register_engine.js",
+          "sha256": "8b2de0ba662eb22a98b2e2926f01cb0040f32c7518504a9e0348219ca2e6d471"
+        },
+        {
+          "name": "complete_register_desktop.js",
+          "source": "customize/store-tasks/test-env/sources/app30/complete_register_desktop.js",
+          "sha256": "2d1f8a58de566e171f9bc8c12343323ce4c24c4614b09ff63c14194208970cfa"
+        }
+      ],
+      "css": [
+        {
+          "name": "app_nav_banner.css",
+          "source": "customize/store-tasks/test-env/sources/app16/app_nav_banner.css",
+          "sha256": "ac04c2b87278d6b48c1b5fa0813932027b55720b0c225370590e1cd7a6781b6b"
+        }
+      ]
+    },
+    "34": {
+      "js": [
+        {
+          "name": "app_nav_banner_config.js",
+          "source": "customize/store-tasks/test-env/sources/app16/app_nav_banner_config.js",
+          "sha256": "0c92d8c91eb3eef1dfd7ae8731d191ae9baf30ac0eb1b5748d75703cc3b12ec9"
+        },
+        {
+          "name": "app_nav_banner.js",
+          "source": "customize/store-tasks/test-env/sources/app16/app_nav_banner.js",
+          "sha256": "0ea3819c5e4d759195d95d7b4f359587b6f036a8cde926647f709343f165c3e3"
+        },
+        {
+          "name": "internal_ops_config.js",
+          "source": "customize/store-tasks/test-env/sources/app19/internal_ops_config.js",
+          "sha256": "ab0cf1b9fc8cb2f73e2900640fd4f1be0e5d5760b7d5bd2ba29583cee8b62312"
+        },
+        {
+          "name": "store_pickup_shared.js",
+          "source": "customize/store-tasks/test-env/sources/app19/store_pickup_shared.js",
+          "sha256": "1fb0492eff43086424493f02dc0b9085557a71e852f950bc6aa479963ed04afc"
+        },
+        {
+          "name": "barcode_batch_core.js",
+          "source": "customize/store-tasks/test-env/sources/app30/barcode_batch_core.js",
+          "sha256": "f25f7c259a28ba9718d052e167b83cbc9b25725766b1e251ceae61e1aa789250"
+        },
+        {
+          "name": "barcode_batch_ui.js",
+          "source": "customize/store-tasks/test-env/sources/app30/barcode_batch_ui.js",
+          "sha256": "510645dd5181b2ec1998226fbf73479c0a334f1b54e2ed579859124c0f32fba4"
+        },
+        {
+          "name": "location_inbound_engine.js",
+          "source": "customize/store-tasks/test-env/sources/app34/location_inbound_engine.js",
+          "sha256": "4286bea7ec6ffd90c907aae5a14407e60ee86d9d3d24e3093cd33b6510c00112"
+        },
+        {
+          "name": "location_inbound_desktop.js",
+          "source": "customize/store-tasks/test-env/sources/app34/location_inbound_desktop.js",
+          "sha256": "7bab43a796cb497a2a2a75188f75c0091a0e1805a4a4fb71770b7632d0b0d386"
+        }
+      ],
+      "css": [
+        {
+          "name": "app_nav_banner.css",
+          "source": "customize/store-tasks/test-env/sources/app16/app_nav_banner.css",
+          "sha256": "ac04c2b87278d6b48c1b5fa0813932027b55720b0c225370590e1cd7a6781b6b"
+        }
+      ]
+    },
     "35": {
       "js": [
         {
@@ -250,6 +352,57 @@
           "name": "invoice_balance_desktop.js",
           "source": "customize/store-tasks/test-env/sources/app35/invoice_balance_desktop.js",
           "sha256": "0cc78725100363a55cb06139659ee25996895c40fe354bf75f411db1c2908faa"
+        }
+      ],
+      "css": [
+        {
+          "name": "app_nav_banner.css",
+          "source": "customize/store-tasks/test-env/sources/app16/app_nav_banner.css",
+          "sha256": "ac04c2b87278d6b48c1b5fa0813932027b55720b0c225370590e1cd7a6781b6b"
+        }
+      ]
+    },
+    "84": {
+      "js": [
+        {
+          "name": "app_nav_banner_config.js",
+          "source": "customize/store-tasks/test-env/sources/app16/app_nav_banner_config.js",
+          "sha256": "0c92d8c91eb3eef1dfd7ae8731d191ae9baf30ac0eb1b5748d75703cc3b12ec9"
+        },
+        {
+          "name": "app_nav_banner.js",
+          "source": "customize/store-tasks/test-env/sources/app16/app_nav_banner.js",
+          "sha256": "0ea3819c5e4d759195d95d7b4f359587b6f036a8cde926647f709343f165c3e3"
+        },
+        {
+          "name": "work_status_labels.js",
+          "source": "customize/store-tasks/baseline/app87/work_status_labels.js",
+          "sha256": "1297f0ab44971551f9b2d0731b5849c7fe133a1f0ab723870d4db07c50c909c0"
+        },
+        {
+          "name": "internal_ops_config.js",
+          "source": "customize/store-tasks/test-env/sources/app19/internal_ops_config.js",
+          "sha256": "ab0cf1b9fc8cb2f73e2900640fd4f1be0e5d5760b7d5bd2ba29583cee8b62312"
+        },
+        {
+          "name": "barcode_batch_core.js",
+          "source": "customize/store-tasks/test-env/sources/app30/barcode_batch_core.js",
+          "sha256": "f25f7c259a28ba9718d052e167b83cbc9b25725766b1e251ceae61e1aa789250"
+        },
+        {
+          "name": "barcode_batch_ui.js",
+          "source": "customize/store-tasks/test-env/sources/app30/barcode_batch_ui.js",
+          "sha256": "510645dd5181b2ec1998226fbf73479c0a334f1b54e2ed579859124c0f32fba4"
+        },
+        {
+          "name": "internal_work_engine.js",
+          "source": "customize/store-tasks/test-env/sources/app84/internal_work_engine.js",
+          "sha256": "54f0303df4e194564b8b6965cb22ecddcc5dac5bae078793ddc4360135e81a15"
+        },
+        {
+          "name": "internal_work_desktop.js",
+          "source": "customize/store-tasks/test-env/sources/app84/internal_work_desktop.js",
+          "sha256": "4fb13de6e20abda0b3df97c54541809a85ee4aad14f5ac7029a2ceb539b739eb"
         }
       ],
       "css": [

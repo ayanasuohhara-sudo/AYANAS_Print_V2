@@ -136,7 +136,14 @@ function compareFields(expected, actual, prefix = '') {
       }
       for (const p of Object.keys(er)) {
         if (p === 'relatedApp') continue;
-        if (JSON.stringify(er[p]) !== JSON.stringify(ar[p])) errors.push(`${name}: ${kind}.${p} が一致しません`);
+        let expectedValue = er[p], actualValue = ar[p];
+        // kintoneはルックアップのコピー項目を別の順序で返すことがある。
+        if (p === 'fieldMappings' && Array.isArray(expectedValue) && Array.isArray(actualValue)) {
+          const normalize = (list) => list.map((x) => JSON.stringify([x.field, x.relatedField])).sort();
+          expectedValue = normalize(expectedValue);
+          actualValue = normalize(actualValue);
+        }
+        if (JSON.stringify(expectedValue) !== JSON.stringify(actualValue)) errors.push(`${name}: ${kind}.${p} が一致しません`);
       }
     }
     if (e.type === 'SUBTABLE') errors.push(...compareFields(e.fields || {}, a.fields || {}, name + '.'));
