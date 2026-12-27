@@ -1,0 +1,81 @@
+{
+  "baseCommit": "23d76dd311001cfa103cb482948720d0f8b5ab52",
+  "apps": {
+    "16": {
+      "devAppId": "12",
+      "name": "検証_App16_01_受注明細管理 [1cf91c06]",
+      "files": {
+        "additional_item_engine.js": {
+          "productionSha256": "fcb4711aba3231d081faedf31922437f1a83e5ee95e2ecc2c9c70fa1d65b2b18",
+          "developmentSha256": "f0b21cd3781229eca03f8e947cc0ccdaff6c7acf2452ca12db9d67173e68f098"
+        }
+      }
+    },
+    "19": {
+      "devAppId": "13",
+      "name": "検証_App19_09_納品書作成 [1cf91c06]",
+      "files": {
+        "additional_item_engine.js": {
+          "productionSha256": "a5553fe7172bb17301dd0c6feb5d0b69c0893372b2343e254906201be8df1079",
+          "developmentSha256": "369eb1163876859ff3e72051bc4e78f63033cd2b109a82e62c3fc365aac3f051"
+        },
+        "delivery_additional_item_guard.js": {
+          "productionSha256": "23ddc85dc61c630905bde7f4913eb6a269c84e8d62e1b9bb6f7600169d52a392",
+          "developmentSha256": "6790914f42ef883db395be0253b72b3594e66a6a7bdd05967158d853daa927fc"
+        },
+        "delivery_completion_guard.js": {
+          "productionSha256": "6b134d7a4c333c1e97c82cc304766b7eed5abb1acc10194a32e4393c3b299b0b",
+          "developmentSha256": "f1eb6db33bcce9e91ca2f947c72017dab593bc07279401ad50bd5ad815a605cb"
+        }
+      }
+    },
+    "27": {
+      "devAppId": "23",
+      "name": "検証_App27_02_外注出庫 [1cf91c06]",
+      "files": {
+        "gaityuusyuko.js": {
+          "productionSha256": "3a15de3c23a7b4eabcf36fab1d39935f6e8648d2cf892877787f07efb000f1a1",
+          "developmentSha256": "24188514f06debe32ca0017603be5c91da5216e0ed3984cafc9068688f78ea0c"
+        },
+        "additional_item_engine.js": {
+          "productionSha256": "a5553fe7172bb17301dd0c6feb5d0b69c0893372b2343e254906201be8df1079",
+          "developmentSha256": "369eb1163876859ff3e72051bc4e78f63033cd2b109a82e62c3fc365aac3f051"
+        }
+      }
+    },
+    "30": {
+      "devAppId": "18",
+      "name": "検証_App30_06_仕上げ完了登録 [1cf91c06]",
+      "files": {
+        "complete_register_desktop.js": {
+          "productionSha256": "2d1f8a58de566e171f9bc8c12343323ce4c24c4614b09ff63c14194208970cfa",
+          "developmentSha256": "ab8f6a94e616c59b04a3dac4edf0ed40206fae186f175e2e68ff39e01674b499"
+        }
+      }
+    },
+    "34": {
+      "devAppId": "19",
+      "name": "検証_App34_07_社内入庫登録 [1cf91c06]",
+      "files": {
+        "location_inbound_engine.js": {
+          "productionSha256": "4286bea7ec6ffd90c907aae5a14407e60ee86d9d3d24e3093cd33b6510c00112",
+          "developmentSha256": "263ba90ca6010ef80e3beaf29685f6ba74d4724049a3477e675b172d9dfa6ffd"
+        },
+        "location_inbound_desktop.js": {
+          "productionSha256": "7bab43a796cb497a2a2a75188f75c0091a0e1805a4a4fb71770b7632d0b0d386",
+          "developmentSha256": "8c82f4fbaca41ab254a6a49b46f83aab4416ae048770d56e082bf6c92b2ac11e"
+        }
+      }
+    },
+    "84": {
+      "devAppId": "20",
+      "name": "検証_App84_08_社内作業登録 [1cf91c06]",
+      "files": {
+        "internal_work_desktop.js": {
+          "productionSha256": "4fb13de6e20abda0b3df97c54541809a85ee4aad14f5ac7029a2ceb539b739eb",
+          "developmentSha256": "eae71440c90852c9e44b22eebe88b2d52564cb520069c77e9955d1452714156a"
+        }
+      }
+    }
+  }
+}

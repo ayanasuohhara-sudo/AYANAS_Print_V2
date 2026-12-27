@@ -70,10 +70,77 @@
     },
   });
 
+  const isDelivered = (rec) => (
+    String(rec?.delivery_status?.value ?? '').trim() === '納品済'
+  );
+
+  const escapeQueryValue = (value) => String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"');
+
+  const listManageNos = (record) => {
+    const rows = record?.outsource_detail?.value;
+    const list = [];
+    (Array.isArray(rows) ? rows : []).forEach((row) => {
+      const no = String(row?.value?.manage_no?.value ?? '').trim();
+      if (no && !list.includes(no)) {
+        list.push(no);
+      }
+    });
+    return list;
+  };
+
+  const getOrders = async (query) => {
+    const resp = await kintone.api(
+      kintone.api.url('/k/v1/records.json', true),
+      'GET',
+      { app: ORDER_APP_ID, query: query }
+    );
+    return resp.records || [];
+  };
+
+  const isConflict = (err) => (
+    err && (String(err.code || err.errorCode || '') === 'GAIA_CO02' || Number(err.status) === 409)
+  );
+
+  const errorMessage = (err) => {
+    if (isConflict(err)) {
+      return '他の操作で更新されました。最新の状態を確認してください';
+    }
+    if (err?.message) {
+      return err.message;
+    }
+    if (err?.code || err?.errorCode) {
+      return String(err.code || err.errorCode);
+    }
+    return '通信または保存に失敗しました。通信状態と受注の最新状態を確認してください。';
+  };
+
+  const getPreviousManageNos = async (event) => {
+    if (event.type !== 'app.record.edit.submit') {
+      return [];
+    }
+    const id = event.recordId || event.record?.$id?.value;
+    if (!id) {
+      return [];
+    }
+    const resp = await kintone.api(
+      kintone.api.url('/k/v1/record.json', true),
+      'GET',
+      { app: kintone.app.getId(), id: id }
+    );
+    const previous = listManageNos(resp.record);
+    const barcode = String(resp.record?.barcode_input?.value ?? '').trim();
+    if (barcode && !previous.includes(barcode)) {
+      previous.push(barcode);
+    }
+    return previous;
+  };
+
   kintone.events.on([
     'app.record.create.submit',
     'app.record.edit.submit',
-  ], (event) => {
+  ], async (event) => {
 
     normalizeOutsourceDetailRows(event.record);
 
@@ -84,21 +151,45 @@
       return false;
     }
 
-    return kintone.api(
-      kintone.api.url('/k/v1/records.json', true),
-      'GET',
-      {
-        app: ORDER_APP_ID,
-        query: `manage_no = "${String(barcode).replace(/"/g, '\\"')}"`,
-      }
-    ).then((resp) => {
+    try {
+      const records = await getOrders(`manage_no = "${escapeQueryValue(barcode)}"`);
 
-      if (resp.records.length === 0) {
+      if (records.length === 0) {
         alert('管理番号が見つかりません');
         return false;
       }
 
-      const rec = resp.records[0];
+      const rec = records[0];
+      const mainNo = String(rec.manage_no.value ?? '').trim();
+
+      // 保存後の加工明細追加も、納品済みの受注を更新しないよう保存前に確認する。
+      const otherNos = listManageNos(event.record).filter((no) => no !== mainNo);
+      const delivered = isDelivered(rec) ? [mainNo] : [];
+
+      for (let i = 0; i < otherNos.length; i += 100) {
+        const chunk = otherNos.slice(i, i + 100);
+        const others = await getOrders(
+          'manage_no in (' + chunk.map((no) => '"' + escapeQueryValue(no) + '"').join(', ') + ') limit 500'
+        );
+        others.forEach((other) => {
+          if (isDelivered(other)) {
+            delivered.push(String(other.manage_no.value ?? '').trim());
+          }
+        });
+      }
+
+      if (delivered.length > 0) {
+        const previous = await getPreviousManageNos(event);
+        const blocked = delivered.filter((no) => !previous.includes(no));
+
+        if (blocked.length > 0) {
+          alert(blocked.join('、') + ': 納品済のため更新できません');
+          return false;
+        }
+
+        // 既存伝票の訂正は保存できるが、納品済みの受注は更新しない。
+        alert(delivered.join('、') + ': 納品済のため、受注は更新せずに外注出庫伝票のみ保存します。');
+      }
 
       const exists = event.record.outsource_detail.value.some((row) => (
         row.value.manage_no
@@ -111,12 +202,22 @@
 
       normalizeOutsourceDetailRows(event.record);
 
-      return kintone.api(
+      if (isDelivered(rec)) {
+        return event;
+      }
+
+      const revision = rec.$revision && rec.$revision.value;
+      if (revision === undefined || revision === null || String(revision).trim() === '') {
+        throw new Error('受注のリビジョン番号を取得できないため、更新しませんでした。もう一度保存してください。');
+      }
+
+      await kintone.api(
         kintone.api.url('/k/v1/record.json', true),
         'PUT',
         {
           app: ORDER_APP_ID,
           id: rec.$id.value,
+          revision: String(revision),
           record: {
             process_status: {
               value: '外注中',
@@ -126,16 +227,14 @@
             },
           },
         }
-      ).then(() => event);
+      );
 
-    }).catch((err) => {
-
+      return event;
+    } catch (err) {
       console.error(err);
-      alert(err.message);
-
+      alert(errorMessage(err));
       return false;
-
-    });
+    }
 
   });
 

@@ -34,6 +34,10 @@
 
     };
 
+    const isDelivered = (deliveryStatus) => (
+        norm(deliveryStatus) === (cfg().DELIVERY.delivered || '納品済')
+    );
+
     const applyPickupWaitingIfNeeded = (record, dest, orderSnapshot) => {
 
         const C = cfg();
@@ -86,6 +90,14 @@
             throw new Error('入庫先が不正です: ' + dest);
         }
 
+        if (isDelivered(orderSnapshot.deliveryStatus)) {
+            return {
+                record: null,
+                summary: '納品済のため更新できません',
+                skipReason: 'delivered',
+            };
+        }
+
         if (loc === dest) {
             // 同一場所でも A550 完了品の「納品待ち→引き取り待ち」昇格のみ許可
             if (dest === C.LOCATION.store) {
@@ -136,6 +148,7 @@
     };
 
     window.CAYANAS_LocationInboundEngine = {
+        isDelivered,
         isCompletedForInbound,
         buildInboundPutRecord,
         applyPickupWaitingIfNeeded,

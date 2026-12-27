@@ -54,7 +54,7 @@
             {
                 app: C.APP.order,
                 query: F.manageNo + ' = "' + escapeQueryValue(manageNo) + '" limit 1',
-                fields: Engine.orderFetchFields(),
+                fields: Engine.orderFetchFields().concat(['$revision']),
             }
         );
 
@@ -123,7 +123,29 @@
 
     };
 
+    const CONFLICT_MESSAGE = '他の操作で更新されました。最新の状態を確認してください';
+
+    const isRevisionConflict = (error) => {
+        if (!error || typeof error !== 'object') {
+            return false;
+        }
+        const code = String(error.code || error.errorCode || '');
+        return code === 'GAIA_CO02' || Number(error.status) === 409;
+    };
+
+    const getRevision = (record) => {
+        const revision = record && record.$revision && record.$revision.value;
+        if (revision === undefined || revision === null || String(revision).trim() === '') {
+            throw new Error('受注のリビジョン番号を取得できないため、更新しませんでした。もう一度読み取ってください');
+        }
+        return String(revision);
+    };
+
     const formatError = (error) => {
+        if (isRevisionConflict(error)) {
+            return CONFLICT_MESSAGE;
+        }
+
 
         if (!error) {
             return '不明なエラー';
@@ -360,6 +382,7 @@
                         {
                             app: C.APP.order,
                             id: prePut.$id.value,
+                            revision: getRevision(prePut),
                             record: putRecord,
                         }
                     );
