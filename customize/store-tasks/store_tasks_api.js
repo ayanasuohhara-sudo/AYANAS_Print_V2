@@ -809,7 +809,10 @@
         if (C.FEATURES.estimateAutoDetect) {
           for (const o of orders) {
             const s = E.estimateSignals(o);
-            if (s.explicit.length || s.price) estimateIds.add(idOf(o));
+            if (s.explicit.length || s.price) {
+              estimateIds.add(idOf(o));
+              if (!report.estimateTaskCache.has(idOf(o))) report.estimateTaskCache.set(idOf(o), []);
+            }
           }
         }
         await eachOrder(estimateIds, async (id) => {

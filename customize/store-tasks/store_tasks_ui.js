@@ -180,10 +180,10 @@
           return;
         }
         let next;
-        if (synced && synced.viewSnapshot && input && data && !data.customerError) {
-          // 初回表示と同じデータを使って同期し、変更がなければ再取得しない。
+        if (synced && input && data && !data.customerError) {
+          // 初回表示で取得した顧客情報を再利用する。
           next = await service.loadAfterSync(synced, data);
-        } else if (synced && synced.viewSnapshot && data && !data.customerError) {
+        } else if (synced && data && !data.customerError) {
           next = await service.loadAfterSync(synced, data, { refreshCustomers: true });
         } else {
           next = await service.load(synced);
@@ -338,7 +338,7 @@
         if (!applied) {
           const task = taskId ? taskById(taskId) : null;
           const orderId = opts.orderId || (task && text(task, 'st_order_id'));
-          if (data && orderId && service.loadOrderView) data = await service.loadOrderView(data, orderId);
+          if (!failed && data && orderId && service.loadOrderView) data = await service.loadOrderView(data, orderId);
           else data = await service.load();
         }
         if (tab === 'history') historyRows = await service.history();

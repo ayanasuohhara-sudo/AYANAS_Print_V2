@@ -18,6 +18,7 @@ node customize/store-tasks/test-env/cli.js <command> [options]
   generate    検証用JavaScript/CSSをローカルに生成
   deploy      生成済みJavaScript/CSSを検証環境へ配布
   layout      既存JavaScriptが使うスペース要素をフォームに追加
+  permissions 検証アプリの権限を設定し、タスク・連絡履歴・見積りの削除を禁止
   recover     作成結果が不明なアプリを復旧 --key <元アプリ> --app-id <検証ID>
   extract     保存済みメタデータから公開用フィールド定義を作成 --meta-dir <dir> --apps-file <file>
   list        標準アプリと追加可能なアプリを表示
@@ -149,7 +150,7 @@ async function main(argv, deps = {}) {
     return;
   }
 
-  if (!['build', 'verify', 'seed', 'deploy', 'recover', 'layout'].includes(command)) {
+  if (!['build', 'verify', 'seed', 'deploy', 'recover', 'layout', 'permissions'].includes(command)) {
     throw new Error(`不明なコマンドです: ${command}`);
   }
 
@@ -173,6 +174,8 @@ async function main(argv, deps = {}) {
           };
         })
       });
+    } else if (command === 'permissions') {
+      output(require('./permissions').plan(dir));
     } else if (command === 'seed') {
       output(S.dryRun(dir, opts));
     } else if (command === 'deploy') {
@@ -209,6 +212,9 @@ async function main(argv, deps = {}) {
       output({ result: 'ok', host, stage: r.stage, requests: client.stats.requests });
     } else if (command === 'layout') {
       const r = await require('./layout').apply(client, dir, log);
+      output({ result: 'ok', host, apps: r, requests: client.stats.requests });
+    } else if (command === 'permissions') {
+      const r = await require('./permissions').apply(client, dir, log);
       output({ result: 'ok', host, apps: r, requests: client.stats.requests });
     } else if (command === 'recover') {
       if (!opts.key || !opts.appId) throw new Error('--key と --app-id を指定してください。');
