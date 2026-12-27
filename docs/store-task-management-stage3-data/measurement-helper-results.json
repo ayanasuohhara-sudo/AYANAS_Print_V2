@@ -1,0 +1,89 @@
+{
+  "results": [
+    {
+      "name": "保存失敗を未完了として記録し、再試行を別に測定する",
+      "ok": true
+    },
+    {
+      "name": "価格の登録から見積り確定と画面再表示までを分けて測定する",
+      "ok": true
+    },
+    {
+      "name": "ブラウザ例外と外部通信がない",
+      "ok": true
+    }
+  ],
+  "measurements": [
+    {
+      "label": "価格入力",
+      "startedAt": "2026-12-27T04:26:20.813Z",
+      "manageNo": "A550-TEST-006",
+      "status": "確定",
+      "priceSavedMs": 741,
+      "durationMs": 779,
+      "api": {
+        "total": 47,
+        "errors": 0,
+        "byApp": {
+          "16": 10,
+          "19": 4,
+          "35": 4,
+          "96": 1,
+          "97": 4,
+          "101": 7,
+          "102": 5,
+          "103": 9,
+          "104": 3
+        },
+        "byEndpoint": {
+          "GET /k/v1/records.json": 33,
+          "PUT /k/v1/record.json": 8,
+          "POST /k/v1/record.json": 6
+        }
+      },
+      "saveToDisplayMs": 65,
+      "saveApi": {
+        "total": 38,
+        "errors": 0,
+        "byApp": {
+          "16": 8,
+          "19": 3,
+          "35": 3,
+          "96": 1,
+          "97": 3,
+          "101": 6,
+          "102": 5,
+          "103": 7,
+          "104": 2
+        },
+        "byEndpoint": {
+          "GET /k/v1/records.json": 24,
+          "PUT /k/v1/record.json": 8,
+          "POST /k/v1/record.json": 6
+        }
+      },
+      "saveToConfirmationMs": 37,
+      "saveToConfirmationApi": {
+        "total": 27,
+        "errors": 0,
+        "byApp": {
+          "16": 7,
+          "19": 3,
+          "35": 3,
+          "97": 3,
+          "101": 1,
+          "102": 3,
+          "103": 6,
+          "104": 1
+        },
+        "byEndpoint": {
+          "GET /k/v1/records.json": 19,
+          "PUT /k/v1/record.json": 5,
+          "POST /k/v1/record.json": 3
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "external": []
+}
