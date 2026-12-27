@@ -152,3 +152,12 @@
 .ayanas-st .st-prewrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ayanas-st .st-pending-item { margin-top: 6px; }
 .ayanas-st .st-reviewed { margin-top: 20px; }
+
+@media (max-width: 979px) {
+  .ayanas-st {
+    max-width: calc(100vw - 24px);
+    padding: 10px;
+  }
+  .ayanas-st .st-others { overflow-wrap: anywhere; }
+}
+.ayanas-st .st-others summary { cursor: pointer; padding: 6px 0; color: #155e9c; }

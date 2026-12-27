@@ -1019,7 +1019,13 @@
     if (g.pcm && tab !== 'closed') {
       const notReady = data.orders.filter((o) => text(o, 'personal_customer_id') === g.pcm && !E.terminalReason(o) && !E.isReady(o));
       if (notReady.length) {
-        others = `<div class="st-muted st-others">出来上がり連絡の対象外：${notReady.map((o) => esc(text(o, 'manage_no') + ' ' + (text(o, 'kimono_type') || '') + '（' + text(o, 'process_status') + '・' + text(o, 'location_status') + '）')).join('、')}</div>`;
+        const labels = notReady.map((o) => esc(text(o, 'manage_no') + ' ' + (text(o, 'kimono_type') || '') + '（' + text(o, 'process_status') + '・' + text(o, 'location_status') + '）'));
+        if (labels.length > 10) {
+          others = `<div class="st-muted st-others">出来上がり連絡の対象外（${labels.length}点）：${labels.slice(0, 5).join('、')}
+            <details data-st-others="${esc(g.key)}"><summary>残りの${labels.length - 5}点を表示・非表示</summary>${labels.slice(5).join('、')}</details></div>`;
+        } else {
+          others = `<div class="st-muted st-others">出来上がり連絡の対象外：${labels.join('、')}</div>`;
+        }
       }
     }
     return `<section class="st-group" data-customer="${esc(g.key)}">
@@ -1369,8 +1375,15 @@
     const searchFocused = active && active.id === 'st-search';
     const start = searchFocused ? active.selectionStart : null;
     const end = searchFocused ? active.selectionEnd : null;
+    const openedOthers = new Set(Array.from(body.querySelectorAll('details[data-st-others][open]'))
+      .map((el) => el.getAttribute('data-st-others')));
     begin('body');
     body.innerHTML = mode === 'calendar' ? calendarHtml() : portalHtml();
+    if (openedOthers.size) {
+      for (const el of body.querySelectorAll('details[data-st-others]')) {
+        if (openedOthers.has(el.getAttribute('data-st-others'))) el.open = true;
+      }
+    }
     // 他の操作で終了したタスクなど、現在の一覧にないタスクのエラーも表示する。
     if (rowErrors.size && data) {
       const visible = new Set(Array.from(body.querySelectorAll('[data-task-id]')).map((el) => el.getAttribute('data-task-id')));
