@@ -657,6 +657,42 @@
           "sha256": "5bbeae800623e030cce10d2c829c40323b84ad529ff9d40961c507a4a66340fa"
         }
       ]
+    },
+    "27": {
+      "js": [
+        {
+          "name": "app_nav_banner_config.js",
+          "source": "customize/store-tasks/test-env/sources/app16/app_nav_banner_config.js",
+          "sha256": "0c92d8c91eb3eef1dfd7ae8731d191ae9baf30ac0eb1b5748d75703cc3b12ec9"
+        },
+        {
+          "name": "app_nav_banner.js",
+          "source": "customize/store-tasks/test-env/sources/app16/app_nav_banner.js",
+          "sha256": "0ea3819c5e4d759195d95d7b4f359587b6f036a8cde926647f709343f165c3e3"
+        },
+        {
+          "name": "gaityuusyuko.js",
+          "source": "customize/store-tasks/test-env/sources/app27/gaityuusyuko.js",
+          "sha256": "3a15de3c23a7b4eabcf36fab1d39935f6e8648d2cf892877787f07efb000f1a1"
+        },
+        {
+          "name": "additional_item_engine.js",
+          "source": "customize/store-tasks/test-env/sources/app19/additional_item_engine.js",
+          "sha256": "a5553fe7172bb17301dd0c6feb5d0b69c0893372b2343e254906201be8df1079"
+        },
+        {
+          "name": "outsource_additional_item_sync.js",
+          "source": "customize/store-tasks/test-env/sources/app27/outsource_additional_item_sync.js",
+          "sha256": "39c847880a5e5f46ca0b6d47c856e4bec6cd7b6d081364d9d8ec3c46ed02039a"
+        }
+      ],
+      "css": [
+        {
+          "name": "app_nav_banner.css",
+          "source": "customize/store-tasks/test-env/sources/app16/app_nav_banner.css",
+          "sha256": "ac04c2b87278d6b48c1b5fa0813932027b55720b0c225370590e1cd7a6781b6b"
+        }
+      ]
     }
   }
 }
