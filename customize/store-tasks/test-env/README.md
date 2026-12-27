@@ -71,7 +71,7 @@ node $T verify --apply --host "$TEST_HOST" --confirm-host "$TEST_HOST"
 
 確認項目：
 
-- 作成したすべてのアプリが `verified` で、検証App IDが重複していない（標準は16アプリ、`--include 95,30,34,84` では20アプリ）。
+- 作成したすべてのアプリが `verified` で、検証App IDが重複していない（標準は16アプリ、`--include 95,30,34,84` では20アプリ、`--include 95,30,34,84,23,26,27` では23アプリ）。
 - ルックアップがすべて検証アプリを参照している。
 - 専用4アプリの一意キーが必須・重複禁止になっている。
 - Webhook、Slack、メール通知、LINE、スマレジなどの外部連携が設定されていない。
@@ -84,7 +84,14 @@ App30・34・84のJavaScriptとCSSは `customizations.json` に登録されて�
 
 ## 3. 権限
 
-ツールはアクセス権を自動変更しません。検証環境の画面で手動設定します。Everyoneの権限も確認します。
+`permissions` で標準の検証用アクセス権を設定できます。既定では通信しません。
+
+```sh
+node $T permissions
+node $T permissions --apply --host "$TEST_HOST" --confirm-host "$TEST_HOST"
+```
+
+タスク、連絡履歴、見積りは、管理者を含む全員が削除できなくなります。変更前の権限は状態ディレクトリの `permissions-backup-<日時>.json` に保存されます。個別の権限は、その後に検証環境の画面で設定できます。Everyoneの権限も確認します。
 
 | ユーザー | 設定 |
 |---|---|
@@ -344,7 +351,7 @@ node $T seed --phase performance --count 501 --apply --host "$TEST_HOST" --confi
 
 App16の追加加工処理は、外注加工マスタとしてApp95を参照しています。App19の同じ処理はApp23を参照しており、保存済みメタデータ上のApp95は個人顧客ID採番です。ツールは各ファイルの参照をそのまま検証アプリへ置き換えます。この不一致は既存機能の確認事項として扱います。
 
-App30・34・84・86以外の追加アプリのJavaScriptは収録していません。これらの画面も試験する場合は、対象アプリのJavaScript/CSS、読み込み順、フィールド定義を取得し、秘密情報や個人情報を除いたうえで `customizations.json` に追加します。App85（旧店舗しみ抜き）は削除済みのため作成しません。
+App23・26にはJavaScriptがありません。App27・30・34・84・86以外の追加アプリのJavaScriptは収録していません。これらの画面も試験する場合は、対象アプリのJavaScript/CSS、読み込み順、フィールド定義を取得し、秘密情報や個人情報を除いたうえで `customizations.json` に追加します。App85（旧店舗しみ抜き）は削除済みのため作成しません。
 
 将来、別の保存済みメタデータから定義を更新する場合は、次のコマンドで内容を確認してから保存します。
 
@@ -370,4 +377,4 @@ node --test tests/store-tasks/test_env.test.js
 
 ## 12. 開発環境での構築実績
 
-2026-12-27に開発環境へ20アプリを構築しました。実際に使用した手順は [開発環境の構築手順](../../../docs/store-task-management-development-build-procedure.md)、結果は [開発環境の検証結果](../../../docs/store-task-management-development-verification.md) に保存しています。
+2026-12-27に開発環境へ23アプリを構築しました。実際に使用した手順は [開発環境の構築手順](../../../docs/store-task-management-development-build-procedure.md)、結果は [開発環境の検証結果](../../../docs/store-task-management-development-verification.md) に保存しています。

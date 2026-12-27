@@ -1392,7 +1392,13 @@
           locked = h.savedRecord(est, lock, res[0]);
         } catch (e) {
           const checked = await h.atomicResult([history], () => getEstimate(key)).catch(() => null);
-          if (!checked || !checked.saved || !checked.current || text(checked.current, 'st_pending_operation') !== op) throw e;
+          if (!checked || !checked.saved || !checked.current || text(checked.current, 'st_pending_operation') !== op) {
+            if (e && e.code === 'ST_CONFLICT') throw e;
+            if (checked && checked.current && !checked.any && !text(checked.current, 'st_pending_operation')) {
+              throw err('価格を保存できませんでした。価格は更新していません。' + messageOf(e), 'ST_SAVE_FAILED');
+            }
+            throw err('価格の保存結果を確認できませんでした。画面を更新して確認してください。' + messageOf(e), 'ST_SAVE_FAILED');
+          }
           locked = checked.current;
         }
         if (!locked) locked = await getEstimate(key);

@@ -250,6 +250,10 @@
         const cause = inner || e;
         if (isConflict(cause)) throw err('別の操作で更新されました。最新の内容を確認してください。', 'ST_CONFLICT');
         if (cause instanceof Error) throw cause;
+        const hasMessage = cause && (cause.message || cause.errorMessage || cause.code || typeof cause === 'string');
+        if (!hasMessage) {
+          throw err('通信エラーのため、保存結果を確認できませんでした。画面を更新して確認してください。', 'ST_SAVE_FAILED');
+        }
         throw err(messageOf(cause), cause && cause.code);
       }
     }
