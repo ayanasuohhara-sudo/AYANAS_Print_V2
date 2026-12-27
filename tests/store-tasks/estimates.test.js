@@ -385,3 +385,88 @@ test('価格入力を無効にするとApp16へ書き込まない', async () => 
   await assert.rejects(x.price(), /無効/);
   assert.equal(x.mock.calls.some((c) => c.method !== 'GET' && Number(c.body.app) === 16), false);
 });
+
+test('変更のない同期結果を表示に再利用し、変更時は再取得する', async () => {
+  const x = await fixture();
+  x.add();
+  await x.service.sync();
+  let r = await x.service.sync();
+  const before = x.mock.calls.length;
+  let data = await x.service.load(r);
+  assert.deepEqual(x.mock.calls.slice(before).map((c) => Number(c.body.app)), [96]);
+  assert.equal(data.estimates.length, 1);
+
+  x.mock.change('order', 1, { personal_customer_id: 'P002' });
+  r = await x.service.sync();
+  data = await x.service.load(r);
+  assert.ok(data.tasks.filter(E.isActive).every((t) => v(t, 'st_personal_customer_id') === 'P002'));
+});
+
+test('見積り確定を取り消した後、同期で自動的に再確定しない', async () => {
+  const x = await fixture();
+  x.add({ detail_table: rows() });
+  await x.service.sync();
+  x.setRows(1, rows('4000', false));
+  await x.service.sync();
+  let e = x.est();
+  assert.equal(v(e, 'st_status'), '確定');
+  await x.service.undoEstimate(v(e, 'st_estimate_key'), E.revOf(e));
+  await x.service.sync();
+  assert.equal(v(x.est(), 'st_status'), '作成中');
+  await x.confirm();
+  assert.equal(v(x.est(), 'st_status'), '確定');
+});
+
+test('価格更新後に関連伝票が見つかった場合は警告を返す', async () => {
+  const x = await fixture();
+  x.add({ detail_table: rows() });
+  await x.service.sync();
+  const original = x.mock.request;
+  const API = require('../../customize/store-tasks/store_tasks_api');
+  const svc = API.createService({
+    config: x.config, engine: E, host: 'localhost', now: () => x.state.now, getUser: () => x.state.user,
+    request: async (m, p, b) => {
+      const res = await original(m, p, b);
+      if (m === 'PUT' && Number(b.app) === 16) x.mock.seed('invoice', Object.assign(doc('invoice_detail', 'A550-EST-1'), { invoice_no: 'I-LATE' }));
+      return res;
+    }
+  });
+  const e = x.est(), o = x.mock.find('order', 1);
+  const saved = await svc.updatePrices(v(e, 'st_estimate_key'), E.revOf(e), E.revOf(o), { 1: '2500' });
+  assert.match(saved.priceWarning, /I-LATE/);
+  assert.ok(x.history().some((h) => v(h, 'st_action') === '価格更新完了' && v(h, 'st_note').includes('I-LATE')));
+});
+
+test('見積りの顧客回答を保存できなかった場合、30日後も復旧できる', async () => {
+  const x = await fixture();
+  x.add();
+  await x.service.sync();
+  await x.confirm();
+  const e = x.est();
+  x.mock.fault((c) => c.method === 'POST' && Number(c.body.app) === 102);
+  await assert.rejects(x.service.answerEstimate(v(e, 'st_estimate_key'), E.revOf(e), '承認'));
+  assert.equal(v(x.est(), 'st_status'), '確定');
+  x.state.now = new Date('2027-01-26T01:00:00Z');
+  const next = x.make();
+  assert.ok(v((await next.load()).estimates[0], 'st_pending_operation'));
+  const r = await next.sync();
+  assert.deepEqual(r.errors, []);
+  assert.equal(v(x.est(), 'st_status'), '承認');
+  assert.equal(x.active().length, 0);
+  assert.equal(x.history().filter((h) => v(h, 'st_action') === '顧客回答').length, 1);
+});
+
+test('未適用の価格更新を翌日に自動復旧した同じ同期で見積りを確定する', async () => {
+  const x = await fixture();
+  x.add({ detail_table: rows() });
+  await x.service.sync();
+  x.mock.fault((c) => c.method === 'PUT' && Number(c.body.app) === 16);
+  await assert.rejects(x.price(), /再試行/);
+  x.state.now = new Date('2026-12-28T01:00:00Z');
+  const next = x.make();
+  const r = await next.sync();
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.recovered, 1);
+  assert.equal(v(x.est(), 'st_status'), '確定');
+  assert.ok(x.et(E.TYPE.estimateContact));
+});

@@ -156,15 +156,18 @@
     if (opts.auto && (busy || dialogOpen || expanded.size || editing())) return;
     refreshing = (async () => {
       try {
-        const ctx = await service.context(false);
-        if (ctx.settings.enabled && ctx.initialized === '完了' && opts.sync !== false) {
+        let synced = null;
+        if (opts.sync !== false) {
           try {
-            syncReport = await service.sync();
+            synced = await service.sync();
+            syncReport = synced.skipped ? null : synced;
           } catch (e) {
-            syncReport = { errors: [{ orderId: '', message: msg(e) }], warnings: [], created: 0, updated: 0, pending: 0 };
+            if (e && (e.code === 'ST_FORBIDDEN' || e.code === 'ST_ENV')) throw e;
+            syncReport = e && e.code === 'ST_DISABLED' ? null
+              : { errors: [{ orderId: '', message: msg(e) }], warnings: [], created: 0, updated: 0, pending: 0 };
           }
         }
-        data = await service.load();
+        data = await service.load(synced);
         if (tab === 'history') historyRows = await service.history();
         loadError = '';
       } catch (e) {

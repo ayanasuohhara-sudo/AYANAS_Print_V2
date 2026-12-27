@@ -5,17 +5,21 @@ App87（店舗ポータル）とApp92（店舗納期カレンダー）に追加�
 ## ローカル検証
 
 ```sh
-node --test tests/store-tasks/store_tasks.test.js tests/store-tasks/regression.test.js
+node --test tests/store-tasks/*.test.js
 node tests/store-tasks/local_server.js
 ```
 
-http://localhost:8787/k/87/ を開きます。架空データだけを使い、外部のkintoneには接続しません。
+http://localhost:8787/k/87/ を開きます。架空データだけを使い、外部のkintoneには接続しません。「見積りデータを表示」で見積りと価格入力の架空データを表示できます。
 
 Chromeを `--remote-debugging-port=9222` で起動している場合、別のターミナルで次を実行できます。
 
 ```sh
 node tests/store-tasks/browser_test.mjs
+node tests/store-tasks/browser_estimates_test.mjs
+node tests/store-tasks/browser_performance_test.mjs
 ```
+
+見積りと価格入力は、非本番用の設定でのみ有効です。価格更新の本番有効化には別途承認が必要です。
 
 ## 非本番kintoneでの準備
 
@@ -25,6 +29,7 @@ node tests/store-tasks/browser_test.mjs
 4. App87とApp92の既存JavaScriptの後に、次の順で追加します。
    - `store_tasks_config.js`
    - `store_tasks_engine.js`
+   - `store_tasks_estimates.js`
    - `store_tasks_api.js`
    - `store_tasks_ui.js`
 5. `store_tasks.css` を追加します。

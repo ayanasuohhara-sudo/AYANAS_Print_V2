@@ -530,6 +530,7 @@
 
     async function runSync(ctx, initial) {
       const report = { created: 0, updated: 0, pending: 0, errors: [], warnings: [], at: '' };
+      let estimatesForView = [];
       const orders = await fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS);
       const tasks = await fetchAll(A.tasks, 'st_store_code = "A550"');
       // 10分以上残っている保存未完了操作は、同じ操作内容で復旧する。
@@ -567,6 +568,7 @@
       }
       if (estimatesModule && estimatesModule.enabled()) {
         const estimates = await fetchAll(A.estimates, 'st_store_code = "A550"');
+        estimatesForView = estimates;
         const byEstimate = new Map();
         for (let i = 0; i < estimates.length; i += 1) {
           const e = estimates[i];
@@ -576,6 +578,22 @@
               report.recovered = (report.recovered || 0) + 1;
             } catch (ex) {
               report.errors.push({ orderId: text(e, 'st_order_id'), message: '見積りの保存未完了の復旧に失敗しました。' + messageOf(ex) });
+            }
+            // 復旧によって受注の単価が変わるため、同期開始時の受注を使わない。
+            const p = E.parseJson(val(e, 'st_pending_data'), null);
+            if (p && p.kind === 'price') {
+              try {
+                const current = await getOrder(text(e, 'st_order_id'));
+                if (current && E.isStore(current)) {
+                  const index = orders.findIndex((o) => idOf(o) === idOf(current));
+                  if (index >= 0) orders[index] = current; else orders.push(current);
+                  orderMap.set(idOf(current), current);
+                } else {
+                  orderMap.delete(text(e, 'st_order_id'));
+                }
+              } catch (ex) {
+                report.errors.push({ orderId: text(e, 'st_order_id'), message: messageOf(ex) });
+              }
             }
           }
         }
@@ -610,6 +628,11 @@
         }
       }
       report.at = now().toISOString();
+      if (!report.created && !report.updated && !report.recovered && !report.errors.length) {
+        Object.defineProperty(report, 'viewSnapshot', {
+          value: { orders, tasks, estimates: estimatesForView }, enumerable: false, configurable: true
+        });
+      }
       return report;
     }
 
@@ -617,7 +640,7 @@
       // スタッフに設定アプリの編集権限を与えずに同期できるようにする。
       if (ctx && ctx.role !== 'admin') return;
       try {
-        const s = await loadSettings();
+        let s = ctx && ctx.rec ? ctx : await loadSettings();
         const patch = {
           st_last_sync_error: report.errors.length
             ? `${report.errors.length}件の同期エラー：` + report.errors.slice(0, 5).map((e) => `受注${e.orderId} ${e.message}`).join(' / ')
@@ -628,8 +651,22 @@
         const unchanged = text(s.rec, 'st_last_sync_error') === patch.st_last_sync_error;
         if (unchanged && Number.isFinite(last) && now().getTime() - last < 10 * 60 * 1000
           && !report.created && !report.updated) return;
-        await update(A.settings, s.rec, patch);
+        try {
+          const saved = await update(A.settings, s.rec, patch);
+          if (ctx && saved && saved.revision != null) {
+            const rec = Object.assign({}, s.rec, pack(patch), { $revision: { value: String(saved.revision) } });
+            ctx.rec = rec;
+          } else if (ctx) {
+            ctx.settingsRefreshNeeded = true;
+          }
+        } catch (e) {
+          if (!ctx || !e || e.code !== 'ST_CONFLICT') throw e;
+          s = await loadSettings();
+          await update(A.settings, s.rec, patch);
+          ctx.settingsRefreshNeeded = true;
+        }
       } catch (e) {
+        if (ctx) ctx.settingsRefreshNeeded = true;
         report.warnings.push('同期日時を保存できませんでした。' + messageOf(e));
       }
     }
@@ -639,10 +676,13 @@
       syncPromise = (async () => {
         const ctx = await context();
         if (ctx.initialized !== '完了') {
-          return { created: 0, updated: 0, pending: 0, errors: [], warnings: [], skipped: true, at: '' };
+          const skipped = { created: 0, updated: 0, pending: 0, errors: [], warnings: [], skipped: true, at: '' };
+          Object.defineProperty(skipped, 'viewContext', { value: ctx });
+          return skipped;
         }
         const report = await runSync(ctx, false);
         await saveSyncStatus(report, ctx);
+        Object.defineProperty(report, 'viewContext', { value: ctx });
         return report;
       })().finally(() => { syncPromise = null; });
       return syncPromise;
@@ -698,14 +738,20 @@
       return map;
     }
 
-    async function load() {
-      const ctx = await context(false);
+    async function load(syncResult) {
+      const previous = syncResult && syncResult.viewContext;
+      const ctx = previous && !previous.settingsRefreshNeeded
+        && String(previous.user.code || '') === String((getUser() || {}).code || '')
+        ? previous : await context(false);
       const estimatesEnabled = !!(estimatesModule && estimatesModule.enabled());
-      const [tasks, orders, estimates] = await Promise.all([
-        fetchAll(A.tasks, 'st_store_code = "A550"'),
-        fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS),
-        estimatesEnabled ? fetchAll(A.estimates, 'st_store_code = "A550"') : Promise.resolve([])
-      ]);
+      const cached = syncResult && syncResult.viewSnapshot;
+      const [tasks, orders, estimates] = cached
+        ? [cached.tasks, cached.orders, cached.estimates]
+        : await Promise.all([
+          fetchAll(A.tasks, 'st_store_code = "A550"'),
+          fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS),
+          estimatesEnabled ? fetchAll(A.estimates, 'st_store_code = "A550"') : Promise.resolve([])
+        ]);
       const orderMap = new Map(orders.map((o) => [idOf(o), o]));
       const ids = tasks.map((t) => text(t, 'st_personal_customer_id'));
       for (const o of orders) if (!E.terminalReason(o)) ids.push(text(o, 'personal_customer_id'));
