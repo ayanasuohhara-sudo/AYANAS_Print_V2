@@ -701,7 +701,7 @@
           fetchAll(A.order, `manage_no = ${q(manage)}`, ['$id', 'manage_no']),
           ...apps.map(([kind, app, fields]) => {
             const condition = kind === 'payment'
-              ? `manage_no in (${q(manage)}) or order_record_id = ${Number(idOf(order))}`
+              ? `manage_no in (${q(manage)}) or order_record_id in (${Number(idOf(order))})`
               : `manage_no in (${q(manage)})`;
             return fetchAll(app, condition, fields);
           })
@@ -1262,7 +1262,7 @@
         if (!manage) return;
         try {
           const condition = kind === 'payment'
-            ? `manage_no in (${q(manage)}) or order_record_id = ${Number(idOf(order))}`
+            ? `manage_no in (${q(manage)}) or order_record_id in (${Number(idOf(order))})`
             : `manage_no in (${q(manage)})`;
           const rows = await fetchAll(app, condition);
           for (const r of rows) {

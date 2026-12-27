@@ -1861,7 +1861,8 @@
         "invoice_no": {
           "type": "SINGLE_LINE_TEXT",
           "code": "invoice_no",
-          "label": "請求番号"
+          "label": "請求番号",
+          "unique": true
         },
         "payment_status": {
           "type": "SINGLE_LINE_TEXT",

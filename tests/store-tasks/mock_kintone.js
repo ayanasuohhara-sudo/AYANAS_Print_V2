@@ -76,6 +76,10 @@
         }
         const field = take();
         const op = take();
+        // kintone実環境では、テーブル内の数値フィールドに = と != を使用できない。
+        if ((field === 'order_record_id' || field === 'invoice_record_id') && (op === '=' || op === '!=')) {
+          throw fail(`The operator ${op} is not available for the field type of the field ${field} in a table.`, 'GAIA_IQ07', 400);
+        }
         if (op === 'in' || op === 'not in') {
           if (take() !== '(') throw fail('inの構文が不正です');
           const values = [];
