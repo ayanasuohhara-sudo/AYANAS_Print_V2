@@ -121,3 +121,13 @@
   .ayanas-st .st-cal-day .st-btn { padding: 2px; min-height: 28px; font-size: 10px; }
   .ayanas-st .st-notice { bottom: 8px; }
 }
+
+.ayanas-st .st-estimate {
+  margin: 8px 0;
+  padding: 8px 10px;
+  background: #f1f5f9;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.6;
+}

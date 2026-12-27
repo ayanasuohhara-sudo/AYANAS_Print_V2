@@ -6,7 +6,7 @@
   function createMock(options) {
     const opts = options || {};
     const schema = opts.schema;
-    const apps = opts.apps || { order: 16, delivery: 19, customer: 96, tasks: 101, history: 102, estimates: 103, settings: 104 };
+    const apps = opts.apps || { order: 16, delivery: 19, customer: 96, invoice: 35, payment: 97, tasks: 101, history: 102, estimates: 103, settings: 104 };
     let db = opts.db || {};
     let nextId = {};
     for (const id of Object.values(apps)) {
@@ -85,10 +85,30 @@
             else if (peek() !== ')') throw fail('inの構文が不正です');
           }
           take();
-          return (r) => op === 'in' ? values.includes(valueOf(r, field)) : !values.includes(valueOf(r, field));
+          return (r) => {
+            let vals = [valueOf(r, field)];
+            if (!r[field]) {
+              for (const f of Object.values(r)) {
+                if (Array.isArray(f.value)) {
+                  for (const row of f.value) {
+                    if (row && row.value && row.value[field]) vals.push(String(row.value[field].value));
+                  }
+                }
+              }
+            }
+            const hit = vals.some((v) => values.includes(v));
+            return op === 'in' ? hit : !hit;
+          };
         }
         const lit = literal(take());
         return (r) => {
+          if (!r[field]) {
+            for (const f of Object.values(r)) {
+              if (Array.isArray(f.value) && f.value.some((row) => row && row.value && row.value[field])) {
+                if (op === '=') return f.value.some((row) => row.value && row.value[field] && String(row.value[field].value) === lit.value);
+              }
+            }
+          }
           const a = valueOf(r, field);
           const b = lit.value;
           if (op === '=') return a === b;
@@ -176,7 +196,19 @@
           throw fail('他のユーザーによってレコードが更新されています。', 'GAIA_CO01', 409);
         }
         validate(app, body.record, r);
-        Object.assign(r, clone(body.record));
+        const changes = clone(body.record);
+        if (kindOf(app) === 'order' && changes.detail_table) {
+          const previous = (r.detail_table && r.detail_table.value) || [];
+          changes.detail_table.value = changes.detail_table.value.map((row) => {
+            const old = previous.find((p) => String(p.id) === String(row.id));
+            const value = Object.assign({}, old ? clone(old.value) : {}, row.value || {});
+            const price = value.unit_price ? value.unit_price.value : '';
+            const qty = value.qty ? value.qty.value : '';
+            value.amount = { value: price === '' || price == null || qty === '' ? '' : String(Number(price) * Number(qty)) };
+            return { id: row.id, value };
+          });
+        }
+        Object.assign(r, changes);
         r.$revision.value = String(Number(r.$revision.value) + 1);
         return { revision: r.$revision.value };
       }

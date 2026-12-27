@@ -84,10 +84,18 @@
   function customerOf(t) {
     return data.customers.get(text(t, 'st_personal_customer_id')) || null;
   }
+  function customerChanged(t) {
+    const o = data.orderMap.get(text(t, 'st_order_id'));
+    return !!(o && text(o, 'personal_customer_id') !== text(t, 'st_personal_customer_id'));
+  }
+  function estimateOf(t) {
+    return (data.estimates || []).find((e) => text(e, 'st_estimate_key') === text(t, 'st_estimate_key')) || null;
+  }
   function customerName(t) {
     const c = customerOf(t);
     if (c && text(c, 'customer_name')) return text(c, 'customer_name');
     const o = data.orderMap.get(text(t, 'st_order_id'));
+    if (customerChanged(t)) return '変更前のお客様';
     return (o && text(o, 'client_name')) || 'お客様名未確認';
   }
   function taskWarnings(t) {
@@ -106,9 +114,17 @@
     if (text(t, 'st_origin') === '初期移行・要確認') return false;
     if (['自動', '異常'].includes(text(t, 'st_hold_type'))) return false;
     const o = data.orderMap.get(text(t, 'st_order_id'));
-    if (!o || E.terminalReason(o)) return false;
+    if (!o || E.terminalReason(o) || customerChanged(t)) return false;
     if (text(t, 'st_task_type') === T.ready) {
-      return E.isReady(o) && text(o, 'personal_customer_id') === text(t, 'st_personal_customer_id');
+      return E.isReady(o);
+    }
+    if (E.isEstimateType(text(t, 'st_task_type'))) {
+      const e = estimateOf(t);
+      if (!e || text(e, 'st_pending_operation')) return false;
+      if ([T.estimateContact, T.estimateAnswer].includes(text(t, 'st_task_type'))) {
+        return text(e, 'st_status') === '確定'
+          && E.sameEstimateContent(E.parseJson(E.val(e, 'st_snapshot'), null), E.estimateContent(o));
+      }
     }
     return true;
   }
@@ -425,6 +441,149 @@
     ).join('');
   }
 
+  async function estimateAction(label, fn, undoable) {
+    await perform(async () => {
+      const saved = await fn();
+      dialogOpen = false;
+      dialogRender = null;
+      notice = { message: label };
+      if (undoable && saved) {
+        notice.estimateUndo = { key: text(saved, 'st_estimate_key'), revision: revOf(saved) };
+      }
+    });
+  }
+
+  function estimateSummary(e, o) {
+    const content = E.parseJson(E.val(e, 'st_snapshot'), null);
+    const confirmed = ['確定', '承認', '辞退'].includes(text(e, 'st_status')) && content;
+    const rows = confirmed ? content.rows : (E.estimateContent(o) || { rows: [] }).rows;
+    const amount = confirmed
+      ? `税込 ${yen(text(e, 'st_amount_inc'))}（税抜 ${yen(text(e, 'st_amount_ex'))}）`
+      : (o && E.priceInputComplete(o) ? `税込 ${yen(E.amountOf(o).inc)}（価格入力完了・未確定）` : '価格入力未完了');
+    return `<div class="st-estimate">
+      <strong>${text(e, 'st_kind') === '価格確認' ? '価格確認' : '見積り第' + esc(text(e, 'st_version')) + '版'}</strong>
+      ／ ${esc(text(e, 'st_status'))} ／ ${esc(amount)}
+      <div class="st-muted">${rows.map((r) => esc(`${r.name || r.code} ×${r.qty || '?'}：${r.unitPrice === '' ? '単価空欄' : yen(r.unitPrice)}${r.unconfirmed ? '（価格未定）' : ''}`)).join('、')}</div>
+      <div class="st-muted">検出理由：${esc(E.parseJson(E.val(e, 'st_detection'), []).join('、'))}</div>
+      ${text(e, 'st_kind') === '価格確認' ? '<div class="st-muted">価格の確認だけを行います。お客様への見積りが必要な場合は「見積りが必要」を押してください。</div>' : ''}
+    </div>`;
+  }
+
+  function openAnswer(e, o, answer) {
+    const key = text(e, 'st_estimate_key'), rev = revOf(e);
+    let note = '';
+    openDialog(() => `<h3>見積りの${esc(answer)}</h3>
+      <p>${esc(text(o, 'manage_no'))} ／ ${esc((data.customers.get(text(e, 'st_personal_customer_id')) && text(data.customers.get(text(e, 'st_personal_customer_id')), 'customer_name')) || text(o, 'client_name'))}</p>
+      ${estimateSummary(e, o)}
+      <label class="st-field"><span>備考（任意）</span><textarea class="st-input" maxlength="2000" data-st-input="${on((el) => { note = el.value; })}">${esc(note)}</textarea></label>
+      <div class="st-actions">
+        ${btn(`${answer}を登録`, () => estimateAction(`見積りの${answer}を登録しました。`, () => service.answerEstimate(key, rev, answer, note), true), answer === '承認' ? 'is-primary' : 'is-danger')}
+        ${btn('キャンセル', closeDialog)}
+      </div>`);
+  }
+
+  async function openPrice(e) {
+    try {
+      const p = await service.previewPrice(text(e, 'st_estimate_key'));
+      const input = {};
+      openDialog(() => `<h3>不足単価の入力 ${esc(text(p.order, 'manage_no'))}</h3>
+        ${p.reasons.length ? `<div class="st-error">この商品の価格はApp87から更新できません。${esc(p.reasons.join('／'))}</div>` : ''}
+        ${p.rows.length ? p.rows.map((r) => `<label class="st-field"><span>${esc(r.name)} ×${esc(r.qty)}　税抜単価（円）</span>
+          <input class="st-input" type="text" inputmode="numeric" name="price-${esc(r.id)}" data-price-row="${esc(r.id)}" value="${esc(input[r.id] || '')}" ${p.reasons.length ? 'disabled' : ''} data-st-input="${on((el) => { input[r.id] = el.value; })}"></label>`).join('') : '<p>単価が空欄の加工行はありません。</p>'}
+        <div class="st-actions">
+          ${btn('価格を登録', () => perform(async () => {
+            const saved = await service.updatePrices(text(p.estimate, 'st_estimate_key'), revOf(p.estimate), revOf(p.order), input);
+            dialogOpen = false; dialogRender = null;
+            notice = saved && saved.priceWarning
+              ? { error: true, message: saved.priceWarning }
+              : { message: '価格を登録しました。' };
+          }), 'is-primary', p.reasons.length > 0 || !p.rows.length)}
+          ${btn('キャンセル', closeDialog)}
+        </div>`);
+    } catch (ex) {
+      notice = { error: true, message: msg(ex) };
+      render();
+    }
+  }
+
+  async function openEstimateHistory(e) {
+    try {
+      const rows = await service.history(text(e, 'st_estimate_key'));
+      const last = rows[0];
+      const canUndo = last && ['顧客回答', '見積り確定', '見積り不要', '返却確認'].includes(text(last, 'st_action'))
+        && (isAdmin() || service.userCode(last, 'st_operator') === String(data.ctx.user.code || ''));
+      openDialog(() => `<h3>見積りの履歴 ${esc(text(e, 'st_manage_no'))}</h3>
+        ${rows.map((h) => historyHtml(h, true)).join('') || '<p>履歴はありません。</p>'}
+        <div class="st-actions">
+        ${canUndo ? btn('最新の見積り操作を取り消す', () => estimateAction('見積りの操作を取り消しました。', () => service.undoEstimate(text(e, 'st_estimate_key'), revOf(e)), false)) : ''}
+        ${btn('閉じる', closeDialog)}</div>`);
+    } catch (ex) {
+      notice = { error: true, message: msg(ex) };
+      render();
+    }
+  }
+
+  function estimateActions(t) {
+    const e = estimateOf(t);
+    const o = data.orderMap.get(text(t, 'st_order_id'));
+    if (!e || !o || customerChanged(t)) return '<span class="st-warning">最新の内容を確認してください。</span>';
+    if (text(e, 'st_pending_operation')) return '<span class="st-error">見積りは保存未完了です。</span>';
+    const key = text(e, 'st_estimate_key'), rev = revOf(e);
+    const type = text(t, 'st_task_type');
+    const price = C.FEATURES.priceUpdate && E.details(o).some((d) => d.unitPrice === '')
+      ? btn('価格を入力', () => openPrice(e)) : '';
+    if (type === T.priceCheck) {
+      return price + btn('見積りが必要', () => estimateAction('見積り対象にしました。', () => service.addEstimate(idOf(o), revOf(o)), false), 'is-primary')
+        + btn('価格確認不要', () => estimateAction('価格確認を終了しました。', () => service.dismissEstimate(key, rev), true));
+    }
+    if (type === T.estimateCreate) {
+      return price + btn('この金額で見積り確定', () => estimateAction('見積りを確定しました。', () => service.confirmEstimate(key, rev, revOf(o)), true),
+        'is-primary', !E.priceInputComplete(o));
+    }
+    if (type === T.estimateContact || type === T.estimateAnswer) {
+      let h = '';
+      if (eligible(t)) {
+        h += btn('承認', () => openAnswer(e, o, '承認'), 'is-primary')
+          + btn('辞退', () => openAnswer(e, o, '辞退'))
+          + contactButtons(t);
+      }
+      return h;
+    }
+    if (type === T.returnCheck) {
+      return ['返却が必要', '返却不要'].map((r) => btn(r, () => estimateAction('返却確認を登録しました。', () => service.resolveReturn(key, rev, r), true))).join('');
+    }
+    return '';
+  }
+
+  function openManualEstimate() {
+    let query = filters.query || '';
+    let results = null;
+    let searched = false;
+    const search = async () => {
+      try {
+        results = await service.searchOrders(query);
+        searched = true;
+        dialogError = '';
+      } catch (e) { dialogError = msg(e); }
+      renderDialog();
+    };
+    openDialog(() => `<h3>見積りを手動で追加</h3>
+      <p>自動検出されなかった商品を、管理番号またはお客様名で検索してください。</p>
+      <div class="st-actions">
+        <input class="st-input" type="search" name="manual-estimate-search" aria-label="見積りを追加する商品" value="${esc(query)}" data-st-input="${on((el) => { query = el.value; })}">
+        ${btn('検索', search, 'is-primary')}
+      </div>
+      ${searched && results && !results.length ? '<p>該当する商品はありません。</p>' : ''}
+      ${(results || []).map((r) => {
+        const o = r.order;
+        const active = r.estimate && ['作成中', '確定'].includes(text(r.estimate, 'st_status'));
+        return `<div class="st-history"><strong>${esc(text(o, 'manage_no'))}</strong> ${esc(text(o, 'client_name'))} ${esc(itemName(o))}
+          <div class="st-actions">${active ? '<span class="st-muted">見積り登録済み</span>' :
+            btn('見積り対象にする', () => estimateAction('見積りを追加しました。', () => service.addEstimate(idOf(o), revOf(o)), false), 'is-primary')}</div></div>`;
+      }).join('')}
+      <div class="st-actions">${btn('閉じる', closeDialog)}</div>`);
+  }
+
   function taskHtml(t) {
     const id = idOf(t);
     const o = data.orderMap.get(text(t, 'st_order_id'));
@@ -435,6 +594,8 @@
     let actions = '';
     if (text(t, 'st_pending_operation')) {
       actions = `<span class="st-error">保存未完了です。</span>${btn('再試行', () => recover(id), 'is-primary')}`;
+    } else if (E.isActive(t) && customerChanged(t)) {
+      actions = '<span class="st-warning">対象商品の顧客情報が変わりました。</span>';
     } else if (E.isActive(t)) {
       if (initial) {
         const can = o && E.isReady(o);
@@ -446,6 +607,8 @@
           const saved = await service.decideInitial(id, revOf(t), 'needed');
           successNotice([saved], '連絡が必要');
         }, id), 'is-primary', !can);
+      } else if (E.isEstimateType(text(t, 'st_task_type'))) {
+        actions = estimateActions(t);
       } else if (eligible(t)) actions = contactButtons(t);
     }
 
@@ -459,12 +622,16 @@
     if (expanded.has(id)) {
       let customDate = E.addDays(today, 1);
       more = `<div class="st-more">
-        ${eligible(t) ? `<div class="st-actions">${btn('お客様から連絡', () => { expanded.delete(id); contact(t, 'inbound'); })}</div>
+        ${eligible(t) ? `${(!E.isEstimateType(text(t, 'st_task_type')) || [T.estimateContact, T.estimateAnswer].includes(text(t, 'st_task_type'))) ? `<div class="st-actions">${btn('お客様から連絡', () => { expanded.delete(id); contact(t, 'inbound'); })}</div>` : ''}
           <div class="st-actions"><span>日付変更：</span>${[['明日', 1], ['3日後', 3], ['1週間後', 7]].map(([l, n]) => btn(l, () => schedule(E.addDays(today, n), false))).join('')}</div>
           <div class="st-actions"><span>保留：</span>${[['明日まで', 1], ['3日後まで', 3], ['1週間後まで', 7]].map(([l, n]) => btn(l, () => schedule(E.addDays(today, n), true))).join('')}</div>
           <div class="st-actions"><input type="date" class="st-input" aria-label="対応予定日" min="${today}" value="${customDate}" data-st-input="${on((el) => { customDate = el.value; })}">
           ${btn('指定日に変更', () => schedule(customDate, false))}${btn('指定日まで保留', () => schedule(customDate, true))}</div>` : ''}
-        <div class="st-actions">${btn('備考を追加', () => openNote(id))}${btn('履歴・訂正', () => openHistory(t))}</div>
+        <div class="st-actions">${btn('備考を追加', () => openNote(id))}${btn('履歴・訂正', () => openHistory(t))}
+        ${estimateOf(t) ? btn('見積りの履歴', () => openEstimateHistory(estimateOf(t))) : ''}
+        ${estimateOf(t) && E.isActive(t) && ['作成中', '確定'].includes(text(estimateOf(t), 'st_status')) && !customerChanged(t)
+          ? btn('見積り不要', () => { const e = estimateOf(t); expanded.delete(id); estimateAction('見積り不要として終了しました。', () => service.dismissEstimate(text(e, 'st_estimate_key'), revOf(e)), true); }) : ''}
+        </div>
       </div>`;
     }
 
@@ -483,6 +650,7 @@
         ${text(t, 'st_last_result') ? `<span>前回：${esc(text(t, 'st_last_result'))} ${esc(fmt(text(t, 'st_last_attempt_at')))}</span>` : ''}
         <span>担当：${esc(userName(t, 'st_assignee') || '未設定')}</span>
       </div>
+      ${estimateOf(t) ? estimateSummary(estimateOf(t), o) : ''}
       ${text(t, 'st_hold_reason') ? `<div class="st-muted">保留理由：${esc(text(t, 'st_hold_reason'))}</div>` : ''}
       ${E.isClosed(t) ? `<div class="st-muted">終了理由：${esc(text(t, 'st_close_reason'))}</div>` : ''}
       ${w.length ? `<div class="st-warning">要確認：${esc(w.join('／'))}</div>` : ''}
@@ -516,7 +684,8 @@
 
   function categories() {
     const today = day();
-    const active = data.tasks.filter(E.isActive);
+    // 顧客変更後、同期前であっても旧顧客のタスクを連絡対象に表示しない。
+    const active = data.tasks.filter((t) => E.isActive(t) && (!customerChanged(t) || text(t, 'st_pending_operation')));
     const normal = active.filter((t) => text(t, 'st_origin') !== '初期移行・要確認');
     const warningOrders = data.orders.filter((o) => !E.terminalReason(o) && E.warnings(
       o, data.customers.get(text(o, 'personal_customer_id')), data.customerError ? 'denied' : ''
@@ -525,6 +694,9 @@
       today: active.filter((t) => E.isTodayTask(t, today)),
       overdue: normal.filter((t) => E.isOverdue(t, today)),
       ready: normal.filter((t) => text(t, 'st_task_type') === T.ready),
+      estimate: normal.filter((t) => [T.estimateCreate, T.estimateContact, T.returnCheck].includes(text(t, 'st_task_type'))),
+      price: normal.filter((t) => text(t, 'st_task_type') === T.priceCheck),
+      answer: normal.filter((t) => text(t, 'st_task_type') === T.estimateAnswer),
       retry: normal.filter((t) => text(t, 'st_status') === S.retry && text(t, 'st_due_date') <= today),
       all: active,
       initial: active.filter((t) => text(t, 'st_origin') === '初期移行・要確認'),
@@ -540,7 +712,8 @@
     const ph = E.phones(c);
     let bulk = '';
     if (g.pcm) {
-      for (const type of [T.ready, T.correction]) {
+      for (const type of [T.ready, T.correction, T.estimateContact]) {
+        if (!g.tasks.some((t) => text(t, 'st_task_type') === type)) continue;
         const all = data.tasks.filter((t) => text(t, 'st_personal_customer_id') === g.pcm && text(t, 'st_task_type') === type && eligible(t));
         if (all.length > 1) {
           bulk += `<div class="st-bulk"><span>まとめ連絡（${esc(type)} ${all.length}点）</span>
@@ -552,7 +725,7 @@
     if (g.pcm && tab !== 'closed') {
       const notReady = data.orders.filter((o) => text(o, 'personal_customer_id') === g.pcm && !E.terminalReason(o) && !E.isReady(o));
       if (notReady.length) {
-        others = `<div class="st-muted st-others">連絡対象外：${notReady.map((o) => esc(text(o, 'manage_no') + ' ' + (text(o, 'kimono_type') || '') + '（' + text(o, 'process_status') + '・' + text(o, 'location_status') + '）')).join('、')}</div>`;
+        others = `<div class="st-muted st-others">出来上がり連絡の対象外：${notReady.map((o) => esc(text(o, 'manage_no') + ' ' + (text(o, 'kimono_type') || '') + '（' + text(o, 'process_status') + '・' + text(o, 'location_status') + '）')).join('、')}</div>`;
       }
     }
     return `<section class="st-group" data-customer="${esc(g.key)}">
@@ -611,6 +784,9 @@
       ${input('1回目の不在・留守電後の再連絡（日）', 'firstRetryDays', 1)}
       ${input('2回目以降の不在・留守電後の再連絡（日）', 'repeatRetryDays', 1)}
       ${input('訂正連絡確認の期限（日）', 'correctionDueDays', 0)}
+      ${C.FEATURES.estimates ? input('見積り作成・価格確認の期限（日）', 'estimateCreateDueDays', 0)
+        + input('見積り連絡・返却確認の期限（日）', 'estimateContactDueDays', 0)
+        + input('見積り回答待ちの再連絡（暦日）', 'estimateAnswerDays', 1) : ''}
       <label class="st-field"><span>管理者のログイン名（1行に1人）</span><textarea class="st-input" name="admins" data-st-input="${on((el) => { admins = el.value; })}">${esc(admins)}</textarea></label>
       <label class="st-field"><span>店舗スタッフのログイン名（1行に1人）</span><textarea class="st-input" name="staff" data-st-input="${on((el) => { staff = el.value; })}">${esc(staff)}</textarea></label>
       <p class="st-muted">変更した日数は、今後計算する期限に適用します。保存済みの期限は変更しません。</p>
@@ -635,6 +811,18 @@
         h += `<div class="st-error" role="alert">保存未完了のタスクが${pending.length}件あります。
           ${pending.map((t) => btn(text(t, 'st_manage_no') + ' を再試行', () => recover(idOf(t)))).join('')}</div>`;
       }
+      const pendingEstimates = (data.estimates || []).filter((e) => text(e, 'st_pending_operation'));
+      if (pendingEstimates.length) {
+        h += `<div class="st-error" role="alert">保存未完了の見積り・価格更新が${pendingEstimates.length}件あります。
+          ${pendingEstimates.map((e) => {
+            const key = text(e, 'st_estimate_key');
+            const p = E.parseJson(E.val(e, 'st_pending_data'), {});
+            return btn(text(e, 'st_manage_no') + ' の見積りを再試行', () => estimateAction('保存未完了だった処理を完了しました。', () => service.recoverEstimate(key), false))
+              + (isAdmin() && p && p.kind === 'price'
+                ? btn(text(e, 'st_manage_no') + ' の価格更新を中止', () => estimateAction('価格更新の保存未完了を解消しました。App16の価格を確認してください。', () => service.cancelPriceUpdate(key), false))
+                : '');
+          }).join('')}</div>`;
+      }
     }
     return h;
   }
@@ -649,6 +837,10 @@
       ${isAdmin() ? btn('設定', openSettings) : ''}
       ${mode === 'portal' ? `<a class="st-link" href="/k/${A.calendar}/?storeTasks=1">対応予定カレンダー</a>` : ''}
     </div>`;
+  }
+
+  function typeOptions() {
+    return [['', 'すべて'], ...[T.ready, T.correction, ...(C.FEATURES.estimates ? E.ESTIMATE_TYPES : [])].map((t) => [t, t])];
   }
 
   function selectHtml(label, key, options) {
@@ -668,6 +860,7 @@
     const cats = categories();
     const tabs = [
       ['today', '今日の対応'], ['overdue', '期限超過'], ['ready', '出来上がり未連絡'],
+      ...(C.FEATURES.estimates ? [['estimate', '見積り'], ['price', '価格確認'], ['answer', '見積り回答待ち']] : []),
       ['retry', '本日の再連絡'], ['all', '全未完了'], ['initial', '初期移行・要確認'],
       ['warning', '要確認'], ['closed', '終了'], ['history', '履歴']
     ];
@@ -690,13 +883,14 @@
       }
       render();
     })}">
+    ${C.FEATURES.estimates && data.ctx.initialized === '完了' ? btn('見積りを手動で追加', openManualEstimate) : ''}
     ${btn(filtersOpen ? '絞り込みを閉じる' : '絞り込み', () => { filtersOpen = !filtersOpen; render(); })}
     ${btn('条件を解除', () => { filters = { query: '', type: '', assignee: '', from: '', to: '', due: '' }; focusTask = ''; render(); })}
     </div>`;
     if (filtersOpen) {
       const people = [...new Set([...data.ctx.settings.admins, ...data.ctx.settings.staff])];
       h += `<div class="st-filters">
-        ${selectHtml('種別', 'type', [['', 'すべて'], [T.ready, T.ready], [T.correction, T.correction]])}
+        ${selectHtml('種別', 'type', typeOptions())}
         ${selectHtml('担当', 'assignee', [['', 'すべて'], ['__none__', '未設定'], ...people.map((p) => [p, p])])}
         ${selectHtml('期限区分', 'due', [['', 'すべて'], ['overdue', '期限超過'], ['today', '本日期限'], ['future', '明日以降']])}
         <label>開始日<input type="date" class="st-input" value="${esc(filters.from)}" data-st-change="${on((el) => { filters.from = el.value; render(); })}"></label>
@@ -718,7 +912,8 @@
     }
 
     let rows = (cats[tab] || []).filter(matches);
-    if (focusTask) rows = data.tasks.filter((t) => idOf(t) === focusTask);
+    if (focusTask) rows = data.tasks.filter((t) => idOf(t) === focusTask
+      && (!E.isActive(t) || !customerChanged(t) || text(t, 'st_pending_operation')));
     if (focusTask) h += `<div class="st-info">選択したタスクを表示しています。 ${btn('全未完了を表示', () => { focusTask = ''; tab = 'all'; render(); })}</div>`;
     const groups = E.groupTasks(rows, day());
     h += `<p class="st-count">表示対象 ${rows.length}件 ／ ${groups.length}顧客グループ</p>`;
@@ -756,14 +951,14 @@
       selectedDay = '';
       render();
     };
-    const tasks = data.tasks.filter((t) => E.isActive(t) && text(t, 'st_origin') !== '初期移行・要確認'
+    const tasks = data.tasks.filter((t) => E.isActive(t) && !customerChanged(t) && text(t, 'st_origin') !== '初期移行・要確認'
       && (!calType || text(t, 'st_task_type') === calType));
     const overdue = tasks.filter((t) => E.isOverdue(t, today));
     h += `<div class="st-actions st-cal-nav">
       ${btn('＜ 前月', () => shift(-1))}<h3>${y}年${m}月</h3>${btn('翌月 ＞', () => shift(1))}
       ${btn('今日', () => { month = today.slice(0, 7); selectedDay = today; render(); })}
       <label>種別 <select class="st-input" data-st-change="${on((el) => { calType = el.value; render(); })}">
-      ${[['', 'すべて'], [T.ready, T.ready], [T.correction, T.correction]].map(([v, l]) => `<option value="${esc(v)}" ${calType === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      ${typeOptions().map(([v, l]) => `<option value="${esc(v)}" ${calType === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
       </div>
       <div class="st-legend"><span class="st-cal-item">出来上がり連絡</span><span class="st-cal-item is-retry">再連絡</span><span class="st-cal-item is-correction">訂正連絡確認</span><span class="st-cal-item is-overdue">期限超過</span></div>
       <div class="st-cal-wrap"><div class="st-cal">
@@ -791,7 +986,7 @@
     ).join('') : '<p class="st-muted">該当するタスクはありません。</p>'}</section>`;
     if (selectedDay) h += detail(selectedDay + ' の対応予定', tasks.filter((t) => text(t, 'st_due_date') === selectedDay));
     h += detail('期限超過', overdue);
-    const initial = data.tasks.filter((t) => E.isActive(t) && text(t, 'st_origin') === '初期移行・要確認');
+    const initial = data.tasks.filter((t) => E.isActive(t) && !customerChanged(t) && text(t, 'st_origin') === '初期移行・要確認');
     if (initial.length) h += `<p class="st-info">初期移行・要確認が${initial.length}件あります。<a href="/k/${A.portal}/?storeTaskTab=initial">店舗ポータルで確認する</a></p>`;
     return h;
   }
@@ -824,6 +1019,7 @@
       <span>${esc(n.message)}</span>
       ${n.entries && n.entries.length ? btn('取り消す', () => undoEntries(n.entries)) : ''}
       ${n.entries && n.entries.length === 1 ? btn('備考を追加', () => openNote(n.entries[0].id)) : ''}
+      ${n.estimateUndo ? btn('取り消す', () => estimateAction('見積りの操作を取り消しました。', () => service.undoEstimate(n.estimateUndo.key, n.estimateUndo.revision), false)) : ''}
       ${btn('閉じる', () => { notice = null; renderNotice(); })}
     </div>`;
   }

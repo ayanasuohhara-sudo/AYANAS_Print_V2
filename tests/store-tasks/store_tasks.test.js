@@ -11,48 +11,7 @@ const defaultConfig = require(path.join(base, 'store_tasks_config'));
 const schema = require(path.join(base, 'schema.json'));
 const { createMock, order } = require('./mock_kintone');
 
-function setup() {
-  const mock = createMock({ schema });
-  const config = JSON.parse(JSON.stringify(defaultConfig));
-  config.ENABLED = true;
-  Object.assign(config.APPS, mock.apps);
-  const state = { now: new Date('2026-12-27T01:00:00Z'), user: { code: 'admin', name: '管理者' }, host: 'localhost' };
-  mock.seed('customer', { personal_customer_id: 'P001', customer_name: 'テスト顧客A', phone: '000-0000-0001', mobile_phone: '', line_permission: '未設定' });
-  mock.seed('customer', { personal_customer_id: 'P002', customer_name: 'テスト顧客B', phone: '', mobile_phone: '', line_permission: '不同意' });
-  mock.seed('settings', {
-    st_setting_key: 'A550',
-    st_settings_json: JSON.stringify(Object.assign({}, E.DEFAULT_SETTINGS, { admins: ['admin'], staff: ['staff1', 'staff2'] })),
-    st_initialized: '未実施'
-  });
-  const make = () => API.createService({
-    config, engine: E, request: mock.request, now: () => new Date(state.now),
-    getUser: () => state.user, host: state.host, retryDelay: 0
-  });
-  const service = make();
-  const addOrder = (data) => mock.seed('order', order(data));
-  const tasks = () => mock.rows('tasks');
-  const history = () => mock.rows('history');
-  const task = (orderId) => tasks().filter((t) => E.text(t, 'st_order_id') === String(orderId || 1) && E.text(t, 'st_task_type') === E.TYPE.ready).slice(-1)[0];
-  const init = async () => {
-    const p = await service.previewInitial();
-    return service.executeInitial(p.orderIds);
-  };
-  const ready = async (data) => {
-    await init();
-    const o = addOrder(data);
-    await service.sync();
-    return o;
-  };
-  const contact = (t, result, svc) => {
-    const current = mock.find('tasks', E.idOf(t));
-    return (svc || service).recordContact(E.idOf(current), E.revOf(current), result);
-  };
-  const setSettings = async (patch) => {
-    const s = await service.loadSettings();
-    return service.saveSettings(Object.assign({}, s.settings, patch), E.revOf(s.rec));
-  };
-  return { mock, config, state, service, make, addOrder, tasks, history, task, init, ready, contact, setSettings };
-}
+const { setup } = require('./helper');
 
 const v = E.text;
 
@@ -113,10 +72,11 @@ test('T09 T10 店舗で引き渡し可能なA550商品だけを自動生成す�
   x.addOrder({ process_status: '問合中', work_status: '問合せ・見積り' });
   x.addOrder({ aggregation_status: '取消' });
   await x.service.sync();
-  assert.deepEqual(x.tasks().map((t) => v(t, 'st_order_id')), ['3']);
+  assert.deepEqual(x.tasks().filter((t) => v(t, 'st_task_type') === E.TYPE.ready).map((t) => v(t, 'st_order_id')), ['3']);
+  assert.deepEqual(x.tasks().filter((t) => v(t, 'st_task_type') === E.TYPE.estimateCreate).map((t) => v(t, 'st_order_id')), ['4']);
   x.mock.change('order', 1, { location_status: '店舗' });
   await x.service.sync();
-  assert.equal(x.tasks().length, 2);
+  assert.equal(x.tasks().filter((t) => v(t, 'st_task_type') === E.TYPE.ready).length, 2);
   const t = x.task(1);
   assert.equal(v(t, 'st_origin'), '通常');
   assert.equal(v(t, 'st_due_date'), '2026-12-28');
@@ -429,7 +389,7 @@ test('T22 顧客情報の取得失敗を警告として区別する', async () =
 
 test('既定では無効で、本番ホストへのアクセスと既存アプリへの書き込みを拒否する', async () => {
   assert.equal(defaultConfig.ENABLED, false);
-  assert.ok(Object.values(defaultConfig.FEATURES).every((f) => f === false));
+  for (const k of ['scheduledJob', 'lineAutomation', 'longPickup']) assert.equal(defaultConfig.FEATURES[k], false);
   const x = setup();
   x.config.ALLOWED_HOSTS.push('o5nppg7kb4ly.cybozu.com');
   const prod = API.createService({

@@ -20,6 +20,7 @@ let mock;
 let user = 'admin';
 let counter = 0;
 let legacyErrors = [];
+let latency = 0;
 
 function addOrder(data) {
   counter += 1;
@@ -33,6 +34,7 @@ function addOrder(data) {
 async function reset(mode) {
   mock = createMock({ schema });
   user = 'admin';
+  latency = 0;
   counter = 0;
   legacyErrors = [];
   mock.seed('customer', { personal_customer_id: 'P001', customer_name: 'テスト顧客A', phone: '000-0000-0001', mobile_phone: '', line_permission: '同意' });
@@ -73,6 +75,38 @@ async function reset(mode) {
       st_due_date: E.addDays(E.today(new Date()), -1)
     });
   }
+  if (mode === 'estimates') {
+    const baseOrder = { location_status: '工場', delivery_status: '未納品', process_status: '問合中', work_status: '問合せ・見積り' };
+    const detail = (id, price, unconfirmed) => ({
+      id: String(id), value: {
+        item_code: { value: 'X' + id }, item_name: { value: id === 1 ? '着物修理' : '丸洗い' },
+        qty: { value: '1' }, unit_price: { value: price }, amount: { value: price },
+        price_unconfirmed: { value: unconfirmed ? ['価格未定'] : [] }
+      }
+    });
+    addOrder(Object.assign({}, baseOrder, { detail_table: [detail(1, '', true), detail(2, '1000', false)] })); // 10
+    addOrder(Object.assign({}, baseOrder, { work_status: '未着' })); // 11
+    addOrder(Object.assign({}, baseOrder, { personal_customer_id: 'P002', client_name: 'テスト顧客B' })); // 12
+    addOrder(Object.assign({}, baseOrder, { process_status: '受注', work_status: '未着' })); // 13 手動追加用
+    addOrder(Object.assign({}, baseOrder, { process_status: '受注', work_status: '未着', detail_table: [detail(1, '', true)] })); // 14
+    const blocked = addOrder(Object.assign({}, baseOrder, { detail_table: [detail(1, '', true)] })); // 15
+    mock.seed('delivery', {
+      customer_code: 'A550', delivery_no: 'D-TEST-001', aggregation_status: '有効', invoice_status: '未請求',
+      delivery_detail: [{ id: '1', value: { manage_no: { value: E.text(blocked, 'manage_no') } } }]
+    });
+    await service.sync();
+  }
+  if (mode === 'large') {
+    for (let i = 0; i < 350; i += 1) {
+      const pcm = 'P' + String(100 + (i % 60));
+      if (i < 60) mock.seed('customer', { personal_customer_id: pcm, customer_name: '負荷テスト顧客' + i, phone: '000-0000-0000', mobile_phone: '', line_permission: '同意' });
+      const data = { personal_customer_id: pcm, client_name: '負荷テスト顧客' + (i % 60) };
+      if (i % 10 === 0) Object.assign(data, { process_status: '問合中', work_status: '問合せ・見積り', location_status: '工場', delivery_status: '未納品' });
+      else if (i % 3 !== 0) Object.assign(data, { process_status: '工場作業中', work_status: '修理中', location_status: '工場', delivery_status: '未納品' });
+      addOrder(data);
+    }
+    await service.sync();
+  }
 }
 
 const scripts = {
@@ -97,6 +131,7 @@ ${styles[baselineApp].map((f) => `<link rel="stylesheet" href="/customize/store-
 <label>ユーザー <select id="demo-user">${['admin', 'staff1', 'staff2', 'unknown'].map((u) => `<option ${u === user ? 'selected' : ''}>${u}</option>`).join('')}</select></label>
 <button data-demo="reset">通常データに戻す</button>
 <button data-demo="initial">初期移行前に戻す</button>
+<button data-demo="estimates">見積りデータを表示</button>
 <button data-demo="add">出来上がり商品を追加</button>
 <button data-demo="fail">次回の履歴保存を失敗させる</button>
 <span id="demo-status"></span></div>
@@ -120,7 +155,7 @@ kintone.api.url=(p)=>p;
 document.getElementById('demo-user').addEventListener('change',async e=>{await demoPost('/control',{action:'user',user:e.target.value});location.reload();});
 document.querySelectorAll('[data-demo]').forEach(b=>b.addEventListener('click',async()=>{
  await demoPost('/control',{action:b.dataset.demo});
- if(['reset','initial'].includes(b.dataset.demo)) location.href='/k/87/';
+ if(['reset','initial','estimates'].includes(b.dataset.demo)) location.href='/k/87/';
  else document.getElementById('demo-status').textContent='設定しました';
 }));
 </script>
@@ -128,6 +163,7 @@ ${scripts[baselineApp].map((f) => `<script src="/customize/store-tasks/baseline/
 <script src="/customize/store-tasks/store_tasks_config.js"></script>
 <script>Object.assign(window.AYANAS_StoreTasksConfig, ${JSON.stringify(c)});</script>
 <script src="/customize/store-tasks/store_tasks_engine.js"></script>
+<script src="/customize/store-tasks/store_tasks_estimates.js"></script>
 <script src="/customize/store-tasks/store_tasks_api.js"></script>
 <script src="/customize/store-tasks/store_tasks_ui.js"></script>
 <script>
@@ -185,6 +221,7 @@ const server = http.createServer(async (req, res) => {
       const b = raw ? JSON.parse(raw) : {};
       if (url.pathname === '/api') {
         try {
+          if (latency) await new Promise((r) => setTimeout(r, latency));
           return json(200, await api(b.method, b.path, b.body || {}));
         } catch (e) {
           if (b.body && ![101, 102, 103, 104].includes(Number(b.body.app)) && /クエリ|演算子|構文/.test(e.message || '')) {
@@ -197,6 +234,24 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname === '/control') {
         if (b.action === 'reset') await reset('normal');
         else if (b.action === 'initial') await reset('initial');
+        else if (b.action === 'estimates') await reset('estimates');
+        else if (b.action === 'large') await reset('large');
+        else if (b.action === 'latency') latency = Math.max(0, Math.min(1000, Number(b.ms) || 0));
+        else if (b.action === 'age') {
+          // 保存未完了の操作を、指定日数前に開始されたものとして扱う。
+          const days = Number(b.days || 1);
+          for (const kind of ['tasks', 'estimates']) {
+            for (const r of mock.rows(kind)) {
+              if (!E.text(r, 'st_pending_operation')) continue;
+              const p = E.parseJson(E.val(r, 'st_pending_data'), null);
+              if (p && p.history) {
+                p.history.st_performed_at = new Date(Date.parse(p.history.st_performed_at) - days * 86400000).toISOString();
+                mock.change(kind, E.idOf(r), { st_pending_data: JSON.stringify(p) });
+              }
+            }
+          }
+        }
+        else if (b.action === 'fail-price') mock.fault((c) => c.method === 'PUT' && Number(c.body.app) === 16);
         else if (b.action === 'add') addOrder();
         else if (b.action === 'fail') mock.fault((c) => c.method === 'POST' && Number(c.body.app) === 102);
         else if (b.action === 'user') user = b.user;

@@ -14,8 +14,12 @@
     correction: '訂正連絡確認',
     estimateCreate: '見積り作成',
     estimateContact: '見積り連絡',
-    estimateAnswer: '見積り回答確認'
+    estimateAnswer: '見積り回答確認',
+    priceCheck: '価格確認',
+    returnCheck: '返却確認'
   };
+  const ESTIMATE_TYPES = [TYPE.estimateCreate, TYPE.estimateContact, TYPE.estimateAnswer, TYPE.priceCheck, TYPE.returnCheck];
+  const isEstimateType = (type) => ESTIMATE_TYPES.includes(type);
   const RESULTS = {
     phone: { label: '電話連絡完了', method: '電話', success: true },
     absent: { label: '電話不在', method: '電話', success: false },
@@ -34,6 +38,9 @@
     firstRetryDays: 1,
     repeatRetryDays: 3,
     correctionDueDays: 1,
+    estimateCreateDueDays: 3,
+    estimateContactDueDays: 1,
+    estimateAnswerDays: 7,
     admins: [],
     staff: []
   };
@@ -109,9 +116,9 @@
     }
     if (!Array.isArray(s.holidays) || s.holidays.some((d) => !isDate(d))) errors.push('休業日はYYYY-MM-DD形式の正しい日付で指定してください。');
     else s.holidays = [...new Set(s.holidays)].sort();
-    for (const k of ['readyDueDays', 'firstRetryDays', 'repeatRetryDays', 'correctionDueDays']) {
+    for (const k of ['readyDueDays', 'firstRetryDays', 'repeatRetryDays', 'correctionDueDays', 'estimateCreateDueDays', 'estimateContactDueDays', 'estimateAnswerDays']) {
       const n = Number(s[k]);
-      const min = k === 'readyDueDays' || k === 'correctionDueDays' ? 0 : 1;
+      const min = ['readyDueDays', 'correctionDueDays', 'estimateCreateDueDays', 'estimateContactDueDays'].includes(k) ? 0 : 1;
       if (s[k] === '' || s[k] == null || !Number.isInteger(n) || n < min || n > 365) {
         errors.push(`日数は${min}〜365の整数で指定してください。`);
       } else s[k] = n;
@@ -233,6 +240,61 @@
     };
   }
 
+  function estimateContent(order) {
+    if (!order) return null;
+    const rows = val(order, 'detail_table');
+    const ds = details(order);
+    return {
+      personalCustomerId: text(order, 'personal_customer_id'),
+      rows: ds.map((d, i) => ({
+        id: String(rows[i].id || ''),
+        code: d.code,
+        name: d.name,
+        qty: d.qty,
+        unitPrice: d.unitPrice,
+        unconfirmed: d.unconfirmed
+      }))
+    };
+  }
+
+  function sameEstimateContent(a, b) {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+
+  function estimateSignals(order) {
+    if (!isStore(order) || terminalReason(order)) return { explicit: [], price: false };
+    const explicit = [];
+    if (text(order, 'work_status') === '問合せ・見積り') explicit.push('問合せ・見積り');
+    if (text(order, 'process_status') === '問合中') explicit.push('問合中');
+    return { explicit, price: details(order).some((d) => d.unconfirmed) };
+  }
+
+  function priceInputComplete(order) {
+    const c = estimateContent(order);
+    if (!c || !c.rows.length) return false;
+    return c.rows.every((r) => (r.name || r.code)
+      && r.unitPrice !== '' && Number.isFinite(Number(r.unitPrice)) && Number(r.unitPrice) >= 0
+      && r.qty !== '' && Number.isFinite(Number(r.qty)) && Number(r.qty) > 0
+      && !r.unconfirmed);
+  }
+
+  function canAutoConfirmEstimate(estimate, order) {
+    if (!priceInputComplete(order)) return false;
+    const current = estimateContent(order);
+    if (current.rows.some((r) => Number(r.unitPrice) <= 0)) return false;
+    if (current.personalCustomerId !== text(estimate, 'st_personal_customer_id')) return false;
+    if (text(order, 'delivery_no') || text(order, 'invoice_no')) return false;
+    if (['入金済み', '一部入金'].includes(text(order, 'store_payment_status'))) return false;
+    const initial = parseJson(val(estimate, 'st_initial_snapshot'), null);
+    if (!initial || sameEstimateContent(initial, current)) return false;
+    const unconfirmed = initial.rows.filter((r) => r.unconfirmed);
+    if (unconfirmed.some((r) => !current.rows.some((c) => c.id === r.id && c.code === r.code && c.name === r.name))) {
+      // 価格未定の行が削除・置換された場合は自動確定しない。
+      return false;
+    }
+    return true;
+  }
+
   function taskKey(orderId, generation) {
     return `A550:ready:${orderId}:${generation}`;
   }
@@ -250,7 +312,7 @@
     }
     if (text(task, 'st_due_date') && text(task, 'st_due_date') <= day) return true;
     // 新規の出来上がり連絡と訂正連絡は、期限が翌日でも発生当日から表示する。
-    return [TYPE.ready, TYPE.correction].includes(text(task, 'st_task_type'))
+    return [TYPE.ready, TYPE.correction, ...ESTIMATE_TYPES].includes(text(task, 'st_task_type'))
       && text(task, 'st_status') === STATUS.open
       && text(task, 'st_due_date') === text(task, 'st_initial_due');
   }
@@ -280,7 +342,8 @@
   }
 
   const api = {
-    STATUS, TYPE, RESULTS, WEEKDAYS, DEFAULT_SETTINGS,
+    STATUS, TYPE, ESTIMATE_TYPES, isEstimateType, RESULTS, WEEKDAYS, DEFAULT_SETTINGS,
+    estimateContent, sameEstimateContent, estimateSignals, priceInputComplete, canAutoConfirmEstimate,
     str, val, text, idOf, revOf, parseJson, today, isDate, addDays, weekday,
     isBusinessDay, addDue, validateSettings, roleOf, isClosed, isActive,
     terminalReason, isStore, isReady, details, amountOf, phones, warnings,

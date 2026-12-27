@@ -4,92 +4,337 @@
     "tasks": {
       "name": "A550 店舗対応タスク",
       "fields": {
-        "st_task_key": ["SINGLE_LINE_TEXT", "タスク一意キー", "unique"],
-        "st_store_code": ["SINGLE_LINE_TEXT", "店舗コード"],
-        "st_order_id": ["SINGLE_LINE_TEXT", "受注レコードID"],
-        "st_manage_no": ["SINGLE_LINE_TEXT", "管理番号"],
-        "st_personal_customer_id": ["SINGLE_LINE_TEXT", "個人顧客ID"],
-        "st_delivery_id": ["SINGLE_LINE_TEXT", "納品書レコードID"],
-        "st_task_type": ["SINGLE_LINE_TEXT", "タスク種別"],
-        "st_generation": ["NUMBER", "発生世代"],
-        "st_parent_task_key": ["SINGLE_LINE_TEXT", "元タスクキー"],
-        "st_status": ["SINGLE_LINE_TEXT", "対応状態"],
-        "st_created_at": ["DATETIME", "発生日時"],
-        "st_initial_due": ["DATE", "初回期限"],
-        "st_due_date": ["DATE", "対応予定日"],
-        "st_due_rule": ["SINGLE_LINE_TEXT", "期限計算ルール"],
-        "st_assignee": ["USER_SELECT", "担当者"],
-        "st_last_result": ["SINGLE_LINE_TEXT", "最終連絡結果"],
-        "st_last_attempt_at": ["DATETIME", "最終連絡日時"],
-        "st_attempt_count": ["NUMBER", "連絡回数"],
-        "st_hold_type": ["SINGLE_LINE_TEXT", "保留種別"],
-        "st_hold_reason": ["SINGLE_LINE_TEXT", "保留理由"],
-        "st_closed_at": ["DATETIME", "終了日時"],
-        "st_closed_by": ["USER_SELECT", "終了担当者"],
-        "st_close_reason": ["SINGLE_LINE_TEXT", "終了理由"],
-        "st_origin": ["SINGLE_LINE_TEXT", "発生区分"],
-        "st_condition_lost": ["SINGLE_LINE_TEXT", "連絡後の条件喪失"],
-        "st_pending_operation": ["SINGLE_LINE_TEXT", "保存未完了操作ID"],
-        "st_pending_data": ["MULTI_LINE_TEXT", "保存未完了データ"],
-        "st_last_operation": ["SINGLE_LINE_TEXT", "最終操作履歴キー"],
-        "st_sync_status": ["SINGLE_LINE_TEXT", "同期状態"],
-        "st_sync_error": ["MULTI_LINE_TEXT", "同期エラー"],
-        "st_estimate_key": ["SINGLE_LINE_TEXT", "見積りキー（保留）"]
+        "st_task_key": [
+          "SINGLE_LINE_TEXT",
+          "タスク一意キー",
+          "unique"
+        ],
+        "st_store_code": [
+          "SINGLE_LINE_TEXT",
+          "店舗コード"
+        ],
+        "st_order_id": [
+          "SINGLE_LINE_TEXT",
+          "受注レコードID"
+        ],
+        "st_manage_no": [
+          "SINGLE_LINE_TEXT",
+          "管理番号"
+        ],
+        "st_personal_customer_id": [
+          "SINGLE_LINE_TEXT",
+          "個人顧客ID"
+        ],
+        "st_delivery_id": [
+          "SINGLE_LINE_TEXT",
+          "納品書レコードID"
+        ],
+        "st_task_type": [
+          "SINGLE_LINE_TEXT",
+          "タスク種別"
+        ],
+        "st_generation": [
+          "NUMBER",
+          "発生世代"
+        ],
+        "st_parent_task_key": [
+          "SINGLE_LINE_TEXT",
+          "元タスクキー"
+        ],
+        "st_status": [
+          "SINGLE_LINE_TEXT",
+          "対応状態"
+        ],
+        "st_created_at": [
+          "DATETIME",
+          "発生日時"
+        ],
+        "st_initial_due": [
+          "DATE",
+          "初回期限"
+        ],
+        "st_due_date": [
+          "DATE",
+          "対応予定日"
+        ],
+        "st_due_rule": [
+          "SINGLE_LINE_TEXT",
+          "期限計算ルール"
+        ],
+        "st_assignee": [
+          "USER_SELECT",
+          "担当者"
+        ],
+        "st_last_result": [
+          "SINGLE_LINE_TEXT",
+          "最終連絡結果"
+        ],
+        "st_last_attempt_at": [
+          "DATETIME",
+          "最終連絡日時"
+        ],
+        "st_attempt_count": [
+          "NUMBER",
+          "連絡回数"
+        ],
+        "st_hold_type": [
+          "SINGLE_LINE_TEXT",
+          "保留種別"
+        ],
+        "st_hold_reason": [
+          "SINGLE_LINE_TEXT",
+          "保留理由"
+        ],
+        "st_closed_at": [
+          "DATETIME",
+          "終了日時"
+        ],
+        "st_closed_by": [
+          "USER_SELECT",
+          "終了担当者"
+        ],
+        "st_close_reason": [
+          "SINGLE_LINE_TEXT",
+          "終了理由"
+        ],
+        "st_origin": [
+          "SINGLE_LINE_TEXT",
+          "発生区分"
+        ],
+        "st_condition_lost": [
+          "SINGLE_LINE_TEXT",
+          "連絡後の条件喪失"
+        ],
+        "st_pending_operation": [
+          "SINGLE_LINE_TEXT",
+          "保存未完了操作ID"
+        ],
+        "st_pending_data": [
+          "MULTI_LINE_TEXT",
+          "保存未完了データ"
+        ],
+        "st_last_operation": [
+          "SINGLE_LINE_TEXT",
+          "最終操作履歴キー"
+        ],
+        "st_sync_status": [
+          "SINGLE_LINE_TEXT",
+          "同期状態"
+        ],
+        "st_sync_error": [
+          "MULTI_LINE_TEXT",
+          "同期エラー"
+        ],
+        "st_estimate_key": [
+          "SINGLE_LINE_TEXT",
+          "見積りキー"
+        ]
       }
     },
     "history": {
       "name": "A550 店舗連絡履歴",
       "fields": {
-        "st_history_key": ["SINGLE_LINE_TEXT", "履歴一意キー", "unique"],
-        "st_operation_id": ["SINGLE_LINE_TEXT", "操作ID"],
-        "st_task_key": ["SINGLE_LINE_TEXT", "タスク一意キー"],
-        "st_order_id": ["SINGLE_LINE_TEXT", "受注レコードID"],
-        "st_manage_no": ["SINGLE_LINE_TEXT", "管理番号"],
-        "st_personal_customer_id": ["SINGLE_LINE_TEXT", "個人顧客ID"],
-        "st_snapshot": ["MULTI_LINE_TEXT", "記録時点の受注内容"],
-        "st_action": ["SINGLE_LINE_TEXT", "操作"],
-        "st_method": ["SINGLE_LINE_TEXT", "連絡方法"],
-        "st_result": ["SINGLE_LINE_TEXT", "結果"],
-        "st_performed_at": ["DATETIME", "操作日時"],
-        "st_operator": ["USER_SELECT", "操作者"],
-        "st_attempt_no": ["NUMBER", "連絡回数"],
-        "st_before": ["MULTI_LINE_TEXT", "変更前"],
-        "st_after": ["MULTI_LINE_TEXT", "変更後"],
-        "st_next_due": ["DATE", "次回対応予定日"],
-        "st_note": ["MULTI_LINE_TEXT", "備考"],
-        "st_corrects_key": ["SINGLE_LINE_TEXT", "訂正対象履歴キー"],
-        "st_customer_answer": ["MULTI_LINE_TEXT", "顧客回答（保留）"]
+        "st_history_key": [
+          "SINGLE_LINE_TEXT",
+          "履歴一意キー",
+          "unique"
+        ],
+        "st_operation_id": [
+          "SINGLE_LINE_TEXT",
+          "操作ID"
+        ],
+        "st_task_key": [
+          "SINGLE_LINE_TEXT",
+          "タスク一意キー"
+        ],
+        "st_order_id": [
+          "SINGLE_LINE_TEXT",
+          "受注レコードID"
+        ],
+        "st_manage_no": [
+          "SINGLE_LINE_TEXT",
+          "管理番号"
+        ],
+        "st_personal_customer_id": [
+          "SINGLE_LINE_TEXT",
+          "個人顧客ID"
+        ],
+        "st_snapshot": [
+          "MULTI_LINE_TEXT",
+          "記録時点の受注内容"
+        ],
+        "st_action": [
+          "SINGLE_LINE_TEXT",
+          "操作"
+        ],
+        "st_method": [
+          "SINGLE_LINE_TEXT",
+          "連絡方法"
+        ],
+        "st_result": [
+          "SINGLE_LINE_TEXT",
+          "結果"
+        ],
+        "st_performed_at": [
+          "DATETIME",
+          "操作日時"
+        ],
+        "st_operator": [
+          "USER_SELECT",
+          "操作者"
+        ],
+        "st_attempt_no": [
+          "NUMBER",
+          "連絡回数"
+        ],
+        "st_before": [
+          "MULTI_LINE_TEXT",
+          "変更前"
+        ],
+        "st_after": [
+          "MULTI_LINE_TEXT",
+          "変更後"
+        ],
+        "st_next_due": [
+          "DATE",
+          "次回対応予定日"
+        ],
+        "st_note": [
+          "MULTI_LINE_TEXT",
+          "備考"
+        ],
+        "st_corrects_key": [
+          "SINGLE_LINE_TEXT",
+          "訂正対象履歴キー"
+        ],
+        "st_customer_answer": [
+          "MULTI_LINE_TEXT",
+          "顧客回答"
+        ]
       }
     },
     "estimates": {
       "name": "A550 店舗見積り",
-      "connected": false,
       "fields": {
-        "st_estimate_key": ["SINGLE_LINE_TEXT", "見積り一意キー", "unique"],
-        "st_store_code": ["SINGLE_LINE_TEXT", "店舗コード"],
-        "st_order_id": ["SINGLE_LINE_TEXT", "受注レコードID"],
-        "st_manage_no": ["SINGLE_LINE_TEXT", "管理番号"],
-        "st_personal_customer_id": ["SINGLE_LINE_TEXT", "個人顧客ID"],
-        "st_version": ["NUMBER", "見積り版"],
-        "st_status": ["SINGLE_LINE_TEXT", "見積り状態"],
-        "st_snapshot": ["MULTI_LINE_TEXT", "見積り内容"],
-        "st_amount_ex": ["NUMBER", "税抜金額"],
-        "st_amount_inc": ["NUMBER", "税込金額"],
-        "st_confirmed_at": ["DATETIME", "確定日時"],
-        "st_answer": ["SINGLE_LINE_TEXT", "顧客回答"],
-        "st_answered_at": ["DATETIME", "回答日時"],
-        "st_previous_key": ["SINGLE_LINE_TEXT", "前版キー"]
+        "st_estimate_key": [
+          "SINGLE_LINE_TEXT",
+          "見積り一意キー",
+          "unique"
+        ],
+        "st_store_code": [
+          "SINGLE_LINE_TEXT",
+          "店舗コード"
+        ],
+        "st_order_id": [
+          "SINGLE_LINE_TEXT",
+          "受注レコードID"
+        ],
+        "st_manage_no": [
+          "SINGLE_LINE_TEXT",
+          "管理番号"
+        ],
+        "st_personal_customer_id": [
+          "SINGLE_LINE_TEXT",
+          "個人顧客ID"
+        ],
+        "st_version": [
+          "NUMBER",
+          "見積り版"
+        ],
+        "st_status": [
+          "SINGLE_LINE_TEXT",
+          "見積り状態"
+        ],
+        "st_snapshot": [
+          "MULTI_LINE_TEXT",
+          "見積り内容"
+        ],
+        "st_amount_ex": [
+          "NUMBER",
+          "税抜金額"
+        ],
+        "st_amount_inc": [
+          "NUMBER",
+          "税込金額"
+        ],
+        "st_confirmed_at": [
+          "DATETIME",
+          "確定日時"
+        ],
+        "st_answer": [
+          "SINGLE_LINE_TEXT",
+          "顧客回答"
+        ],
+        "st_answered_at": [
+          "DATETIME",
+          "回答日時"
+        ],
+        "st_previous_key": [
+          "SINGLE_LINE_TEXT",
+          "前版キー"
+        ],
+        "st_kind": [
+          "SINGLE_LINE_TEXT",
+          "区分（見積り・価格確認）"
+        ],
+        "st_detection": [
+          "MULTI_LINE_TEXT",
+          "検出理由"
+        ],
+        "st_initial_snapshot": [
+          "MULTI_LINE_TEXT",
+          "検出時の内容"
+        ],
+        "st_confirmed_by": [
+          "USER_SELECT",
+          "確定担当者"
+        ],
+        "st_confirm_method": [
+          "SINGLE_LINE_TEXT",
+          "確定方法"
+        ],
+        "st_return_status": [
+          "SINGLE_LINE_TEXT",
+          "返却確認状態"
+        ],
+        "st_pending_operation": [
+          "SINGLE_LINE_TEXT",
+          "保存未完了操作ID"
+        ],
+        "st_pending_data": [
+          "MULTI_LINE_TEXT",
+          "保存未完了データ"
+        ]
       }
     },
     "settings": {
       "name": "A550 店舗対応設定",
       "fields": {
-        "st_setting_key": ["SINGLE_LINE_TEXT", "設定一意キー", "unique"],
-        "st_settings_json": ["MULTI_LINE_TEXT", "店舗対応設定"],
-        "st_start_at": ["DATETIME", "初期移行開始日時"],
-        "st_initialized": ["SINGLE_LINE_TEXT", "初期移行状態"],
-        "st_last_sync_at": ["DATETIME", "最終正常同期日時"],
-        "st_last_sync_error": ["MULTI_LINE_TEXT", "最終同期エラー"]
+        "st_setting_key": [
+          "SINGLE_LINE_TEXT",
+          "設定一意キー",
+          "unique"
+        ],
+        "st_settings_json": [
+          "MULTI_LINE_TEXT",
+          "店舗対応設定"
+        ],
+        "st_start_at": [
+          "DATETIME",
+          "初期移行開始日時"
+        ],
+        "st_initialized": [
+          "SINGLE_LINE_TEXT",
+          "初期移行状態"
+        ],
+        "st_last_sync_at": [
+          "DATETIME",
+          "最終正常同期日時"
+        ],
+        "st_last_sync_error": [
+          "MULTI_LINE_TEXT",
+          "最終同期エラー"
+        ]
       }
     }
   }

@@ -147,7 +147,7 @@ try {
     assert.match(t, /期限超過/);
     assert.match(t, /価格未定/);
     assert.match(t, /電話番号なし/);
-    assert.match(t, /連絡対象外/);
+    assert.match(t, /出来上がり連絡の対象外/);
     assert.equal(await ev(`document.querySelector('.cayan-fp-header').nextElementSibling.id`), 'ayanas-store-tasks-root');
     assert.equal(await ev(`!!document.querySelector('.cayan-fp-menu') && !!document.querySelector('#cayan-fp-search')`), true);
     await shot('desktop-app87');

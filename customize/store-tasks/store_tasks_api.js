@@ -16,7 +16,7 @@
       '$id', '$revision', 'customer_code', 'manage_no', 'personal_customer_id',
       'client_name', 'kimono_type', 'detail_table', 'process_status', 'work_status',
       'location_status', 'delivery_status', 'aggregation_status', 'delivery_no',
-      'store_payment_status', 'order_date', 'deadline'
+      'store_payment_status', 'order_date', 'deadline', 'invoice_no'
     ];
     const MUTABLE = [
       'st_manage_no', 'st_personal_customer_id', 'st_delivery_id', 'st_status',
@@ -68,7 +68,8 @@
         if (!Number.isInteger(Number(A[k])) || Number(A[k]) <= 0) throw err('お客様対応アプリのIDが設定されていません。', 'ST_CONFIG');
       }
       const ids = ['tasks', 'history', 'estimates', 'settings'].map((k) => Number(A[k]));
-      const existing = [A.order, A.delivery, A.customer, A.portal, A.calendar].map(Number);
+      const existing = [A.order, A.delivery, A.customer, A.portal, A.calendar, A.invoice, A.payment]
+        .filter((v) => v != null).map(Number);
       if (new Set(ids).size !== 4 || ids.some((id) => existing.includes(id))) {
         throw err('お客様対応アプリのIDが既存アプリまたは相互に重複しています。', 'ST_CONFIG');
       }
@@ -78,6 +79,7 @@
       checkEnvironment();
       if (method !== 'GET') {
         const allowed = [A.tasks, A.history, A.settings].map(Number);
+        if (C.FEATURES && C.FEATURES.estimates) allowed.push(Number(A.estimates));
         if (!allowed.includes(Number(body && body.app)) || !['POST', 'PUT'].includes(method)) {
           throw err('許可されていない書き込みです。', 'ST_WRITE_DENIED');
         }
@@ -98,6 +100,32 @@
           }
           throw e;
         }
+      }
+    }
+
+    // App16への書き込みは、不足単価の入力だけに限定する。
+    async function writeOrderPrice(orderId, revision, rows) {
+      checkEnvironment();
+      if (!C.FEATURES || !C.FEATURES.estimates || !C.FEATURES.priceUpdate) {
+        throw err('価格入力は無効です。', 'ST_DISABLED');
+      }
+      if (!revision || !Array.isArray(rows) || !rows.length) throw err('価格更新の内容が不正です。');
+      for (const r of rows) {
+        if (!r.id || !r.value) throw err('加工行の指定が不正です。');
+        for (const k of Object.keys(r.value)) {
+          if (!['unit_price', 'price_unconfirmed'].includes(k)) throw err('許可されていない価格更新です。', 'ST_WRITE_DENIED');
+        }
+      }
+      try {
+        return await transport('PUT', '/k/v1/record.json', {
+          app: A.order, id: numericId(orderId), revision: String(revision),
+          record: { detail_table: { value: rows } }
+        });
+      } catch (e) {
+        if (e && (e.code === 'GAIA_CO01' || e.code === 'CB_VA10' || /revision|リビジョン/i.test(messageOf(e)))) {
+          throw err('別の操作で更新されました。最新の内容を確認してください。', 'ST_CONFLICT');
+        }
+        throw e;
       }
     }
 
@@ -266,9 +294,12 @@
     async function createTask(order, type, generation, ctx, extra, info) {
       const day = E.today(now());
       const isCorrection = type === T.correction;
-      const days = isCorrection ? ctx.settings.correctionDueDays : ctx.settings.readyDueDays;
-      const due = E.addDue(day, days, ctx.settings);
-      const key = isCorrection
+      let days = isCorrection ? ctx.settings.correctionDueDays : ctx.settings.readyDueDays;
+      if (type === T.estimateCreate || type === T.priceCheck) days = ctx.settings.estimateCreateDueDays;
+      if (type === T.estimateContact || type === T.returnCheck) days = ctx.settings.estimateContactDueDays;
+      if (type === T.estimateAnswer) days = ctx.settings.estimateAnswerDays;
+      const due = type === T.estimateAnswer ? E.addDays(day, days) : E.addDue(day, days, ctx.settings);
+      const key = extra && extra.st_task_key ? extra.st_task_key : isCorrection
         ? `A550:correction:${extra.st_parent_task_key}`
         : E.taskKey(idOf(order), generation);
       const op = uid();
@@ -286,7 +317,7 @@
         st_created_at: now().toISOString(),
         st_initial_due: due,
         st_due_date: due,
-        st_due_rule: `${ctx.settings.dateMode === 'business' ? '営業日' : '暦日'}:${days}`,
+        st_due_rule: `${type === T.estimateAnswer ? '暦日' : (ctx.settings.dateMode === 'business' ? '営業日' : '暦日')}:${days}`,
         st_assignee: [],
         st_last_result: '',
         st_last_attempt_at: '',
@@ -376,6 +407,14 @@
         return;
       }
 
+      // 旧顧客向けの訂正連絡も終了する。
+      for (const c of list.filter((t) => text(t, 'st_task_type') === T.correction && E.isActive(t))) {
+        const oldPcm = text(c, 'st_personal_customer_id');
+        if (oldPcm !== text(order, 'personal_customer_id')) {
+          await auto(c, closePatch('顧客変更', S.cancel), '自動終了', '顧客変更');
+        }
+      }
+
       const ready = E.isReady(order);
       const readyList = () => list.filter((t) => text(t, 'st_task_type') === T.ready)
         .sort((a, b) => Number(text(a, 'st_generation')) - Number(text(b, 'st_generation')));
@@ -453,7 +492,8 @@
           && text(latest, 'st_condition_lost') !== 'あり') {
           latest = await auto(latest, { st_condition_lost: 'あり' }, '状態変化', '連絡後に引き渡し条件を喪失');
         }
-        if (latest && E.isClosed(latest) && text(latest, 'st_condition_lost') === 'あり') {
+        if (latest && E.isClosed(latest) && text(latest, 'st_condition_lost') === 'あり'
+          && text(latest, 'st_personal_customer_id') === text(order, 'personal_customer_id')) {
           const key = `A550:correction:${text(latest, 'st_task_key')}`;
           if (!list.some((t) => text(t, 'st_task_key') === key)) {
             await verifyOrder();
@@ -469,6 +509,13 @@
     }
 
     let syncPromise = null;
+    let estimatesModule = null;
+
+    function isStale(record) {
+      const p = E.parseJson(val(record, 'st_pending_data'), null);
+      const at = p && p.history ? Date.parse(p.history.st_performed_at) : NaN;
+      return Number.isFinite(at) && at <= now().getTime() - 10 * 60 * 1000;
+    }
 
     async function loadDeliveryMap(report) {
       const map = new Map();
@@ -485,6 +532,17 @@
       const report = { created: 0, updated: 0, pending: 0, errors: [], warnings: [], at: '' };
       const orders = await fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS);
       const tasks = await fetchAll(A.tasks, 'st_store_code = "A550"');
+      // 10分以上残っている保存未完了操作は、同じ操作内容で復旧する。
+      for (let i = 0; i < tasks.length; i += 1) {
+        const t = tasks[i];
+        if (!text(t, 'st_pending_operation') || !isStale(t)) continue;
+        try {
+          tasks[i] = await finishPending(t);
+          report.recovered = (report.recovered || 0) + 1;
+        } catch (e) {
+          report.errors.push({ orderId: text(t, 'st_order_id'), message: '保存未完了の復旧に失敗しました。' + messageOf(e) });
+        }
+      }
       const orderMap = new Map(orders.map((o) => [idOf(o), o]));
       const byOrder = new Map();
       for (const t of tasks) {
@@ -507,6 +565,50 @@
           report.errors.push({ orderId: id, message: messageOf(e) });
         }
       }
+      if (estimatesModule && estimatesModule.enabled()) {
+        const estimates = await fetchAll(A.estimates, 'st_store_code = "A550"');
+        const byEstimate = new Map();
+        for (let i = 0; i < estimates.length; i += 1) {
+          const e = estimates[i];
+          if (text(e, 'st_pending_operation') && isStale(e)) {
+            try {
+              estimates[i] = await estimatesModule.finishEstimate(e);
+              report.recovered = (report.recovered || 0) + 1;
+            } catch (ex) {
+              report.errors.push({ orderId: text(e, 'st_order_id'), message: '見積りの保存未完了の復旧に失敗しました。' + messageOf(ex) });
+            }
+          }
+        }
+        for (const e of estimates) {
+          const id = text(e, 'st_order_id');
+          if (!byEstimate.has(id)) byEstimate.set(id, []);
+          byEstimate.get(id).push(e);
+        }
+        const estimateIds = new Set(byEstimate.keys());
+        // 取得済みのタスクを使い、見積りごとの追加取得を避ける。
+        Object.defineProperty(report, 'estimateTaskCache', { value: new Map(), enumerable: false });
+        for (const id of estimateIds) report.estimateTaskCache.set(String(id), []);
+        for (const t of tasks) {
+          if (!E.isEstimateType(text(t, 'st_task_type'))) continue;
+          const id = text(t, 'st_order_id');
+          if (!report.estimateTaskCache.has(id)) report.estimateTaskCache.set(id, []);
+          report.estimateTaskCache.get(id).push(t);
+        }
+        if (C.FEATURES.estimateAutoDetect) {
+          for (const o of orders) {
+            const s = E.estimateSignals(o);
+            if (s.explicit.length || s.price) estimateIds.add(idOf(o));
+          }
+        }
+        for (const id of estimateIds) {
+          try {
+            const order = orderMap.get(id) || await getOrder(id);
+            await estimatesModule.reconcile(id, order, ctx, report, byEstimate.get(id) || []);
+          } catch (e) {
+            report.errors.push({ orderId: id, message: messageOf(e) });
+          }
+        }
+      }
       report.at = now().toISOString();
       return report;
     }
@@ -522,6 +624,10 @@
             : ''
         };
         if (!report.errors.length && !report.pending) patch.st_last_sync_at = report.at;
+        const last = Date.parse(text(s.rec, 'st_last_sync_at'));
+        const unchanged = text(s.rec, 'st_last_sync_error') === patch.st_last_sync_error;
+        if (unchanged && Number.isFinite(last) && now().getTime() - last < 10 * 60 * 1000
+          && !report.created && !report.updated) return;
         await update(A.settings, s.rec, patch);
       } catch (e) {
         report.warnings.push('同期日時を保存できませんでした。' + messageOf(e));
@@ -594,9 +700,11 @@
 
     async function load() {
       const ctx = await context(false);
-      const [tasks, orders] = await Promise.all([
+      const estimatesEnabled = !!(estimatesModule && estimatesModule.enabled());
+      const [tasks, orders, estimates] = await Promise.all([
         fetchAll(A.tasks, 'st_store_code = "A550"'),
-        fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS)
+        fetchAll(A.order, 'customer_code = "A550"', ORDER_FIELDS),
+        estimatesEnabled ? fetchAll(A.estimates, 'st_store_code = "A550"') : Promise.resolve([])
       ]);
       const orderMap = new Map(orders.map((o) => [idOf(o), o]));
       const ids = tasks.map((t) => text(t, 'st_personal_customer_id'));
@@ -606,8 +714,9 @@
       try { customers = await loadCustomers(ids); }
       catch (e) { customerError = '顧客情報を取得できませんでした。' + messageOf(e); }
       return {
-        ctx, tasks: tasks.filter((t) => [T.ready, T.correction].includes(text(t, 'st_task_type'))),
-        orders, orderMap, customers, customerError
+        ctx, tasks: tasks.filter((t) => [T.ready, T.correction].includes(text(t, 'st_task_type'))
+          || (estimatesEnabled && E.isEstimateType(text(t, 'st_task_type')))),
+        orders, orderMap, customers, customerError, estimates
       };
     }
 
@@ -615,7 +724,8 @@
       const task = await getTask(taskId);
       if (!task) throw err('タスクが見つかりません。');
       if (text(task, 'st_store_code') !== 'A550') throw err('A550のタスクではありません。');
-      if (![T.ready, T.correction].includes(text(task, 'st_task_type'))) throw err('この種別のタスクは現在利用できません。');
+      const estimateTask = estimatesModule && estimatesModule.enabled() && E.isEstimateType(text(task, 'st_task_type'));
+      if (![T.ready, T.correction].includes(text(task, 'st_task_type')) && !estimateTask) throw err('この種別のタスクは現在利用できません。');
       if (expectedRevision != null && revOf(task) !== String(expectedRevision)) {
         throw err('別の操作で更新されました。最新の内容を確認してください。', 'ST_CONFLICT');
       }
@@ -628,6 +738,9 @@
       if (!order || !E.isStore(order)) throw err('対象のA550受注を確認できません。');
       const terminal = E.terminalReason(order);
       if (terminal) throw err(`対象商品は${terminal}です。最新の内容を確認してください。`, 'ST_CONFLICT');
+      if (text(task, 'st_personal_customer_id') !== text(order, 'personal_customer_id')) {
+        throw err('対象商品の顧客情報が変わりました。最新の内容を確認してください。', 'ST_CONFLICT');
+      }
       if (text(task, 'st_task_type') === T.ready) {
         if (!E.isReady(order)) throw err('対象商品は現在、店舗で引き渡しできる状態ではありません。', 'ST_CONFLICT');
         if (text(task, 'st_personal_customer_id') !== text(order, 'personal_customer_id')) {
@@ -674,6 +787,9 @@
     async function recordContact(taskId, expectedRevision, resultKey, operationId) {
       const ctx = await context();
       const task = await freshTask(taskId, expectedRevision);
+      if (E.isEstimateType(text(task, 'st_task_type'))) {
+        return estimatesModule.recordContact(taskId, expectedRevision, resultKey, operationId);
+      }
       if (E.isClosed(task)) throw err('このタスクは終了しています。', 'ST_CONFLICT');
       if (text(task, 'st_origin') === '初期移行・要確認') throw err('初期移行の連絡状況を先に確認してください。');
       if (['自動', '異常'].includes(text(task, 'st_hold_type'))) throw err('このタスクは保留中です。');
@@ -777,6 +893,21 @@
       const before = E.parseJson(val(original, 'st_before'), null);
       if (!before) throw err('訂正前の状態を読み取れません。');
       const order = await checkedOrder(task);
+      if (E.isEstimateType(text(task, 'st_task_type'))) {
+        const checked = await estimatesModule.checkTask(task);
+        const est = checked.est;
+        if ([T.estimateContact, T.estimateAnswer].includes(text(task, 'st_task_type'))
+          && text(est, 'st_status') !== '確定') {
+          throw err('見積りの状態が変わっているため、この連絡は訂正できません。', 'ST_CONFLICT');
+        }
+        if (text(task, 'st_task_type') === T.estimateContact) {
+          const answer = (checked.tasks || []).find((t) => text(t, 'st_estimate_key') === text(est, 'st_estimate_key')
+            && text(t, 'st_task_type') === T.estimateAnswer);
+          if (answer && (Number(text(answer, 'st_attempt_count')) > 0 || text(answer, 'st_pending_operation'))) {
+            throw err('回答確認の記録があるため、この連絡は訂正できません。', 'ST_CONFLICT');
+          }
+        }
+      }
       let patch = {};
       for (const k of MUTABLE) if (Object.prototype.hasOwnProperty.call(before, k)) patch[k] = before[k];
       let result = '取り消し';
@@ -787,11 +918,22 @@
         result = '訂正：' + E.RESULTS[replacement].label;
         method = E.RESULTS[replacement].method;
       }
-      return mutate(task, order, patch, {
+      if (replacement && text(task, 'st_task_type') === T.estimateAnswer && E.RESULTS[replacement].success) {
+        Object.assign(patch, {
+          st_status: S.answer,
+          st_due_date: E.addDays(E.today(now()), ctx.settings.estimateAnswerDays),
+          st_closed_at: '', st_closed_by: [], st_close_reason: ''
+        });
+      }
+      const saved = await mutate(task, order, patch, {
         action: replacement ? '訂正' : '取り消し',
         method, result, corrects: historyKey,
         note: '誤登録の訂正'
       }, ctx.user);
+      if (E.isEstimateType(text(task, 'st_task_type'))) {
+        await estimatesModule.refreshOrder(text(task, 'st_order_id'), ctx);
+      }
+      return saved;
     }
 
     async function addNote(taskId, note) {
@@ -812,7 +954,11 @@
       const task = await getTask(taskId);
       if (!task) throw err('タスクが見つかりません。');
       if (!text(task, 'st_pending_operation')) return task;
-      return finishPending(task);
+      const saved = await finishPending(task);
+      if (estimatesModule && estimatesModule.enabled() && E.isEstimateType(text(task, 'st_task_type'))) {
+        await estimatesModule.refreshOrder(text(task, 'st_order_id'), await context());
+      }
+      return saved;
     }
 
     async function saveSettings(input, expectedRevision, baseSettings) {
@@ -858,10 +1004,68 @@
       return loadSettings();
     }
 
+    let EstimateApi = root.AYANAS_StoreTasksEstimates;
+    if (!EstimateApi && typeof require === 'function') {
+      try { EstimateApi = require('./store_tasks_estimates'); } catch (e) { throw e; }
+    }
+    if (EstimateApi) {
+      estimatesModule = EstimateApi.create({
+        C, E, A, S, T, text, val, idOf, revOf, q, uid, pack, users, err, messageOf,
+        request, fetchAll, findOne, createUnique, update, context, getOrder, getTask,
+        mutate, createTask, closePatch, now, userCode, freshTask, contactPatch,
+        stateOf, writeOrderPrice, ORDER_FIELDS
+      });
+    } else if (C.FEATURES && C.FEATURES.estimates) {
+      throw err('見積り機能のJavaScriptが読み込まれていません。', 'ST_CONFIG');
+    }
+
+    async function recoverStalePending() {
+      const ctx = await context();
+      const cutoff = now().getTime() - 10 * 60 * 1000;
+      const result = { recovered: 0, errors: [] };
+      const tasks = await fetchAll(A.tasks, 'st_store_code = "A550" and st_pending_operation != ""');
+      for (const t of tasks) {
+        const p = E.parseJson(val(t, 'st_pending_data'), null);
+        const at = p && p.history ? Date.parse(p.history.st_performed_at) : NaN;
+        if (!Number.isFinite(at) || at > cutoff) continue;
+        try {
+          await recover(idOf(t));
+          result.recovered += 1;
+        } catch (e) {
+          result.errors.push({ orderId: text(t, 'st_order_id'), message: messageOf(e) });
+        }
+      }
+      if (estimatesModule && estimatesModule.enabled()) {
+        const estimates = await fetchAll(A.estimates, 'st_store_code = "A550" and st_pending_operation != ""');
+        for (const e of estimates) {
+          const p = E.parseJson(val(e, 'st_pending_data'), null);
+          const at = p && p.history ? Date.parse(p.history.st_performed_at) : NaN;
+          if (!Number.isFinite(at) || at > cutoff) continue;
+          try {
+            await estimatesModule.recoverEstimate(text(e, 'st_estimate_key'));
+            result.recovered += 1;
+          } catch (ex) {
+            result.errors.push({ orderId: text(e, 'st_order_id'), message: messageOf(ex) });
+          }
+        }
+      }
+      return result;
+    }
+
+    const publicEstimates = {};
+    if (estimatesModule) {
+      for (const k of ['addEstimate', 'confirmEstimate', 'dismissEstimate', 'answerEstimate',
+        'resolveReturn', 'undoEstimate', 'previewPrice', 'updatePrices', 'recoverEstimate',
+        'cancelPriceUpdate', 'searchOrders']) {
+        publicEstimates[k] = estimatesModule[k];
+      }
+    }
+
     return {
+      ...publicEstimates,
       checkEnvironment, loadSettings, context, sync, previewInitial, executeInitial,
       load, recordContact, recordBulk, decideInitial, reschedule, history, correct,
-      addNote, recover, saveSettings, getTask, uid, userCode
+      addNote, recover, recoverStalePending, saveSettings, getTask, uid, userCode
     };
   }
 

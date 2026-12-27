@@ -15,15 +15,19 @@
       customer: 96,
       portal: 87,
       calendar: 92,
+      invoice: 35,
+      payment: 97,
       tasks: null,
       history: null,
       estimates: null,
       settings: null
     },
     FEATURES: {
-      estimateAutoDetect: false,
-      estimateAutoConfirm: false,
-      priceUpdate: false,
+      // 非本番用。ENABLED と ALLOWED_HOSTS の制限内でのみ動作する。
+      estimates: true,
+      estimateAutoDetect: true,
+      estimateAutoConfirm: true,
+      priceUpdate: true,
       scheduledJob: false,
       lineAutomation: false,
       longPickup: false

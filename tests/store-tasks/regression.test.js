@@ -39,12 +39,12 @@ test('既定の無効状態では画面とイベントに何も追加しない',
   assert.equal(touched, false);
 });
 
-test('専用4アプリの定義を出力でき、見積りアプリは未接続である', () => {
+test('専用4アプリの定義を出力できる', () => {
   const { fieldsFor, initialSettings } = require(path.join(base, 'export_schema.js'));
   for (const k of ['tasks', 'history', 'estimates', 'settings']) {
     const fields = fieldsFor(k);
     assert.ok(Object.values(fields).some((f) => f.unique && f.required), k);
   }
-  assert.equal(require(path.join(base, 'schema.json')).apps.estimates.connected, false);
+  assert.ok(require(path.join(base, 'schema.json')).apps.estimates.fields.st_kind);
   assert.equal(initialSettings('admin').st_initialized.value, '未実施');
 });
