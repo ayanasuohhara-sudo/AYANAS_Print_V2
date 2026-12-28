@@ -1,0 +1,69 @@
+{
+  "app": 92,
+  "customizeRevision": 23,
+  "source": "production App92 after portal display deploy",
+  "files": [
+    {
+      "name": "store_deadline_config.js",
+      "kind": "js",
+      "order": 2,
+      "beforeSha256": "f88be3c6febaa2e01d3f8116a5b1628966fff8850d537f9d68448f124ae82119",
+      "afterSha256": "605bbdef2e3875d4e9ac9fa131a6c438714a25728093377fbd750a6b85e51e55",
+      "bytes": 10947
+    },
+    {
+      "name": "store_pickup_shared.js",
+      "kind": "js",
+      "order": 6,
+      "beforeSha256": "282396adc43460edf5c39777b315b3430b84d3c8956d808cb5e646bd9bc76438",
+      "afterSha256": "0fa8692fc8eac287ffed21416eda99237fb0a682b4c3c6df150abb04def140b5",
+      "bytes": 17083
+    },
+    {
+      "name": "store_pickup_api.js",
+      "kind": "js",
+      "order": 7,
+      "beforeSha256": "690363557ba600241dfb26926271e9ca96b789a1fc4f5ffada599a1682d79760",
+      "afterSha256": "31e4c67e67443a18119209275f55ba1c2a7d7506089cf3ef539a8b3694c09aad",
+      "bytes": 14887
+    },
+    {
+      "name": "store_deadline_pickup.js",
+      "kind": "js",
+      "order": 9,
+      "beforeSha256": "356b6d5b66a7061d79914158415895004fe23538c58dbaeff7dd2f3fc47eedef",
+      "afterSha256": "b74016e15b79530e0b820da14ad625fadd1d00a3b84379ae49fbc2841dc952a0",
+      "bytes": 22790
+    },
+    {
+      "name": "store_deadline.css",
+      "kind": "css",
+      "order": 1,
+      "beforeSha256": "43f5cfb3ebb0c07856bc95ca048f21cae2c0cb33519ad1433d23f039f2fc041f",
+      "afterSha256": "c90251eb5f8511006081c16cb48754ae2cf9a687096a392ecb684dca03386c16",
+      "bytes": 12857
+    }
+  ],
+  "unchangedLoadOrder": {
+    "js": [
+      "store_payment_status.js",
+      "store_deadline_config.js",
+      "store_deadline_engine.js",
+      "store_payment_config.js",
+      "store_payment_engine.js",
+      "store_pickup_shared.js",
+      "store_pickup_api.js",
+      "store_deadline_desktop.js",
+      "store_deadline_pickup.js",
+      "store_tasks_config.js",
+      "store_tasks_engine.js",
+      "store_tasks_estimates.js",
+      "store_tasks_api.js",
+      "store_tasks_ui.js"
+    ],
+    "css": [
+      "store_deadline.css",
+      "store_tasks.css"
+    ]
+  }
+}
