@@ -163,7 +163,8 @@
       ? (
         '<div class="cayan-sd-pickup__confirm" id="cayan-sd-pickup-confirm">'
         + '<p class="cayan-sd-pickup__confirm-title">まとめて引き取り登録の確認</p>'
-        + '<p>引き取り日: <strong>' + escapeHtml(state.pickupDate) + '</strong>（Asia/Tokyo）</p>'
+        + '<p>引き取り日: <strong>' + escapeHtml(state.pickupDate) + '</strong>（Asia/Tokyo）'
+        + '<span class="cayan-sd-pickup__unsaved">この日付は保存されません</span></p>'
         + '<p>登録対象: <strong>' + items.length + ' 件</strong></p>'
         + '<ul>'
         + items.map((row) => '<li>' + escapeHtml(itemLabel(row)) + '</li>').join('')
@@ -174,7 +175,7 @@
             + '。' + escapeHtml(cfg().MESSAGES.pickupSmaregiConfirm || 'スマレジで残金の支払いを確認しましたか？')
             + '</p>'
           : '')
-        + '<p>確認するまで App16 は更新しません。引き取り日は記録用の表示で、納品日には保存しません。</p>'
+        + '<p class="cayan-sd-pickup__unsaved">確認するまで App16 は更新しません。引き取り日は画面上の表示だけで、App16にも納品日にも保存されません。</p>'
         + '<div class="cayan-sd-pickup__actions">'
         + '<button type="button" class="cayan-sd-btn is-primary" id="cayan-sd-pickup-confirm-ok"'
         + (state.busy ? ' disabled' : '') + '>この内容で登録する</button>'
@@ -213,11 +214,13 @@
       + (locked ? ' disabled' : '') + '>読取追加</button>'
       + '<button type="button" class="cayan-sd-btn" id="cayan-sd-pickup-clear"'
       + (locked || items.length === 0 ? ' disabled' : '') + '>カートクリア</button>'
-      + '<label class="cayan-sd-pickup__label" for="cayan-sd-pickup-date">引き取り日</label>'
+      + '<label class="cayan-sd-pickup__label" for="cayan-sd-pickup-date">引き取り日（保存されません）</label>'
       + '<input type="date" id="cayan-sd-pickup-date" class="cayan-sd-pickup__date"'
       + ' value="' + escapeHtml(state.pickupDate) + '"'
+      + ' aria-describedby="cayan-sd-pickup-date-note"'
       + (locked ? ' disabled' : '') + '>'
       + '</div>'
+      + '<p class="cayan-sd-pickup__unsaved" id="cayan-sd-pickup-date-note">引き取り日は保存されません。表示と確認のためだけに使い、App16の納品日は変更しません。</p>'
       + (anyUnpaid
         ? '<p class="cayan-sd-pickup__guide">'
           + escapeHtml(cfg().MESSAGES.pickupGuideStatus || cfg().MESSAGES.pickupGuideApp97)
@@ -566,14 +569,14 @@
     const failCount = results.filter((row) => !row.ok).length;
     if (failCount) {
       setMessage(
-        '引き取り日 ' + state.pickupDate + '。成功 ' + okCount + ' 件、失敗・未処理 ' + failCount
+        '引き取り日 ' + state.pickupDate + '（保存されていません）。成功 ' + okCount + ' 件、失敗・未処理 ' + failCount
           + ' 件。成功した商品は一覧から外し、残りは再登録できます。',
         true
       );
     } else {
       setMessage(
         (cfg().MESSAGES.pickupDone || '引き取り完了しました。')
-          + '（' + okCount + ' 件、引き取り日 ' + state.pickupDate + '）',
+          + '（' + okCount + ' 件、引き取り日 ' + state.pickupDate + ' は保存されていません）',
         false
       );
     }

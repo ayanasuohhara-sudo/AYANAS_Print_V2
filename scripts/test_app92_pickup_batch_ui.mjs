@@ -213,6 +213,12 @@ try {
   })`);
   assert('confirm shows count and date', confirm.text.includes('5 件') && confirm.text.includes(confirm.date) && confirm.puts === 0);
   assert('pickup date defaults to Tokyo today', confirm.date === new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date()));
+  const unsaved = await evaluate(`({
+    label: document.querySelector('label[for="cayan-sd-pickup-date"]').textContent,
+    note: document.getElementById('cayan-sd-pickup-date-note').textContent,
+    confirm: document.getElementById('cayan-sd-pickup-confirm').innerText
+  })`);
+  assert('pickup date is clearly marked unsaved', unsaved.label.includes('保存されません') && unsaved.note.includes('保存されません') && unsaved.confirm.includes('保存されません'));
 
   await evaluate(`window.__failId = '3'`);
   await evaluate(`document.getElementById('cayan-sd-pickup-confirm-ok').click()`);

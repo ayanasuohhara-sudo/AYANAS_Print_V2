@@ -8,8 +8,8 @@
       "kind": "js",
       "order": 2,
       "beforeSha256": "f88be3c6febaa2e01d3f8116a5b1628966fff8850d537f9d68448f124ae82119",
-      "afterSha256": "605bbdef2e3875d4e9ac9fa131a6c438714a25728093377fbd750a6b85e51e55",
-      "bytes": 10947
+      "afterSha256": "fb964c60fdc595bebe3a34a2c125902c54f7572b7c6b539da6237b5299dec925",
+      "bytes": 10980
     },
     {
       "name": "store_pickup_shared.js",
@@ -32,16 +32,16 @@
       "kind": "js",
       "order": 9,
       "beforeSha256": "356b6d5b66a7061d79914158415895004fe23538c58dbaeff7dd2f3fc47eedef",
-      "afterSha256": "b74016e15b79530e0b820da14ad625fadd1d00a3b84379ae49fbc2841dc952a0",
-      "bytes": 22790
+      "afterSha256": "7aae3608138a906280627e9f9e0800d6e85134bd88e54f25b167446e42e3061f",
+      "bytes": 23292
     },
     {
       "name": "store_deadline.css",
       "kind": "css",
       "order": 1,
       "beforeSha256": "43f5cfb3ebb0c07856bc95ca048f21cae2c0cb33519ad1433d23f039f2fc041f",
-      "afterSha256": "c90251eb5f8511006081c16cb48754ae2cf9a687096a392ecb684dca03386c16",
-      "bytes": 12857
+      "afterSha256": "0ef159ad9d358a069dbe5c73c73dc139facb6d6b1cc1ad26694a06d7c77769df",
+      "bytes": 13041
     }
   ],
   "unchangedLoadOrder": {

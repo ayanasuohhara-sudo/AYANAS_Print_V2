@@ -485,6 +485,17 @@ body.ayanas-store-deadline-active .gaia-argoui-app-index-pager {
   font-weight: 700;
 }
 
+.cayan-sd-pickup__unsaved {
+  margin: 6px 0 0;
+  color: #9f1239;
+  font-weight: 700;
+}
+
+.cayan-sd-pickup__confirm .cayan-sd-pickup__unsaved {
+  display: inline;
+  margin-left: 8px;
+}
+
 .cayan-sd-pickup__date {
   padding: 8px 10px;
   border: 1px solid #94a3b8;
